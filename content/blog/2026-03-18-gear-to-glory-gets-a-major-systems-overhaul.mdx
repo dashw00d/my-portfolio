@@ -7,7 +7,7 @@ author: "Ryan Dashwood"
 ---
 ## The Overhaul Commit
 
-Today I landed a major systems overhaul in Gear to Glory (11d0806d): skills, crafting, alchemy, quests, fog of war, and a balance pass, all in one large commit. It's rare for me to commit this much at once, but these systems are interdependent—crafting feeds alchemy, skills gate recipes, and quests are the delivery mechanism for all of it. Splitting them would have left the game in a broken middle state, so I pushed the whole slice together.
+Today I landed a major systems overhaul in Gear to Glory: skills, crafting, alchemy, quests, fog of war, and a balance pass, all in one large commit. It's rare for me to commit this much at once, but these systems are interdependent—crafting feeds alchemy, skills gate recipes, and quests are the delivery mechanism for all of it. Splitting them would have left the game in a broken middle state, so I pushed the whole slice together.
 
 ## Skills and Crafting
 
@@ -27,4 +27,4 @@ The balance pass touched the numbers across all of the above—skill gain rates,
 
 ## Merging Remote Changes
 
-I finished by merging remote changes with the overhaul (bbcaf9bd). There were conflicts in the shared data files, and resolving them forced me to double-check that none of the balance values got clobbered. It was a good reminder that even solo projects accumulate branches worth merging carefully.
+I finished by merging remote changes with the overhaul. There were conflicts in the shared data files, and resolving them forced me to double-check that none of the balance values got clobbered. It was a good reminder that even solo projects accumulate branches worth merging carefully.

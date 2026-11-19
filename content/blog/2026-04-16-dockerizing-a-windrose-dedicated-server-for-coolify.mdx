@@ -7,17 +7,17 @@ author: "Ryan Dashwood"
 ---
 ## The Goal
 
-Windrose needed a dedicated server I could deploy like any other container. I built the initial image for Coolify (13870dfa) with the intent of keeping it simple: one image, one service, standard deploy.
+Windrose needed a dedicated server I could deploy like any other container. I built the initial image for Coolify with the intent of keeping it simple: one image, one service, standard deploy.
 
 ## The Wine Problems
 
-Windows game servers under Wine are a parade of environment bugs. The first was wine prefix ownership when using named volumes (a8952c30)—the container user and the mounted volume disagreed about who owned the prefix, so the server couldn't write its own config. I switched to the `wine` binary instead of `wine64` (a019bd78) after the 64-bit path failed to launch the executable correctly.
+Windows game servers under Wine are a parade of environment bugs. The first was wine prefix ownership when using named volumes—the container user and the mounted volume disagreed about who owned the prefix, so the server couldn't write its own config. I switched to the `wine` binary instead of `wine64` after the 64-bit path failed to launch the executable correctly.
 
-Next I stopped seeding `ServerDescription.json` with the wrong schema (f2001427). I had been pre-writing a config file based on an outdated shape, and the server rejected it silently. Passing the `-log` flag gave me visibility into why. The last structural fix was skipping the bootstrapper and launching the real UE5 server directly (d770dc8d), with wine errors surfaced to the container log instead of swallowed.
+Next I stopped seeding `ServerDescription.json` with the wrong schema. I had been pre-writing a config file based on an outdated shape, and the server rejected it silently. Passing the `-log` flag gave me visibility into why. The last structural fix was skipping the bootstrapper and launching the real UE5 server directly, with wine errors surfaced to the container log instead of swallowed.
 
 ## Writing the Runbook
 
-I added a runbook with the debugging war stories (f2e86913). Containerized game servers fail in ways that are hard to reconstruct weeks later—which wine version, which prefix layout, which launch flag. Capturing the failures alongside the fix means the next deploy doesn't rediscover them.
+I added a runbook with the debugging war stories. Containerized game servers fail in ways that are hard to reconstruct weeks later—which wine version, which prefix layout, which launch flag. Capturing the failures alongside the fix means the next deploy doesn't rediscover them.
 
 ## Why Coolify
 

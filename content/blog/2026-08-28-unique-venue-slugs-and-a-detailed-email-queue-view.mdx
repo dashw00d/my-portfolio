@@ -7,11 +7,11 @@ author: "Ryan Dashwood"
 ---
 ## Unique Slugs Against Hidden Entries
 
-I ensured venue slugs stay unique and don't collide with hidden entries (51db326d). Slug uniqueness is usually enforced against visible records, but hidden and soft-deleted entries still own their URLs—especially if they might be restored or redirected. Checking against all entries prevents a slug from being reused and breaking a live link.
+I ensured venue slugs stay unique and don't collide with hidden entries. Slug uniqueness is usually enforced against visible records, but hidden and soft-deleted entries still own their URLs—especially if they might be restored or redirected. Checking against all entries prevents a slug from being reused and breaking a live link.
 
 ## Email Queue Detail
 
-I built out the email queue view over several commits: updated pagination and result fragment handling (8f1bc585), enhanced pagination controls and accessibility (18f9cf9d), implemented a detailed email queue view with bulk delivery evidence (9051c16f), and added recipient account information to the detail view (7f6b0e90).
+I built out the email queue view over several commits: updated pagination and result fragment handling, enhanced pagination controls and accessibility, implemented a detailed email queue view with bulk delivery evidence, and added recipient account information to the detail view.
 
 An email queue is only useful if you can answer "what happened to this message?" Delivery evidence—which attempt, what the provider said, when—turns a queue from a list of pending items into an audit tool. Recipient account information closes the loop between a queued email and the person on the other end.
 

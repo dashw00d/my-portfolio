@@ -7,7 +7,7 @@ author: "Ryan Dashwood"
 ---
 ## Fixing a Silent Routing Glitch in AustinsElite
 
-Today I landed one focused commit—`f560025d`—to address a subtle but critical issue in the AustinsElite legacy codebase. This app, while historically mislabeled as a Next.js project in some internal docs, is actually a hybrid: a core legacy PHP application with select Laravel packages integrated over time for routing, authentication, and service abstraction. The primary production app runs on Laravel 12, but large portions of the frontend still rely on procedural PHP templates and hand-rolled controllers.
+Today I landed one focused commit to address a subtle but critical issue in the AustinsElite legacy codebase. This app, while historically mislabeled as a Next.js project in some internal docs, is actually a hybrid: a core legacy PHP application with select Laravel packages integrated over time for routing, authentication, and service abstraction. The primary production app runs on Laravel 12, but large portions of the frontend still rely on procedural PHP templates and hand-rolled controllers.
 
 The issue I tackled today stemmed from a stack mismatch in how certain admin routes were being resolved. Under moderate server load, some POST requests to `/admin/users/update` would silently fall through to a generic 404 handler, even though the route existed and worked under light traffic. This wasn’t a caching issue, nor was it session-related—initial logs pointed to a race condition, but deeper inspection revealed something more architectural.
 
@@ -21,7 +21,7 @@ This explains the intermittent behavior: under low load, opcode caches and file 
 
 ## The Fix: Unifying Entry Logic Without Rewriting
 
-My fix in `f560025d` was surgical: I modified the legacy `index.php` to detect admin routes *before* deciding whether to boot Laravel. Now, if `^/admin/` is in the path, the script ensures Laravel’s kernel is booted, just like for `/api/` and `/auth/`.
+My fix was surgical: I modified the legacy `index.php` to detect admin routes *before* deciding whether to boot Laravel. Now, if `^/admin/` is in the path, the script ensures Laravel’s kernel is booted, just like for `/api/` and `/auth/`.
 
 ```php
 // legacy index.php

@@ -7,15 +7,15 @@ author: "Ryan Dashwood"
 ---
 ## Training, Not Just Benchmarking
 
-I added a QLoRA training script with documentation updates (76141e6c). Benchmarking told me which small models perform, but I wanted to close the loop: take a promising base model, fine-tune it on a task, and measure the difference. QLoRA makes that possible on modest hardware because the base weights stay quantized while low-rank adapters are trained.
+I added a QLoRA training script with documentation updates. Benchmarking told me which small models perform, but I wanted to close the loop: take a promising base model, fine-tune it on a task, and measure the difference. QLoRA makes that possible on modest hardware because the base weights stay quantized while low-rank adapters are trained.
 
 ## Consolidating Documentation
 
-I updated the README and consolidated the documentation (059caf28), refactored the training factory structure (35995f31), and enhanced the docs for the evaluation deck and training processes (91f8ad8a). Research code accumulates stale docs faster than any other kind, so consolidating early keeps the docs worth reading.
+I updated the README and consolidated the documentation, refactored the training factory structure, and enhanced the docs for the evaluation deck and training processes. Research code accumulates stale docs faster than any other kind, so consolidating early keeps the docs worth reading.
 
 ## Configuration Hygiene
 
-I added a `.env.example` and updated `.gitignore` for the training environment (99ec6721). Training runs produce large artifacts and need local paths and secrets; keeping them out of version control and documenting the expected environment is what makes a run reproducible by future-me.
+I added a `.env.example` and updated `.gitignore` for the training environment. Training runs produce large artifacts and need local paths and secrets; keeping them out of version control and documenting the expected environment is what makes a run reproducible by future-me.
 
 ## Closing the Research Loop
 

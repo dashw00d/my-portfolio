@@ -7,23 +7,23 @@ author: "Ryan Dashwood"
 ---
 ## Pinning the Deployment
 
-I pinned the TinyCLD mail deployment (1bb01692) so the deployed version is reproducible instead of tracking a moving target. I followed it with a series of deployment hardening changes, all mirrored between the platform repo and the mail-deploy repo.
+I pinned the TinyCLD mail deployment so the deployed version is reproducible instead of tracking a moving target. I followed it with a series of deployment hardening changes, all mirrored between the platform repo and the mail-deploy repo.
 
 ## Persistent State and Compose Identity
 
-I moved server state to persistent paths (6c0b647e) so a redeploy doesn't discard data, made the deployment scripts executable (a2697a51), and retained the Compose project identity (d8111e67). Project identity sounds trivial until a redeploy creates a parallel stack with a new name and orphans every volume—keeping the name stable is what makes "up" actually replace the previous stack.
+I moved server state to persistent paths so a redeploy doesn't discard data, made the deployment scripts executable, and retained the Compose project identity. Project identity sounds trivial until a redeploy creates a parallel stack with a new name and orphans every volume—keeping the name stable is what makes "up" actually replace the previous stack.
 
 ## Health Waits and Build Context
 
-I made the deployment wait for TinyCLD health (8cabaf45) instead of racing ahead while the service was still starting. I also pinned the server build context (9287a063) so the image builds from a deliberate directory rather than whatever happens to be nearby.
+I made the deployment wait for TinyCLD health instead of racing ahead while the service was still starting. I also pinned the server build context so the image builds from a deliberate directory rather than whatever happens to be nearby.
 
 ## Managing Imports with systemd
 
-I moved mailbox imports under systemd (00f5ef8f) so they run reliably outside the deploy process. Importing mail is long-running and needs retries, logging, and a unit that survives a deploy. Then I bounded Go memory during mailbox imports (51439d8d)—an unbounded importer will happily consume all available memory on a large mailbox.
+I moved mailbox imports under systemd so they run reliably outside the deploy process. Importing mail is long-running and needs retries, logging, and a unit that survives a deploy. Then I bounded Go memory during mailbox imports—an unbounded importer will happily consume all available memory on a large mailbox.
 
 ## Admin Visibility
 
-I exposed personal mailbox metadata to admins (26533934) so they can see what's been imported and diagnose problems without shelling into the server.
+I exposed personal mailbox metadata to admins so they can see what's been imported and diagnose problems without shelling into the server.
 
 ## Why Mail Is Hard
 

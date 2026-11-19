@@ -1,30 +1,121 @@
 ---
-title: "Rebranding to ArcLab and Patching a Modern Jinja Parser Into llama-server"
+title: "Fixing Qwen3 Chat Templates in Intel's IPEX llama.cpp Without Losing the Fast Kernels"
 date: "2026-03-25"
-excerpt: "Rebrand, hybrid llama-server build, IPEX reverse-engineering notes, and a sandbox with a parallel job queue."
-tags: ["Local LLM", "SYCL", "Intel", "Python", "Tooling"]
+excerpt: "Qwen3 came out garbled on Intel's IPEX-LLM llama.cpp build for Arc GPUs. Here's why (a template misdetection and an old minja), why you can't just upgrade, and the surgical rebuild that fixed it while keeping IPEX's closed-source SYCL kernels."
+tags: ["Local LLM", "SYCL", "Intel", "llama.cpp", "Qwen3"]
 author: "Ryan Dashwood"
 ---
-## Rebranding and Restructuring
+If you run Qwen3 on Intel Arc through Intel's IPEX-LLM llama.cpp image and the chat output comes back garbled, ignores `--reasoning-format none`, or keeps emitting thinking blocks, this post is for you. The short version: the server is picking the wrong chat handler for Qwen3's template, and the fix is to rebuild only the chat and template code from a newer llama.cpp and link it against Intel's prebuilt libraries, so you keep the fast kernels.
 
-The local-inference work got a proper name today: arclab. The rebrand came with real structure—llama-server configs, arc-tools, docs, and benchmarks (aa70333d). Renaming a project is a good excuse to reorganize it, and I took it.
+This was the day my local inference setup became **arclab**, a lab for running LLMs on 3× Intel Arc A770. Getting Qwen3 to format prompts correctly was the first real problem it had to solve.
 
-## Patching llama-server for Qwen3
+> **Before you copy this setup:** I would not buy Arc GPUs for local LLMs today. Intel stopped shipping IPEX for these cards, its fused kernels were never open-sourced, and newer hybrid-attention models don't run. This post is for people who already own the cards.
 
-The substantive work was patching `llama-server` with a new Jinja parser for Qwen3 (e7c5bbbd). The stock parser couldn't handle the template features Qwen3 uses, which corrupted chat formatting at the server layer. The patched parser fixes the template render, and I built a hybrid `llama-server` that keeps IPEX/XMX acceleration while using the modern template parser (171600cc). That combination is the point: fast kernels and correct prompt formatting in one binary.
+## The setup
 
-## The IPEX Architecture Warning
+- **Image:** `intelanalytics/ipex-llm-inference-cpp-xpu:latest`, built around late August 2025
+- **Server:** Intel's `llama-server`, with `--jinja`, `--reasoning-format` and `--reasoning-budget` added by Intel
+- **Model:** Qwen3-14B and Qwen3-32B (Q4_K_M GGUF)
+- **Hardware:** 3× Arc A770 (48 GB VRAM total)
 
-I wrote a `CLAUDE.md` documenting the IPEX performance architecture as a warning (04c0218a), then revised it from a guardrail into context (a2931cbd) because a warning reads as "don't touch" when what I actually wanted was "understand this before you touch it." I also added a plan for Qwen3.5 and Nemotron model architecture support (b719842c) and updated the overview to reflect the patched Qwen3-32B production config (ce3af621).
+The appeal of the IPEX image is speed. Its `libggml-sycl.so` contains Intel's closed-source fused kernels that use the A770's XMX matrix units, and on dense models it was much faster than upstream llama.cpp's SYCL backend on the same cards.
 
-## The Experiment Sandbox
+## The symptom
 
-Late in the day I built an experiment sandbox with a parallel job queue and an orchestration loop (68c33f4a), plus a spec doc and MiniMax-M2.7 tuner integration (4ebb225f). Benchmarking is inherently parallel and easy to get wrong, so a sandbox that queues jobs and records results removes a lot of manual bookkeeping.
+Any chat request returned malformed output:
 
-## Upstream SYCL and Reverse Engineering
+```bash
+curl -X POST http://127.0.0.1:11435/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Hi"}]}'
+```
 
-I got a Qwen3.5-27B build running on upstream SYCL with a fused GDN kernel (d2ba7f48), then wrote up an IPEX `libggml-sycl` reverse-engineering analysis (955eeb59). That document became the roadmap for the days that followed—once I understood how IPEX staged its kernels, I could start reproducing the fast paths.
+Passing `--reasoning-format none` didn't stop the model from thinking either.
 
-## Why the Rebrand Mattered
+## Root cause 1: Qwen3 gets detected as Hermes 2 Pro
 
-ArcLLM was an API. ArcLab is a lab: builds, configs, benchmarks, and a sandbox. The name change reflects that most of the value is in the integration work, not any single server.
+`common/chat.cpp` decides which chat handler to use by looking for marker strings in the model's Jinja template. In the August 2025 code this check runs before anything Qwen3-specific:
+
+```cpp
+// Hermes 2/3 Pro, Qwen 2.5 Instruct (w/ tools)
+if (src.find("<tool_call>") != std::string::npos && params.json_schema.is_null()) {
+    return common_chat_params_init_hermes_2_pro(tmpl, params);
+}
+```
+
+Qwen3's template contains `<tool_call>` because it supports tool calling, so Qwen3 is treated as Hermes 2 Pro and the prompt is built and parsed with the wrong handler. That alone corrupts the conversation format.
+
+## Root cause 2: an old minja
+
+Templates are rendered by minja, llama.cpp's Jinja engine. The IPEX build carries the August 2025 version, a single 3,009-line `minja.hpp`. Qwen3's template walks the conversation backwards:
+
+```jinja
+{%- for message in messages[::-1] %}
+    {%- set index = (messages|length - 1) - loop.index0 %}
+```
+
+Reverse slices plus namespace variables are where that old minja gets shaky. Newer llama.cpp rewrote the engine into a modular `common/jinja/` that handles this fully.
+
+## Root cause 3: `--reasoning-format` doesn't do what it sounds like
+
+`--reasoning-format` is post-processing. It controls how the server extracts thinking from the model's response, not whether the model thinks. The template variable that controls that is `enable_thinking`. Newer `chat.cpp` passes `enable_thinking` into the template context; the old build doesn't reliably, so the template still renders a thinking block and the model happily fills it.
+
+## Why you can't just upgrade llama.cpp
+
+The obvious fix is building current llama.cpp. Three things block it:
+
+1. **You lose the fast kernels.** IPEX's speed lives in Intel's prebuilt `libggml-sycl.so`. There's no public source for it.
+2. **The toolchain is too old.** The image ships oneAPI 2025.0. Current llama.cpp's SYCL backend needs `sycl/ext/oneapi/work_group_static.hpp`, which that oneAPI release doesn't have.
+3. **There's no matching source.** The image was built from Intel's internal tree, and no public llama.cpp commit lines up exactly with its binaries.
+
+## The fix: rebuild only the chat layer
+
+The chat and template code lives in llama.cpp's `common` library and the server, not in the GPU backend. So I rebuilt just that part and linked it against Intel's shared libraries:
+
+1. **Base:** llama.cpp source from the IPEX era (August 2025), so the headers match Intel's binaries.
+2. **Overlay:** `vendor/minja/minja.hpp`, `chat-template.hpp`, `common/chat.cpp`, `chat.h`, `chat-parser.*` and the new peg/XML tool-call parser files from November 2025 llama.cpp, which has the fixed Qwen3 detection and template support.
+3. **Compile** only the `common` library and `tools/server/server.cpp` with the image's own `icpx`. The new chat files all compile cleanly with oneAPI 2025.0; it's only the SYCL backend that doesn't.
+4. **Link** the result against IPEX's untouched `libllama.so`, `libggml*.so` and `libmtmd.so`.
+
+Two small gaps showed up at link time. The newer server code calls a few `llama.h` functions that Intel's August `libllama.so` doesn't export, so I added thin compatibility stubs that forward to the older API:
+
+```cpp
+// The newer code calls the _ext variants; IPEX only exports the older ones.
+extern "C" size_t llama_state_seq_get_size_ext(
+        llama_context * ctx, llama_seq_id seq_id, llama_state_seq_flags /*flags*/) {
+    return llama_state_seq_get_size(ctx, seq_id);
+}
+// ...same for get_data_ext and set_data_ext...
+
+// Only used for reranking, which I don't use. No separator token by default.
+extern "C" bool llama_vocab_get_add_sep(const llama_vocab *) { return false; }
+```
+
+And one function was renamed between the two versions, which a one-liner fixes:
+
+```bash
+sed -i 's/ensure_tool_call_ids_set/set_tool_call_ids/g' tools/server/server.cpp
+```
+
+I also stamped the build info with both source versions, so it's obvious which binary is running.
+
+## The result
+
+The patched `llama-server` rendered Qwen3's template correctly and kept the IPEX kernels. It became my production setup:
+
+- Qwen3-32B Q4_K_M split across 3× A770: `--split-mode layer -ngl 99 -np 8 -c 32768 -b 512`, around 54 tokens/s aggregate across 8 slots
+- In my speed log, Qwen3-14B Q4_K_M hit about 102 tokens/s aggregate and an abliterated Qwen3-32B Q4_K_M about 60 tokens/s, both with 8 parallel slots
+
+## If you're in the same spot
+
+- Check which handler your server picks for your model's template before blaming the model. A marker string like `<tool_call>` can send a template down the wrong path.
+- Separate "how the response is parsed" (`--reasoning-format`) from "what the prompt says" (`enable_thinking`).
+- When the GPU backend is a closed binary, you can still update everything above it. Match the headers to the binary's era, rebuild the layers you need, and stub the handful of missing exports.
+
+This patch bought time, but it didn't fix the bigger problem. Every 2026 model with hybrid attention (Qwen3.5 included) needs GatedDeltaNet kernels that IPEX never had. The next few posts cover what I tried: [writing an ESIMD fused kernel](/blog/2026-03-26-writing-an-esimd-fused-kernel-from-reverse-engineered-assembly/) and [a hybrid build system](/blog/2026-03-27-a-hybrid-build-system-and-42-decompiled-ipex-modules/). The full story, benchmarks and the eventual verdict are in the [arclab repo](https://github.com/dashw00d/arclab).
+
+## Also that day
+
+- Renamed the project from ArcLLM to arclab and reorganized it into server configs, `arc-tools`, docs and benchmarks. ArcLLM was an API; arclab is the builds, configs and benchmarks around it.
+- Built an experiment sandbox with a parallel job queue, so benchmark runs queue up and record their own results.
+- Got Qwen3.5-27B running on upstream SYCL with a fused GDN kernel, and wrote up an analysis of how IPEX's `libggml-sycl` stages its kernels. That became the roadmap for the next week.

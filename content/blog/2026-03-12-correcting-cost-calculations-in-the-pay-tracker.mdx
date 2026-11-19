@@ -7,7 +7,7 @@ author: "Ryan Dashwood"
 ---
 ## Fixing the Cost Math
 
-Today was a single fix applied to both repos: correcting how cost is calculated (e1c665d9). The pay tracker had been producing totals that were close but wrong in ways that compounded. Cost calculations are unforgiving—being off by a rounding rule or a rate lookup means someone gets paid the wrong amount, and trust erodes quickly.
+Today was a single fix applied to both repos: correcting how cost is calculated. The pay tracker had been producing totals that were close but wrong in ways that compounded. Cost calculations are unforgiving—being off by a rounding rule or a rate lookup means someone gets paid the wrong amount, and trust erodes quickly.
 
 I traced the discrepancy to how the rate was being resolved at calculation time versus how it was stored on the time entry. The two could diverge when a rate changed after an entry was logged. I aligned the calculation so it uses the entry's own recorded rate rather than re-resolving the current one, which is the correct behavior for historical pay.
 

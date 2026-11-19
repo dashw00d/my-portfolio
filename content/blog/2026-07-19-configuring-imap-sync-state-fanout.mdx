@@ -7,7 +7,7 @@ author: "Ryan Dashwood"
 ---
 ## Fanning Out Sync State
 
-I configured IMAP sync state fanout (1a792958) and pinned a testable implementation (6a7b9fc4). Fanout means one source mailbox's sync state can drive multiple downstream targets—for example, the same mailbox appearing in several shared views without each target maintaining its own independent cursor.
+I configured IMAP sync state fanout and pinned a testable implementation. Fanout means one source mailbox's sync state can drive multiple downstream targets—for example, the same mailbox appearing in several shared views without each target maintaining its own independent cursor.
 
 ## Why Testability Was the Pin
 

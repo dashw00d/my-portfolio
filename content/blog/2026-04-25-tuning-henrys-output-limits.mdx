@@ -7,7 +7,7 @@ author: "Ryan Dashwood"
 ---
 ## The Change
 
-I tuned the output limits for Henry and the churner (bc18fc09). Unbounded output from a local model is a resource hazard—a single verbose generation can occupy a GPU slot far longer than intended and starve the queue. Capping output limits keeps throughput predictable and prevents one job from monopolizing the fleet.
+I tuned the output limits for Henry and the churner. Unbounded output from a local model is a resource hazard—a single verbose generation can occupy a GPU slot far longer than intended and starve the queue. Capping output limits keeps throughput predictable and prevents one job from monopolizing the fleet.
 
 ## Capping Is a Design Choice
 

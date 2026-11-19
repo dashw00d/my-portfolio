@@ -7,19 +7,19 @@ author: "Ryan Dashwood"
 ---
 ## Fixing the Stale Pay Tracker
 
-The SQLite cutover had left one painful symptom: time entries weren't appearing in the pay tracker (14c91749). The data was in the database; the UI just wasn't seeing it. A stale cache was serving a previous result set, and because the cache key didn't account for the new write path, invalidation never fired.
+The SQLite cutover had left one painful symptom: time entries weren't appearing in the pay tracker. The data was in the database; the UI just wasn't seeing it. A stale cache was serving a previous result set, and because the cache key didn't account for the new write path, invalidation never fired.
 
-I fixed the cache invalidation, then dug into the next layer: time entries whose timestamps didn't match date-only queries (b9fd2c4b). SQLite stores datetimes differently from the old engine, and a `WHERE date = ?` comparison against a datetime string silently returns nothing. I standardized the comparison so a date-only query matches any timestamp within that day.
+I fixed the cache invalidation, then dug into the next layer: time entries whose timestamps didn't match date-only queries. SQLite stores datetimes differently from the old engine, and a `WHERE date =?` comparison against a datetime string silently returns nothing. I standardized the comparison so a date-only query matches any timestamp within that day.
 
 ## A Codebase-Wide Date Sweep
 
-Rather than fix one query, I swept the codebase for date comparisons that would behave differently under SQLite (30ffdbf0). This was tedious but important—date handling is exactly the kind of thing that works in testing and fails in production because the test fixture happened to store the right shape. I centralized the comparison logic so there's one correct way to ask "is this entry on this day?"
+Rather than fix one query, I swept the codebase for date comparisons that would behave differently under SQLite. This was tedious but important—date handling is exactly the kind of thing that works in testing and fails in production because the test fixture happened to store the right shape. I centralized the comparison logic so there's one correct way to ask "is this entry on this day?"
 
 ## SQLite Performance Tuning
 
-With correctness handled, I turned to speed. I enabled WAL mode and added the right PRAGMAs for the workload, plus several missing indexes (bd41d217). WAL mode is the single biggest win for a read-heavy SQLite app because it lets readers proceed while a writer is active. The indexes targeted the columns I query most: assignment lookups, event joins, and time-entry filtering.
+With correctness handled, I turned to speed. I enabled WAL mode and added the right PRAGMAs for the workload, plus several missing indexes. WAL mode is the single biggest win for a read-heavy SQLite app because it lets readers proceed while a writer is active. The indexes targeted the columns I query most: assignment lookups, event joins, and time-entry filtering.
 
-I also added resource detection and cache levels (47ac0b2a) so the app can adapt its caching behavior based on the available resources rather than assuming a fixed environment.
+I also added resource detection and cache levels so the app can adapt its caching behavior based on the available resources rather than assuming a fixed environment.
 
 ## What the Cutover Taught Me
 

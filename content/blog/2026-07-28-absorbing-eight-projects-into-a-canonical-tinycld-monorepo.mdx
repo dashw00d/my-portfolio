@@ -11,17 +11,17 @@ TinyCLD and its satellite projects—calendar, mail, drive, contacts, calc, text
 
 ## Using git subtree
 
-I absorbed each project using `git subtree`, preserving its history: tinycld (f729b8f2), calendar (cd20b63a), mail (982b32c9), google-takeout-import (644c0896), text (a0e41159), calc (1a63b78b), drive (ca3c4376), and contacts (5187bea6). Subtree merges keep the original commits reachable, which matters—a monorepo that flattens history is a monorepo you can't bisect.
+I absorbed each project using `git subtree`, preserving its history: tinycld, calendar, mail, google-takeout-import, text, calc, drive, and contacts. Subtree merges keep the original commits reachable, which matters—a monorepo that flattens history is a monorepo you can't bisect.
 
-I captured the current production customization state first (cd538480) and prepared the deployment repo for monorepo source (b22c3c50), then established the canonical monorepo (1900f751). The same restructuring landed in the deploy repo so both stay aligned.
+I captured the current production customization state first and prepared the deployment repo for monorepo source, then established the canonical monorepo. The same restructuring landed in the deploy repo so both stay aligned.
 
 ## Fixing CI
 
-A monorepo breaks CI assumptions. I fixed the pnpm setup (6eb1440d) and updated the CI toolchain setup (91a5575b). Moving from per-repo pipelines to a single pipeline means the toolchain has to cover every package's needs at once.
+A monorepo breaks CI assumptions. I fixed the pnpm setup and updated the CI toolchain setup. Moving from per-repo pipelines to a single pipeline means the toolchain has to cover every package's needs at once.
 
 ## Shared Inbox Workflow
 
-I added a shared inbox workflow with saved mail views (97dc2cce) and documented the mail platform's operating context (237fe689). Shared inboxes are the feature that turns mail from a personal tool into a team one—multiple people can see and act on the same thread without forwarding.
+I added a shared inbox workflow with saved mail views and documented the mail platform's operating context. Shared inboxes are the feature that turns mail from a personal tool into a team one—multiple people can see and act on the same thread without forwarding.
 
 ## Why a Monorepo
 
