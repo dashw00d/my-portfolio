@@ -62,6 +62,9 @@ export default function Footer() {
                   <Link href="/projects" className="text-zinc-400 hover:text-white transition-colors">Projects</Link>
                 </li>
                 <li>
+                  <Link href="/games" className="text-zinc-400 hover:text-white transition-colors">Games</Link>
+                </li>
+                <li>
                   <Link href="/#contact-form" className="text-zinc-400 hover:text-white transition-colors">Contact</Link>
                 </li>
               </ul>

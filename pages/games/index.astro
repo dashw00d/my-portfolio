@@ -1,567 +1,346 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { AV1_TYPE, H264_TYPE, MEDIA_VERSION, games, media } from "../../lib/games";
+import { AV1_TYPE, H264_TYPE, games, media } from "../../lib/games";
 import { listedPlaytests } from "../../lib/playtests";
 import { SITE_URL } from "../../lib/site";
-import "../../styles/games.css";
 
-const title = "Four Worlds, Sixty Seconds Each | Game Trailers by Ryan Stefan";
+const title = "Games | Playable Indie Games by Ryan Stefan";
 const description =
-  "Four gameplay trailers, one minute each: A Most Unfortunate Dynasty, Gear to Glory, Emberhold and Walled Garden. Every shot captured from the live game.";
+  "Download and play Borderfell and Scrumble on Windows and Linux. Auto-updating launchers — install one game and switch to the others from inside.";
+
+const dynasty = games.find((g) => g.slug === "dynasty");
+const dynastyMedia = dynasty ? media(dynasty.slug) : null;
 
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
-  name: "Four worlds. Sixty seconds each.",
+  name: "Games by Ryan Stefan",
   description,
-  url: `${SITE_URL}/games`,
-  author: { "@type": "Person", name: "Ryan Stefan" },
-  hasPart: games.map((g) => ({
-    "@type": "VideoObject",
-    name: `${g.title} — gameplay trailer`,
-    description: `${g.tagline} ${g.blurb}`,
-    thumbnailUrl: `${SITE_URL}${media(g.slug).posterJpg}`,
-    contentUrl: `${SITE_URL}${media(g.slug).trailerH264}`,
-    duration: "PT60S",
-    uploadDate: "2026-09-26",
-  })),
+  url: `${SITE_URL}/games/`,
+  author: { "@type": "Person", name: "Ryan Stefan", url: SITE_URL },
+  mainEntity: {
+    "@type": "ItemList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        item: {
+          "@type": "VideoGame",
+          name: "Borderfell",
+          description:
+            "Claim the valley. Survive the winter. Settlement strategy and survival solo and online.",
+          url: "https://borderfell.com/",
+          operatingSystem: "Windows, Linux",
+        },
+      },
+      ...listedPlaytests.map((p, idx) => ({
+        "@type": "ListItem",
+        position: idx + 2,
+        item: {
+          "@type": "VideoGame",
+          name: p.title,
+          description: `${p.tagline} ${p.blurb}`,
+          url: `${SITE_URL}/games/${p.slug}/`,
+          operatingSystem: "Windows, Linux",
+        },
+      })),
+    ],
+  },
 };
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const theaterData = games.map((g) => ({
-  slug: g.slug,
-  title: g.title,
-  tagline: g.tagline,
-  accent: g.accent,
-  titleFont: g.titleFont,
-  titleCase: g.titleCase,
-  ...media(g.slug),
-}));
 ---
 
 <BaseLayout
   title={title}
   description={description}
-  path="/games"
-  keywords="game trailers, gameplay trailer, indie games, A Most Unfortunate Dynasty, Gear to Glory, Emberhold, Walled Garden, Ryan Stefan"
-  ogImage={`${SITE_URL}/games/og.jpg`}
+  path="/games/"
+  keywords="indie games, Borderfell, Scrumble, Windows, Linux, free playtest, co-op roguelike, strategy survival, Ryan Stefan"
+  ogImage={`${SITE_URL}/games/play/scrumble/og.jpg`}
   jsonLd={jsonLd}
-  showNav={false}
-  showFooter={false}
 >
-  <Fragment slot="head">
-    <meta name="theme-color" content="#07080b" />
-    <link rel="preload" href="/games/fonts/eb-garamond.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/games/reel-poster.webp" as="image" />
-  </Fragment>
+  <main class="min-h-screen bg-gradient-to-b from-white via-brand-50/30 to-white text-zinc-900">
+    <!-- Header + Playable games immediately above the fold -->
+    <section class="relative overflow-hidden px-6 pb-16 pt-28 md:pt-32" aria-labelledby="games-heading">
+      <div class="pointer-events-none absolute inset-0 -z-10">
+        <div class="absolute left-1/4 top-8 h-64 w-64 rounded-full bg-brand-200/30 blur-3xl"></div>
+        <div class="absolute right-1/4 top-20 h-72 w-72 rounded-full bg-highlight-200/35 blur-3xl"></div>
+      </div>
 
-  <div class="gx" style={`--accent:${games[0].accent}`} data-accent-root>
-    <div class="gx-wash" aria-hidden="true"></div>
-    <div class="gx-grain" aria-hidden="true"></div>
-
-    <header class="gx-bar">
-      <a class="gx-brand" href="/">Ryan Stefan <span>/ dashwood.net</span></a>
-      <nav class="gx-bar-nav" aria-label="Trailers">
-        <a href="#play-now" style="--accent:#ffb829"><span>★</span>Play now</a>
-        {games.map((g, i) => (
-          <a href={`#${g.slug}`} style={`--accent:${g.accent}`}><span>{pad(i + 1)}</span>{g.title.replace("A Most Unfortunate ", "")}</a>
-        ))}
-      </nav>
-    </header>
-
-    <main>
-      <section class="gx-hero" aria-labelledby="gx-title">
-        <video
-          class="gx-hero-reel"
-          muted
-          loop
-          playsinline
-          preload="metadata"
-          poster="/games/reel-poster.webp"
-          aria-hidden="true"
-          data-reel
-        >
-          <source src={`/games/media/reel.av1.v${MEDIA_VERSION}.mp4`} type={AV1_TYPE} />
-          <source src={`/games/media/reel.h264.v${MEDIA_VERSION}.mp4`} type={H264_TYPE} />
-        </video>
-        <div class="gx-hero-shade" aria-hidden="true"></div>
-
-        <div class="gx-hero-inner">
-          <p class="gx-eyebrow gx-rise" style="--d:0">The gameplay collection · 2026</p>
-          <h1 id="gx-title" class="gx-display">
-            <span class="gx-rise" style="--d:1">Four worlds.</span>
-            <em class="gx-rise" style="--d:2">Sixty seconds each.</em>
+      <div class="mx-auto max-w-6xl">
+        <div class="mx-auto mb-10 max-w-3xl text-center">
+          <p class="mx-auto inline-flex items-center gap-2 rounded-full border border-brand-200/70 bg-white/80 px-4 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-brand-700 shadow-sm">
+            Indie Games · Windows &amp; Linux
+          </p>
+          <h1 id="games-heading" class="mt-4 text-4xl font-black tracking-tight text-brand-950 md:text-6xl">
+            Playable games
           </h1>
-          <p class="gx-lede gx-rise" style="--d:3">
-            Four games in development, four one-minute trailers — plus playable builds you can download and try tonight.
+          <p class="mt-4 text-base leading-relaxed text-zinc-600 md:text-lg">
+            Download an auto-updating launcher for Windows or Linux — install one game and switch to the others straight from inside.
           </p>
-          <div class="gx-cta gx-rise" style="--d:4">
-            <button class="gx-btn gx-btn-primary" type="button" data-play-all>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
-              Play all four
-              <span class="gx-btn-meta">4:00</span>
-            </button>
-            <a class="gx-btn gx-btn-ghost" href="#play-now">
-              Playable builds ({listedPlaytests.length + 1})
+        </div>
+
+        <div class="grid gap-8 md:grid-cols-2">
+          <!-- Borderfell -->
+          <article class="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg">
+            <a
+              href="https://borderfell.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="relative block aspect-[16/9] w-full overflow-hidden bg-zinc-900"
+            >
+              <img
+                src="/games/play/borderfell/hero.jpg"
+                alt="Borderfell snowy alpine valley settlement"
+                class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+              />
+              <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#16110c]/90 via-[#16110c]/20 to-transparent"></div>
+              <span class="absolute right-4 top-4 rounded-full bg-[#16110c]/85 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#ffb162] ring-1 ring-[#ff8c26]/40 backdrop-blur-sm">
+                Playable
+              </span>
+              <img
+                src="/games/play/borderfell/logo.png"
+                alt="Borderfell"
+                class="absolute bottom-4 left-5 h-12 w-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)] sm:h-14"
+              />
             </a>
-          </div>
-        </div>
 
-        <ol class="gx-hero-index gx-rise" style="--d:5" aria-label="The four games">
-          {games.map((g, i) => (
-            <li style={`--accent:${g.accent}`}>
-              <a href={`#${g.slug}`}>
-                <span class="gx-num">{pad(i + 1)}</span>
-                <span class="gx-index-title" style={`font-family:${g.titleFont}`}>{g.title}</span>
-                <span class="gx-index-genre">{g.genre}</span>
-              </a>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section id="play-now" class="gx-play-now" aria-labelledby="gx-play-title">
-        <div class="gx-play-head">
-          <div>
-            <p class="gx-eyebrow" style="color:#ffb829">Play now · Windows &amp; Linux</p>
-            <h2 id="gx-play-title" class="gx-play-h2">Download and <em>play tonight.</em></h2>
-          </div>
-          <p class="gx-play-sub">
-            Auto-updating launchers. Install one and switch to the others from inside.
-          </p>
-        </div>
-
-        <div class="gx-play-grid">
-          <article class="gx-play-card" style="--card-accent:#ff8c26">
-            <div class="gx-play-art" style="background-image:url('/games/play/borderfell/hero.jpg')">
-              <span class="gx-play-badge">Playable</span>
-              <img src="/games/play/borderfell/logo.png" alt="Borderfell" loading="lazy" />
-            </div>
-            <div class="gx-play-body">
-              <p class="gx-play-tag">Claim the valley. Survive the winter.</p>
-              <p class="gx-play-desc">
+            <div class="flex flex-1 flex-col gap-4 p-6 sm:p-7">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#b85a08]">
+                  Strategy · Survival
+                </p>
+                <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-brand-950">
+                  Borderfell
+                </h2>
+                <p class="mt-1 text-base font-semibold text-zinc-800">
+                  Claim the valley. Survive the winter.
+                </p>
+              </div>
+              <p class="text-sm leading-relaxed text-zinc-600">
                 Raise a valley settlement, feed your clan through winter, and fight rival clans or the restless dead solo and online.
               </p>
-              <ul class="gx-facts" style="--accent:#ff8c26">
-                <li>Strategy · Survival</li>
-                <li>Online server</li>
-                <li>Win &amp; Linux</li>
+              <ul class="flex flex-wrap gap-2 text-xs font-semibold text-zinc-700">
+                <li class="rounded-full bg-orange-50 px-3 py-1 text-[#9a4a07] ring-1 ring-orange-200/80">Solo &amp; online</li>
+                <li class="rounded-full bg-zinc-100 px-3 py-1">Online server</li>
+                <li class="rounded-full bg-zinc-100 px-3 py-1">Windows &amp; Linux</li>
               </ul>
-              <div class="gx-play-foot">
-                <span class="gx-play-url">borderfell.com ↗</span>
+              <div class="mt-auto flex items-center justify-between gap-4 border-t border-zinc-100 pt-5">
+                <span class="font-mono text-xs text-zinc-500">borderfell.com</span>
                 <a
-                  class="gx-btn gx-btn-accent"
-                  style="--accent:#ff8c26"
                   href="https://borderfell.com/"
                   target="_blank"
                   rel="noopener noreferrer"
+                  class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ff8c26] px-5 py-2.5 text-sm font-extrabold text-[#16100a] shadow-sm transition hover:bg-[#ff9c42] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff8c26] focus-visible:ring-offset-2"
                 >
-                  Visit Borderfell ↗
+                  Play Borderfell <span aria-hidden="true">↗</span>
                 </a>
               </div>
             </div>
           </article>
 
+          <!-- Listed playtests (Scrumble, etc.) -->
           {listedPlaytests.map((p) => (
-            <article class="gx-play-card" style={`--card-accent:${p.accent}`}>
-              <div class="gx-play-art" style={`background-image:url('/games/play/${p.slug}/${p.hero}')`}>
-                <span class="gx-play-badge">Free Playtest</span>
+            <article class="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg">
+              <a
+                href={`/games/${p.slug}/`}
+                class="relative block aspect-[16/9] w-full overflow-hidden bg-[#1e2148]"
+              >
+                <img
+                  src={`/games/play/${p.slug}/${p.hero}`}
+                  alt={`${p.title} painted alpine landscape`}
+                  class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                />
+                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#181b3e]/90 via-[#181b3e]/15 to-transparent"></div>
+                <span
+                  class="absolute right-4 top-4 rounded-full bg-[#1e2148]/90 px-3 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur-sm"
+                  style={`color:${p.accent}; border: 1px solid color-mix(in srgb, ${p.accent} 45%, transparent);`}
+                >
+                  Free Playtest
+                </span>
                 {p.logo ? (
                   <img
-                    class="gx-play-logo-tall"
                     src={`/games/play/${p.slug}/${p.logo}`}
                     alt={p.title}
-                    loading="lazy"
+                    class="absolute bottom-3 left-5 h-16 w-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)] sm:h-[4.5rem]"
                   />
                 ) : (
-                  <span class="gx-play-art-title">{p.title}</span>
+                  <span class="absolute bottom-4 left-5 text-3xl font-black text-white drop-shadow">
+                    {p.title}
+                  </span>
                 )}
-              </div>
-              <div class="gx-play-body">
-                <p class="gx-play-tag">{p.tagline}</p>
-                <p class="gx-play-desc">{p.blurb}</p>
-                <ul class="gx-facts" style={`--accent:${p.accent}`}>
-                  {p.facts.slice(0, 3).map((f) => <li>{f}</li>)}
+              </a>
+
+              <div class="flex flex-1 flex-col gap-4 p-6 sm:p-7">
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#2b2f6b]">
+                    {p.genre}
+                  </p>
+                  <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-brand-950">
+                    {p.title}
+                  </h2>
+                  <p class="mt-1 text-base font-semibold text-zinc-800">
+                    {p.tagline}
+                  </p>
+                </div>
+                <p class="text-sm leading-relaxed text-zinc-600">
+                  {p.blurb}
+                </p>
+                <ul class="flex flex-wrap gap-2 text-xs font-semibold text-zinc-700">
+                  {p.facts.slice(0, 3).map((fact, idx) => (
+                    <li
+                      class={
+                        idx === 0
+                          ? "rounded-full bg-[#eef0fb] px-3 py-1 text-[#1e2148] ring-1 ring-[#c9cef0]"
+                          : "rounded-full bg-zinc-100 px-3 py-1"
+                      }
+                    >
+                      {fact}
+                    </li>
+                  ))}
                 </ul>
-                <div class="gx-play-foot">
-                  <span class="gx-play-url">/games/{p.slug}/</span>
-                  <a class="gx-btn gx-btn-accent" style={`--accent:${p.accent}`} href={`/games/${p.slug}/`}>
-                    Get {p.title} →
+                <div class="mt-auto flex items-center justify-between gap-4 border-t border-zinc-100 pt-5">
+                  <span class="font-mono text-xs text-zinc-500">/games/{p.slug}/</span>
+                  <a
+                    href={`/games/${p.slug}/`}
+                    style={`background:${p.accent};`}
+                    class="inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold text-[#1e2148] shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e2148] focus-visible:ring-offset-2"
+                  >
+                    Get {p.title} <span aria-hidden="true">→</span>
                   </a>
                 </div>
               </div>
             </article>
           ))}
         </div>
-      </section>
-
-      {games.map((g, i) => {
-        const m = media(g.slug);
-        return (
-          <section
-            id={g.slug}
-            class:list={["gx-chapter", i % 2 === 1 && "gx-flip"]}
-            style={`--accent:${g.accent}`}
-            data-chapter={i}
-            aria-labelledby={`${g.slug}-title`}
-          >
-            <div class="gx-chapter-num" aria-hidden="true">{pad(i + 1)}</div>
-
-            <figure class="gx-frame gx-reveal">
-              <button
-                class="gx-frame-button"
-                type="button"
-                data-open={i}
-                aria-label={`Watch the ${g.title} trailer (1 minute)`}
-              >
-                <video
-                  class="gx-preview"
-                  muted
-                  loop
-                  playsinline
-                  preload="none"
-                  poster={m.poster}
-                  aria-hidden="true"
-                  data-preview
-                >
-                  <source src={m.previewAv1} type={AV1_TYPE} />
-                  <source src={m.previewH264} type={H264_TYPE} />
-                </video>
-                <span class="gx-frame-shade" aria-hidden="true"></span>
-                <span class="gx-play" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg>
-                </span>
-                <span class="gx-frame-meta" aria-hidden="true">
-                  <span>Trailer</span><span>1:00</span><span>1080p60</span>
-                </span>
-              </button>
-            </figure>
-
-            <div class="gx-copy gx-reveal">
-              <p class="gx-eyebrow gx-accent">{pad(i + 1)} — {g.genre}</p>
-              <h2
-                id={`${g.slug}-title`}
-                class:list={["gx-title", g.titleCase === "upper" && "gx-title-upper"]}
-                style={`font-family:${g.titleFont}`}
-              >
-                {g.title}
-              </h2>
-              <p class="gx-tagline">{g.tagline}</p>
-              <p class="gx-blurb">{g.blurb}</p>
-              <ul class="gx-facts" aria-label="At a glance">
-                {g.facts.map((f) => <li>{f}</li>)}
-              </ul>
-              <div class="gx-actions">
-                <button class="gx-btn gx-btn-accent" type="button" data-open={i}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
-                  Watch the trailer
-                </button>
-                <a class="gx-link" href={m.trailerAv1} download={`${g.slug}_trailer.mp4`}>
-                  Download{g.sizeMb ? ` · ${g.sizeMb} MB` : ""}
-                </a>
-              </div>
-              <p class="gx-beats" aria-label="In the trailer">
-                {g.beats.map((b) => <span>{b}</span>)}
-              </p>
-            </div>
-          </section>
-        );
-      })}
-
-      <section class="gx-about" aria-labelledby="gx-about-title">
-        <h2 id="gx-about-title" class="gx-display gx-display-sm">
-          Made from the <em>real thing.</em>
-        </h2>
-        <div class="gx-stats">
-          <div><strong>4</strong><span>trailers</span></div>
-          <div><strong>240</strong><span>seconds of gameplay</span></div>
-          <div><strong>60</strong><span>frames per second</span></div>
-          <div><strong>AV1</strong><span>10-bit, streamed small</span></div>
-        </div>
-        <p class="gx-about-copy">
-          No mock-ups and no pre-rendered cinematics. Each game is driven by scripted staging —
-          who stands where, where the camera looks — while its own systems do the rest: the takedowns,
-          the meltdowns, the dead rising at dusk. The edits are cut to the music's beat grid and delivered
-          at broadcast loudness.
-        </p>
-      </section>
-
-      <section class="gx-credits" aria-labelledby="gx-credits-title">
-        <h2 id="gx-credits-title" class="gx-eyebrow">Credits &amp; licences</h2>
-        <div class="gx-credit-grid">
-          {games.map((g) => (
-            <details style={`--accent:${g.accent}`}>
-              <summary>{g.title}</summary>
-              {g.credits.map((c) => <p>{c}</p>)}
-            </details>
-          ))}
-        </div>
-      </section>
-    </main>
-
-    <footer class="gx-foot">
-      <p>Trailers produced by <a href="/">Ryan Stefan</a>.</p>
-      <p><a href="/projects/">More projects</a><a href="/#contact-form">Get in touch</a></p>
-    </footer>
-
-    <dialog class="gx-theater" aria-label="Trailer player" data-theater>
-      <div class="gx-theater-glow" aria-hidden="true"></div>
-      <div class="gx-theater-top">
-        <div>
-          <p class="gx-eyebrow gx-accent" data-t-count></p>
-          <h2 class="gx-theater-title" data-t-title></h2>
-          <p class="gx-theater-tag" data-t-tag></p>
-        </div>
-        <div class="gx-theater-controls">
-          <button type="button" class="gx-icon" data-t-prev aria-label="Previous trailer">
-            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
-          </button>
-          <button type="button" class="gx-icon" data-t-next aria-label="Next trailer">
-            <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
-          </button>
-          <button type="button" class="gx-icon" data-t-close aria-label="Close player">
-            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-        </div>
       </div>
-      <div class="gx-theater-stage">
-        <video class="gx-theater-video" controls playsinline preload="auto" autofocus data-t-video></video>
-        <div class="gx-upnext" data-t-upnext hidden>
-          <span>Up next</span><strong data-t-upnext-title></strong>
-        </div>
-      </div>
-      <ol class="gx-rail" aria-label="All trailers">
-        {games.map((g, i) => (
-          <li>
-            <button type="button" data-t-jump={i} style={`--accent:${g.accent}`}>
-              <img src={media(g.slug).poster} alt="" loading="lazy" width="320" height="180" />
-              <span>{g.title}</span>
+    </section>
+
+    <!-- Other projects (understated, bottom of page) -->
+    {dynasty && dynastyMedia && (
+      <section class="border-t border-brand-100/80 bg-zinc-50/60 px-6 py-16" aria-labelledby="other-projects-heading">
+        <div class="mx-auto max-w-6xl">
+          <div class="mb-6">
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Other projects</p>
+            <h2 id="other-projects-heading" class="mt-1 text-2xl font-bold tracking-tight text-brand-950">
+              In the workshop
+            </h2>
+          </div>
+
+          <article class="flex flex-col items-stretch overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-sm md:flex-row">
+            <button
+              type="button"
+              data-open-trailer
+              aria-label={`Watch the ${dynasty.title} 1-minute trailer`}
+              class="group relative aspect-video w-full shrink-0 overflow-hidden bg-zinc-900 text-left md:w-80"
+            >
+              <img
+                src={dynastyMedia.poster}
+                alt={`${dynasty.title} gameplay preview`}
+                loading="lazy"
+                class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              />
+              <span class="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-lg transition group-hover:scale-110">
+                  <svg class="ml-0.5 h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.5v13l11-6.5z" />
+                  </svg>
+                </span>
+              </span>
+              <span class="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white">
+                1:00 trailer
+              </span>
             </button>
-          </li>
-        ))}
-      </ol>
-    </dialog>
-  </div>
 
-  <script type="application/json" id="gx-data" set:html={JSON.stringify(theaterData)} />
+            <div class="flex flex-1 flex-col justify-center gap-2.5 p-6">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h3 class="text-xl font-bold text-brand-950">{dynasty.title}</h3>
+                <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
+                  {dynasty.genre}
+                </span>
+              </div>
+              <p class="text-sm font-semibold text-zinc-700">{dynasty.tagline}</p>
+              <p class="max-w-2xl text-sm leading-relaxed text-zinc-600">{dynasty.blurb}</p>
+              <div class="mt-2 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  data-open-trailer
+                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 underline decoration-brand-200 underline-offset-4 transition hover:text-brand-950"
+                >
+                  Watch 1-minute trailer <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <dialog
+          data-trailer-dialog
+          aria-label={`${dynasty.title} trailer`}
+          class="trailer-dialog w-[min(94vw,64rem)] rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-white shadow-2xl"
+        >
+          <div class="mb-3 flex items-center justify-between gap-4">
+            <div>
+              <h3 class="text-lg font-bold">{dynasty.title}</h3>
+              <p class="text-xs text-zinc-400">{dynasty.tagline}</p>
+            </div>
+            <button
+              type="button"
+              data-close-trailer
+              aria-label="Close trailer"
+              class="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/15"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <video
+            data-trailer-video
+            controls
+            playsinline
+            preload="none"
+            poster={dynastyMedia.poster}
+            class="aspect-video w-full rounded-xl bg-black"
+          >
+            <source src={dynastyMedia.trailerAv1} type={AV1_TYPE} />
+            <source src={dynastyMedia.trailerH264} type={H264_TYPE} />
+          </video>
+        </dialog>
+      </section>
+    )}
+  </main>
 </BaseLayout>
 
+<style>
+  .trailer-dialog::backdrop {
+    background: rgb(9 11 18 / 0.82);
+    backdrop-filter: blur(8px);
+  }
+</style>
+
 <script>
-  interface Trailer {
-    slug: string;
-    title: string;
-    tagline: string;
-    accent: string;
-    titleFont: string;
-    titleCase: string;
-    trailerAv1: string;
-    trailerH264: string;
-    poster: string;
-  }
+  const dialog = document.querySelector<HTMLDialogElement>("[data-trailer-dialog]");
+  const video = document.querySelector<HTMLVideoElement>("[data-trailer-video]");
 
-  document.documentElement.classList.add("gx-js");
-  const AV1 = 'video/mp4; codecs="av01.0.08M.08"';
-  const data: Trailer[] = JSON.parse(document.getElementById("gx-data")?.textContent ?? "[]");
-  const root = document.querySelector<HTMLElement>("[data-accent-root]");
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const probe = document.createElement("video");
-  let av1 = probe.canPlayType(AV1) === "probably" || probe.canPlayType(AV1) === "maybe";
-
-  // --- AV1 safety net ---------------------------------------------------------------------------------------
-  // A browser can claim AV1 and still decode it to black (some hardware decode paths do). Once a video is well
-  // underway, sample a tiny copy of its frame; if an AV1 stream is pure black, fall back to H.264 everywhere.
-  const sample = document.createElement("canvas");
-  sample.width = 32;
-  sample.height = 18;
-  const isBlack = (v: HTMLVideoElement) => {
-    const ctx = sample.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return false;
-    try {
-      ctx.drawImage(v, 0, 0, sample.width, sample.height);
-      const px = ctx.getImageData(0, 0, sample.width, sample.height).data;
-      let sum = 0;
-      for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
-      return sum / (px.length / 4) / 3 < 3;
-    } catch {
-      return false;
-    }
-  };
-  const toH264 = (v: HTMLVideoElement) => {
-    const at = v.currentTime;
-    const playing = !v.paused;
-    if (v.querySelector("source")) {
-      v.querySelectorAll("source").forEach((s) => s.src.includes(".av1.") && s.remove());
-      v.load();
-    } else if (v.src.includes(".av1.")) {
-      v.src = v.src.replace(".av1.", ".h264.");
-    }
-    v.currentTime = at;
-    if (playing) v.play().catch(() => undefined);
-  };
-  const guard = (v: HTMLVideoElement) => {
-    const check = () => {
-      if (!av1 || v.currentTime < 1.5 || v.readyState < 2) return;
-      v.removeEventListener("timeupdate", check);
-      if (v.currentSrc.includes(".av1.") && isBlack(v)) {
-        av1 = false;
-        document.querySelectorAll<HTMLVideoElement>("video").forEach((other) => {
-          if (other.currentSrc.includes(".av1.") || other.querySelector('source[src*=".av1."]')) toH264(other);
-        });
-      }
-    };
-    v.addEventListener("timeupdate", check);
-    v.addEventListener("loadstart", () => v.addEventListener("timeupdate", check));
-  };
-  document.querySelectorAll<HTMLVideoElement>("video").forEach(guard);
-
-  // --- hero reel -------------------------------------------------------------------------------------------
-  const reel = document.querySelector<HTMLVideoElement>("[data-reel]");
-  if (reel && !reduceMotion) {
-    reel.play().catch(() => undefined);
-  }
-
-  // --- the page's colour follows the chapter in view ---------------------------------------------------------
-  const chapters = [...document.querySelectorAll<HTMLElement>("[data-chapter]")];
-  const accentObserver = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting && root) {
-          root.style.setProperty("--accent", data[Number(e.target.getAttribute("data-chapter"))].accent);
-        }
-      }
-    },
-    { rootMargin: "-45% 0px -45% 0px" },
-  );
-  chapters.forEach((c) => accentObserver.observe(c));
-
-  // --- reveal on scroll -------------------------------------------------------------------------------------
-  const revealObserver = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add("is-in");
-          revealObserver.unobserve(e.target);
-        }
-      }
-    },
-    { rootMargin: "0px 0px -12% 0px" },
-  );
-  document.querySelectorAll(".gx-reveal").forEach((el) => revealObserver.observe(el));
-
-  // --- previews: hover on desktop, in view on touch -----------------------------------------------------------
-  const previews = [...document.querySelectorAll<HTMLVideoElement>("[data-preview]")];
-  const start = (v: HTMLVideoElement) => {
-    if (reduceMotion) return;
-    if (v.preload === "none") v.preload = "auto";
-    v.play().catch(() => undefined);
-    v.closest(".gx-frame")?.classList.add("is-playing");
-  };
-  const stop = (v: HTMLVideoElement) => {
-    v.pause();
-    v.closest(".gx-frame")?.classList.remove("is-playing");
-  };
-  if (finePointer) {
-    previews.forEach((v) => {
-      const frame = v.closest(".gx-frame");
-      frame?.addEventListener("pointerenter", () => start(v));
-      frame?.addEventListener("pointerleave", () => stop(v));
-      frame?.addEventListener("focusin", () => start(v));
-      frame?.addEventListener("focusout", () => stop(v));
-    });
-  } else {
-    const inView = new IntersectionObserver(
-      (entries) => entries.forEach((e) => (e.isIntersecting ? start : stop)(e.target as HTMLVideoElement)),
-      { threshold: 0.6 },
-    );
-    previews.forEach((v) => inView.observe(v));
-  }
-
-  // --- theater ---------------------------------------------------------------------------------------------
-  const theater = document.querySelector<HTMLDialogElement>("[data-theater]");
-  const video = document.querySelector<HTMLVideoElement>("[data-t-video]");
-  const q = <T extends Element>(sel: string) => theater?.querySelector<T>(sel) ?? null;
-  const tTitle = q<HTMLElement>("[data-t-title]");
-  const tTag = q<HTMLElement>("[data-t-tag]");
-  const tCount = q<HTMLElement>("[data-t-count]");
-  const upNext = q<HTMLElement>("[data-t-upnext]");
-  const upNextTitle = q<HTMLElement>("[data-t-upnext-title]");
-  let current = 0;
-  let playAll = false;
-  let advance: number | undefined;
-
-  const load = (i: number) => {
-    if (!theater || !video) return;
-    current = (i + data.length) % data.length;
-    const t = data[current];
-    theater.style.setProperty("--accent", t.accent);
-    if (tTitle) {
-      tTitle.textContent = t.title;
-      tTitle.style.fontFamily = t.titleFont;
-      tTitle.classList.toggle("gx-title-upper", t.titleCase === "upper");
-    }
-    if (tTag) tTag.textContent = t.tagline;
-    if (tCount) tCount.textContent = `${String(current + 1).padStart(2, "0")} / ${String(data.length).padStart(2, "0")}${playAll ? " · playing all" : ""}`;
-    theater.querySelectorAll("[data-t-jump]").forEach((b, n) => b.toggleAttribute("aria-current", n === current));
-    if (upNext) upNext.hidden = true;
-    window.clearTimeout(advance);
-    video.poster = t.poster;
-    video.src = av1 ? t.trailerAv1 : t.trailerH264;
-    video.play().catch(() => undefined);
+  const openTrailer = () => {
+    if (!dialog || !video) return;
+    dialog.showModal();
+    video.play().catch(() => {});
   };
 
-  const open = (i: number, all = false) => {
-    if (!theater) return;
-    playAll = all;
-    previews.forEach(stop);
-    reel?.pause();
-    if (!theater.open) theater.showModal();
-    document.documentElement.classList.add("gx-locked");
-    load(i);
+  const closeTrailer = () => {
+    if (!dialog || !video) return;
+    video.pause();
+    dialog.close();
   };
 
-  const close = () => {
+  document.querySelectorAll("[data-open-trailer]").forEach((el) => {
+    el.addEventListener("click", openTrailer);
+  });
+  document.querySelector("[data-close-trailer]")?.addEventListener("click", closeTrailer);
+  dialog?.addEventListener("click", (e) => {
+    if (e.target === dialog) closeTrailer();
+  });
+  dialog?.addEventListener("close", () => {
     video?.pause();
-    window.clearTimeout(advance);
-    if (theater?.open) theater.close();
-  };
-
-  theater?.addEventListener("close", () => {
-    video?.pause();
-    window.clearTimeout(advance);
-    document.documentElement.classList.remove("gx-locked");
-    if (reel && !reduceMotion) reel.play().catch(() => undefined);
-  });
-
-  video?.addEventListener("ended", () => {
-    if (current === data.length - 1 && !playAll) return;
-    if (current === data.length - 1) {
-      playAll = false;
-      return;
-    }
-    if (upNext && upNextTitle) {
-      upNextTitle.textContent = data[current + 1].title;
-      upNext.hidden = false;
-    }
-    advance = window.setTimeout(() => load(current + 1), 1800);
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-open]").forEach((el) =>
-    el.addEventListener("click", () => open(Number(el.dataset.open))),
-  );
-  document.querySelector("[data-play-all]")?.addEventListener("click", () => open(0, true));
-  q("[data-t-prev]")?.addEventListener("click", () => load(current - 1));
-  q("[data-t-next]")?.addEventListener("click", () => load(current + 1));
-  q("[data-t-close]")?.addEventListener("click", close);
-  theater?.querySelectorAll<HTMLElement>("[data-t-jump]").forEach((b) =>
-    b.addEventListener("click", () => load(Number(b.dataset.tJump))),
-  );
-  theater?.addEventListener("click", (e) => {
-    if (e.target === theater) close();   // a click on the backdrop
-  });
-  document.addEventListener("keydown", (e) => {
-    if (!theater?.open || e.target === video) return;   // (the player's own controls seek with the arrows)
-    if (e.key === "ArrowRight") load(current + 1);
-    else if (e.key === "ArrowLeft") load(current - 1);
   });
 </script>

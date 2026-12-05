@@ -2,7 +2,6 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { playtests, type Playtest } from "../../lib/playtests";
 import { SITE_URL } from "../../lib/site";
-import "../../styles/games.css";
 
 export function getStaticPaths() {
   return playtests.map((game) => ({
@@ -59,163 +58,306 @@ const clientConfig = {
   ogImage={ogImage}
   robots={game.listed ? undefined : "noindex, nofollow"}
   jsonLd={jsonLd}
-  showNav={false}
-  showFooter={false}
 >
-  <Fragment slot="head">
-    <meta name="theme-color" content="#07080b" />
-    <link rel="preload" href="/games/fonts/eb-garamond.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={`${imgBase}/${game.hero}`} as="image" />
-  </Fragment>
-
-  <div class="gx gx-playtest" style={`--accent:${game.accent}`}>
-    <div class="gx-wash" aria-hidden="true"></div>
-    <div class="gx-grain" aria-hidden="true"></div>
-
-    <header class="gx-bar">
-      <a class="gx-brand" href="/">Ryan Stefan <span>/ dashwood.net</span></a>
-      <nav class="gx-bar-nav" aria-label="Page sections">
-        <a href="/games/"><span>←</span>All games</a>
-        <a href="#download"><span>01</span>Download</a>
-        {game.shots.length > 0 && <a href="#shots"><span>02</span>Screenshots</a>}
-      </nav>
-      <a class="gx-bar-mobile-back" href="/games/">← All games</a>
-    </header>
-
-    <main>
-      <section class="gx-pt-hero" aria-labelledby="gx-pt-title">
-        <div class="gx-pt-hero-bg" style={`background-image:url('${imgBase}/${game.hero}')`} aria-hidden="true"></div>
-        <div class="gx-pt-hero-shade" aria-hidden="true"></div>
-
-        <div class="gx-pt-hero-in">
-          <p class="gx-eyebrow gx-accent gx-rise" style="--d:0">Free Playtest · {game.genre}</p>
-          {game.logo ? (
-            <h1 id="gx-pt-title" class="gx-pt-logo-h1 gx-rise" style="--d:1">
-              <img class="gx-pt-logo" src={`${imgBase}/${game.logo}`} alt={game.title} />
-            </h1>
-          ) : (
-            <h1 id="gx-pt-title" class="gx-display gx-display-sm gx-rise" style="--d:1">{game.title}</h1>
-          )}
-          <p class="gx-pt-tag gx-rise" style="--d:2">{game.tagline}</p>
-          <p class="gx-pt-blurb gx-rise" style="--d:3">{game.blurb}</p>
-
-          <ul class="gx-facts gx-rise" style="--d:4" aria-label="At a glance">
-            {game.facts.map((fact) => <li>{fact}</li>)}
-            <li data-hero-version hidden></li>
-          </ul>
-
-          <div class="gx-pt-cta gx-rise" style="--d:5">
-            <a class="gx-btn gx-btn-accent" href={winUrl} download={game.windowsFile} data-hero-primary>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" />
-              </svg>
-              <span data-hero-primary-label>Download for Windows</span>
-              <span class="gx-btn-meta" data-hero-primary-meta>64-bit</span>
-            </a>
-            <a class="gx-btn gx-btn-ghost" href={linUrl} download={game.linuxFile} data-hero-secondary>
-              <span data-hero-secondary-label>Linux (x86-64)</span>
-              <span class="gx-btn-meta gx-btn-meta-light" data-hero-secondary-meta hidden></span>
-            </a>
+  <main
+    class="playtest-page min-h-screen bg-gradient-to-b from-white via-brand-50/25 to-white text-zinc-900"
+    style={`--pt-accent:${game.accent}; --pt-ink:#1e2148; --pt-ink-deep:#151836;`}
+  >
+    <!-- Hero banner framed cleanly inside dashwood.net -->
+    <section class="px-6 pb-8 pt-24 md:pt-28" aria-labelledby="pt-title">
+      <div class="mx-auto max-w-6xl">
+        <div class="mb-4 flex items-center justify-between text-sm">
+          <a
+            href="/games/"
+            class="inline-flex items-center gap-1.5 font-semibold text-brand-700 transition hover:text-brand-950"
+          >
+            <span aria-hidden="true">←</span> All games
+          </a>
+          <div class="hidden items-center gap-5 text-xs font-semibold uppercase tracking-wider text-zinc-500 sm:flex">
+            <a href="#download" class="transition hover:text-brand-800">Download</a>
+            {game.shots.length > 0 && (
+              <a href="#screenshots" class="transition hover:text-brand-800">Screenshots</a>
+            )}
           </div>
-          <p class="gx-pt-os-note" data-os-note hidden></p>
         </div>
-      </section>
 
-      <section id="download" class="gx-pt-sec" aria-labelledby="gx-pt-dl-title">
-        <p class="gx-eyebrow gx-accent">Download</p>
-        <h2 id="gx-pt-dl-title" class="gx-pt-h2">Get the {game.title} launcher</h2>
-        <p class="gx-pt-dl-lede" data-release-line>
-          One small file installs {game.title}, keeps every new playtest build up to date automatically, and never touches your saves.
-        </p>
+        <div class="relative overflow-hidden rounded-3xl bg-[#1e2148] text-white shadow-soft-lg">
+          <img
+            src={`${imgBase}/${game.hero}`}
+            alt=""
+            class="absolute inset-0 h-full w-full object-cover object-[center_40%]"
+            aria-hidden="true"
+          />
+          <div
+            class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#16193b]/95 via-[#1a1e46]/80 to-[#1a1e46]/20"
+            aria-hidden="true"
+          ></div>
+          <div
+            class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#16193b]/80 via-transparent to-transparent"
+            aria-hidden="true"
+          ></div>
+
+          <div class="relative max-w-2xl px-7 py-10 sm:px-12 sm:py-14 md:py-16">
+            <p
+              class="inline-flex items-center gap-2 rounded-full bg-[#151836]/85 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.18em] backdrop-blur-sm"
+              style={`color:${game.accent}; border: 1px solid color-mix(in srgb, ${game.accent} 45%, transparent);`}
+            >
+              Free Playtest · {game.genre}
+            </p>
+
+            {game.logo ? (
+              <h1 id="pt-title" class="mt-5">
+                <img
+                  src={`${imgBase}/${game.logo}`}
+                  alt={game.title}
+                  class="h-20 w-auto max-w-full drop-shadow-[0_8px_24px_rgba(0,0,0,0.55)] sm:h-24 md:h-28"
+                />
+              </h1>
+            ) : (
+              <h1 id="pt-title" class="mt-4 text-4xl font-black tracking-tight sm:text-6xl">
+                {game.title}
+              </h1>
+            )}
+
+            <p class="mt-4 text-xl font-bold leading-snug text-[#fff4dc] sm:text-2xl">
+              {game.tagline}
+            </p>
+            <p class="mt-3 text-base leading-relaxed text-[#dde2ff]">
+              {game.blurb}
+            </p>
+
+            <ul class="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-[#fff4dc]" aria-label="At a glance">
+              {game.facts.map((fact) => (
+                <li class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/20 backdrop-blur-sm">
+                  {fact}
+                </li>
+              ))}
+              <li
+                data-hero-version
+                hidden
+                class="rounded-full px-3 py-1 font-bold backdrop-blur-sm"
+                style={`color:${game.accent}; background: color-mix(in srgb, ${game.accent} 20%, rgba(21,24,54,0.65)); border: 1px solid color-mix(in srgb, ${game.accent} 50%, transparent);`}
+              ></li>
+            </ul>
+
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <a
+                href={winUrl}
+                download={game.windowsFile}
+                data-hero-primary
+                class="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-[var(--pt-accent)] px-6 py-3 text-sm font-extrabold text-[#1e2148] shadow-lg transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pt-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+              >
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" />
+                </svg>
+                <span data-hero-primary-label>Download for Windows</span>
+                <span data-hero-primary-meta class="border-l border-[#1e2148]/25 pl-2.5 text-xs font-bold opacity-80">
+                  64-bit
+                </span>
+              </a>
+
+              <a
+                href={linUrl}
+                download={game.linuxFile}
+                data-hero-secondary
+                class="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-[#151836]/75 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-[#252a5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+              >
+                <span data-hero-secondary-label>Linux (x86-64)</span>
+                <span data-hero-secondary-meta hidden class="border-l border-white/25 pl-2 text-xs opacity-80"></span>
+              </a>
+            </div>
+
+            <p data-os-note hidden class="mt-4 text-sm font-medium text-[#ffdf85]"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download section -->
+    <section id="download" class="px-6 py-10" aria-labelledby="pt-dl-title">
+      <div class="mx-auto max-w-6xl">
+        <div class="max-w-2xl">
+          <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#2b2f6b]">Download</p>
+          <h2 id="pt-dl-title" class="mt-1 text-3xl font-black tracking-tight text-brand-950 md:text-4xl">
+            Get the {game.title} launcher
+          </h2>
+          <p data-release-line class="mt-3 text-base leading-relaxed text-zinc-600">
+            One small file installs {game.title}, keeps every new playtest build up to date automatically, and never touches your saves.
+          </p>
+        </div>
 
         {game.needs.length > 0 && (
-          <div class="gx-pt-notice">
-            <strong class="gx-accent">Before you play:</strong>
-            <ul>
-              {game.needs.map((need) => <li>{need}</li>)}
+          <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-4 text-sm text-zinc-800 shadow-sm">
+            <strong class="font-bold text-[#7a4f00]">Before you play:</strong>
+            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-zinc-700">
+              {game.needs.map((need) => (
+                <li>{need}</li>
+              ))}
             </ul>
           </div>
         )}
 
-        <div class="gx-pt-platforms" data-platforms>
-          <article class="gx-pt-plat" data-os="windows">
-            <div class="gx-pt-plat-head">
-              <h3>Windows</h3>
-              <span class="gx-pt-badge" data-badge="windows">Win 10/11 · 64-bit</span>
+        <div data-platforms class="mt-6 grid gap-6 md:grid-cols-2">
+          <article
+            data-os="windows"
+            class="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-soft transition sm:p-7"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-2xl font-extrabold text-brand-950">Windows</h3>
+              <span
+                data-badge="windows"
+                class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-600"
+              >
+                Win 10/11 · 64-bit
+              </span>
             </div>
-            <a class="gx-btn gx-btn-accent gx-pt-dl-btn" href={winUrl} download={game.windowsFile} data-file="windows">
-              <span>Download {game.windowsFile}</span>
-              <span class="gx-btn-meta" data-size="windows" hidden></span>
+
+            <a
+              href={winUrl}
+              download={game.windowsFile}
+              data-file="windows"
+              class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]"
+            >
+              <span>Download for Windows</span>
+              <span data-size="windows" hidden class="border-l border-current pl-2.5 text-xs opacity-75"></span>
             </a>
-            <ol class="gx-pt-steps">
-              <li>Run <code>{game.windowsFile}</code>. It installs for your user — no admin needed.</li>
+
+            <ol class="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-600">
               <li>
-                <b>Windows SmartScreen:</b> Windows may say it protected your PC: the launcher is not code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.
+                Run <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">{game.windowsFile}</code>. It installs for your user — no admin needed.
               </li>
-              <li>Press <b>Install</b><span data-game-size="windows"></span>, then <b>Play</b>.</li>
+              <li>
+                <strong class="font-bold text-zinc-900">Windows SmartScreen:</strong> Windows may say it protected your PC because the launcher is not code-signed yet. Choose <strong class="font-bold text-zinc-900">More info</strong>, then <strong class="font-bold text-zinc-900">Run anyway</strong>.
+              </li>
+              <li>
+                Press <strong class="font-bold text-zinc-900">Install</strong><span data-game-size="windows"></span>, then <strong class="font-bold text-zinc-900">Play</strong>.
+              </li>
             </ol>
-            <p class="gx-pt-sum" data-sum="windows" hidden></p>
+
+            <p data-sum="windows" hidden class="mt-5 break-all border-t border-zinc-100 pt-3 font-mono text-[11px] text-zinc-400"></p>
           </article>
 
-          <article class="gx-pt-plat" data-os="linux">
-            <div class="gx-pt-plat-head">
-              <h3>Linux</h3>
-              <span class="gx-pt-badge gx-pt-badge-muted" data-badge="linux">64-bit (x86-64)</span>
+          <article
+            data-os="linux"
+            class="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-soft transition sm:p-7"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-2xl font-extrabold text-brand-950">Linux</h3>
+              <span
+                data-badge="linux"
+                class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-600"
+              >
+                64-bit (x86-64)
+              </span>
             </div>
-            <a class="gx-btn gx-btn-ghost gx-pt-dl-btn" href={linUrl} download={game.linuxFile} data-file="linux">
-              <span>Download {game.linuxFile}</span>
-              <span class="gx-btn-meta gx-btn-meta-light" data-size="linux" hidden></span>
+
+            <a
+              href={linUrl}
+              download={game.linuxFile}
+              data-file="linux"
+              class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]"
+            >
+              <span>Download for Linux</span>
+              <span data-size="linux" hidden class="border-l border-current pl-2.5 text-xs opacity-75"></span>
             </a>
-            <ol class="gx-pt-steps">
-              <li>Extract: <code>tar -xzf {game.linuxFile}</code></li>
-              <li>Run <code>./{linuxBin}</code>. It installs itself and adds {game.title} to your applications menu.</li>
-              <li>Press <b>Install</b><span data-game-size="linux"></span>, then <b>Play</b>.</li>
+
+            <ol class="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-600">
+              <li>
+                Extract: <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">tar -xzf {game.linuxFile}</code>
+              </li>
+              <li>
+                Run <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">./{linuxBin}</code>. It installs itself and adds {game.title} to your applications menu.
+              </li>
+              <li>
+                Press <strong class="font-bold text-zinc-900">Install</strong><span data-game-size="linux"></span>, then <strong class="font-bold text-zinc-900">Play</strong>.
+              </li>
             </ol>
-            <p class="gx-pt-sum" data-sum="linux" hidden></p>
+
+            <p data-sum="linux" hidden class="mt-5 break-all border-t border-zinc-100 pt-3 font-mono text-[11px] text-zinc-400"></p>
           </article>
         </div>
 
-        <div class="gx-pt-notes" data-notes hidden>
-          <p class="gx-eyebrow">Latest playtest notes</p>
-          <div class="gx-pt-notes-head">
-            <span class="gx-pt-ver-tag" data-notes-ver></span>
-            <h3 data-notes-title></h3>
-            <span class="gx-pt-notes-date" data-notes-date></span>
+        <!-- Live release notes from latest.json -->
+        <div
+          data-notes
+          hidden
+          class="mt-6 rounded-3xl border border-brand-100 bg-white p-6 shadow-soft sm:p-7"
+        >
+          <p class="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Latest playtest notes</p>
+          <div class="mt-2 flex flex-wrap items-baseline gap-3">
+            <span
+              data-notes-ver
+              class="rounded-full bg-[#1e2148] px-3 py-0.5 font-mono text-xs font-bold text-[var(--pt-accent)]"
+            ></span>
+            <h3 data-notes-title class="text-xl font-extrabold text-brand-950"></h3>
+            <span data-notes-date class="ml-auto font-mono text-xs text-zinc-400"></span>
           </div>
-          <ul class="gx-pt-notes-list" data-notes-list></ul>
+          <ul data-notes-list class="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-600"></ul>
         </div>
-      </section>
+      </div>
+    </section>
 
-      {game.shots.length > 0 && (
-        <section id="shots" class="gx-pt-sec" aria-labelledby="gx-pt-shots-title">
-          <p class="gx-eyebrow gx-accent">In-game captures</p>
-          <h2 id="gx-pt-shots-title" class="gx-pt-h2">From the playtest</h2>
-          <div class="gx-pt-shots">
+    <!-- Screenshots gallery -->
+    {game.shots.length > 0 && (
+      <section id="screenshots" class="px-6 pb-20 pt-8" aria-labelledby="pt-shots-title">
+        <div class="mx-auto max-w-6xl">
+          <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#2b2f6b]">In-game captures</p>
+          <h2 id="pt-shots-title" class="mt-1 text-3xl font-black tracking-tight text-brand-950">
+            From the playtest
+          </h2>
+          <div class="mt-6 grid gap-5 sm:grid-cols-3">
             {game.shots.map((shot, idx) => (
-              <a class="gx-pt-shot" href={`${imgBase}/${shot}`} data-shot={idx}>
-                <img src={`${imgBase}/${shot}`} alt={`${game.title} screenshot ${idx + 1}`} loading="lazy" />
+              <a
+                href={`${imgBase}/${shot}`}
+                data-shot={idx}
+                class="group block overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg"
+              >
+                <img
+                  src={`${imgBase}/${shot}`}
+                  alt={`${game.title} screenshot ${idx + 1}`}
+                  loading="lazy"
+                  class="aspect-video w-full object-cover transition duration-500 group-hover:scale-105"
+                />
               </a>
             ))}
           </div>
-        </section>
-      )}
-    </main>
+        </div>
+      </section>
+    )}
 
-    <footer class="gx-foot">
-      <p>{game.title} <span data-foot-version>· free playtest</span> · built by <a href="/">Ryan Stefan</a>.</p>
-      <p><a href="/games/">← Back to all games</a><a href="/#contact-form">Feedback</a></p>
-    </footer>
-
-    <dialog class="gx-pt-lightbox" aria-label="Screenshot preview" data-lightbox>
-      <button type="button" class="gx-icon gx-pt-lb-close" data-lb-close aria-label="Close">
-        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    <dialog
+      data-lightbox
+      aria-label="Screenshot preview"
+      class="shot-lightbox max-h-[92vh] max-w-[94vw] overflow-visible border-0 bg-transparent p-0"
+    >
+      <button
+        type="button"
+        data-lb-close
+        aria-label="Close screenshot"
+        class="fixed right-5 top-5 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-zinc-900/85 text-white shadow-lg transition hover:bg-zinc-800"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
       </button>
-      <img src="" alt="" data-lb-img />
+      <img
+        src=""
+        alt=""
+        data-lb-img
+        class="max-h-[88vh] max-w-[92vw] rounded-2xl border border-white/15 shadow-2xl"
+      />
     </dialog>
-  </div>
+  </main>
 
-  <script type="application/json" id="gx-pt-config" set:html={JSON.stringify(clientConfig)} />
+  <script type="application/json" id="pt-config" set:html={JSON.stringify(clientConfig)} />
 </BaseLayout>
+
+<style>
+  .shot-lightbox::backdrop {
+    background: rgb(9 11 18 / 0.88);
+    backdrop-filter: blur(10px);
+  }
+</style>
 
 <script>
   interface PlaytestConfig {
@@ -240,7 +382,7 @@ const clientConfig = {
     notes?: Array<{ version: string; date: string; title: string; items: string[] }>;
   }
 
-  const cfg: PlaytestConfig = JSON.parse(document.getElementById("gx-pt-config")?.textContent ?? "{}");
+  const cfg: PlaytestConfig = JSON.parse(document.getElementById("pt-config")?.textContent ?? "{}");
   const ua = navigator.userAgent;
   const navWithUad = navigator as Navigator & { userAgentData?: { platform?: string } };
   const plat = navWithUad.userAgentData?.platform || navigator.platform || "";
@@ -274,30 +416,29 @@ const clientConfig = {
 
   const setPicked = (osKey: "windows" | "linux") => {
     const other: "windows" | "linux" = osKey === "windows" ? "linux" : "windows";
-    const card = document.querySelector<HTMLElement>(`.gx-pt-plat[data-os="${osKey}"]`);
-    const otherCard = document.querySelector<HTMLElement>(`.gx-pt-plat[data-os="${other}"]`);
+    const card = document.querySelector<HTMLElement>(`[data-os="${osKey}"]`);
+    const otherCard = document.querySelector<HTMLElement>(`[data-os="${other}"]`);
     const grid = document.querySelector<HTMLElement>("[data-platforms]");
     if (card && grid) {
-      card.classList.add("is-picked");
+      card.classList.remove("border-zinc-200");
+      card.classList.add("border-2", "border-[#1e2148]", "shadow-soft-lg");
       grid.prepend(card);
     }
     const badge = document.querySelector<HTMLElement>(`[data-badge="${osKey}"]`);
     if (badge) {
-      badge.classList.remove("gx-pt-badge-muted");
-      badge.textContent = osKey === "windows" ? "Detected · Win 10/11 64-bit" : "Detected · 64-bit (x86-64)";
+      badge.className = "rounded-full bg-[#1e2148] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--pt-accent)]";
+      badge.textContent = osKey === "windows" ? "Detected · Win 10/11" : "Detected · 64-bit";
     }
-    const otherBadge = document.querySelector<HTMLElement>(`[data-badge="${other}"]`);
-    if (otherBadge) otherBadge.classList.add("gx-pt-badge-muted");
 
     const btn = card?.querySelector<HTMLAnchorElement>(`[data-file="${osKey}"]`);
     const otherBtn = otherCard?.querySelector<HTMLAnchorElement>(`[data-file="${other}"]`);
     if (btn) {
-      btn.classList.add("gx-btn-accent");
-      btn.classList.remove("gx-btn-ghost");
+      btn.className =
+        "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[var(--pt-accent)] px-5 py-3 text-sm font-extrabold text-[#1e2148] shadow-sm transition hover:brightness-105";
     }
     if (otherBtn) {
-      otherBtn.classList.remove("gx-btn-accent");
-      otherBtn.classList.add("gx-btn-ghost");
+      otherBtn.className =
+        "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]";
     }
 
     const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
@@ -327,8 +468,6 @@ const clientConfig = {
           heroVer.textContent = `v${rel.version}`;
           heroVer.hidden = false;
         }
-        const footVer = document.querySelector<HTMLElement>("[data-foot-version]");
-        if (footVer && rel.version) footVer.textContent = `· v${rel.version}`;
         const relLine = document.querySelector<HTMLElement>("[data-release-line]");
         if (relLine && rel.version && rel.published) {
           relLine.textContent = `Version ${rel.version}, ${fmtDate(rel.published)}. One small file installs ${cfg.title}, keeps playtest builds up to date automatically, and never touches your saves.`;
@@ -398,11 +537,10 @@ const clientConfig = {
         }
       })
       .catch(() => {
-        // Fallback links to the stable URLs are already wired in static HTML.
+        // Static CDN download links remain wired even if latest.json fails.
       });
   }
 
-  // Lightbox for screenshots
   const lb = document.querySelector<HTMLDialogElement>("[data-lightbox]");
   const lbImg = document.querySelector<HTMLImageElement>("[data-lb-img]");
   document.querySelectorAll<HTMLAnchorElement>("[data-shot]").forEach((a) => {
