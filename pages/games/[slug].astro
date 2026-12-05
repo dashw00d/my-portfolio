@@ -1,0 +1,422 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { playtests, type Playtest } from "../../lib/playtests";
+import { SITE_URL } from "../../lib/site";
+import "../../styles/games.css";
+
+export function getStaticPaths() {
+  return playtests.map((game) => ({
+    params: { slug: game.slug },
+    props: { game },
+  }));
+}
+
+interface Props {
+  game: Playtest;
+}
+
+const { game } = Astro.props as Props;
+const imgBase = `/games/play/${game.slug}`;
+const winUrl = `${game.downloadBase}${game.windowsFile}`;
+const linUrl = `${game.downloadBase}${game.linuxFile}`;
+const linuxBin = game.linuxBin ?? `${game.slug}-launcher`;
+const pagePath = `/games/${game.slug}/`;
+const ogImage = `${SITE_URL}${imgBase}/${game.og}`;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  name: game.title,
+  description: `${game.tagline} ${game.blurb}`,
+  genre: game.genre,
+  url: `${SITE_URL}${pagePath}`,
+  image: ogImage,
+  operatingSystem: "Windows, Linux",
+  applicationCategory: "Game",
+  author: { "@type": "Person", name: "Ryan Stefan", url: SITE_URL },
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+    availability: "https://schema.org/InStock",
+  },
+};
+
+const clientConfig = {
+  title: game.title,
+  downloadBase: game.downloadBase,
+  windowsFile: game.windowsFile,
+  linuxFile: game.linuxFile,
+  linuxBin,
+};
+---
+
+<BaseLayout
+  title={`${game.title} — Free Playtest | Ryan Stefan`}
+  description={game.tagline}
+  path={pagePath}
+  keywords={`${game.title}, ${game.genre}, free playtest, indie game, Windows, Linux, Ryan Stefan`}
+  ogImage={ogImage}
+  robots={game.listed ? undefined : "noindex, nofollow"}
+  jsonLd={jsonLd}
+  showNav={false}
+  showFooter={false}
+>
+  <Fragment slot="head">
+    <meta name="theme-color" content="#07080b" />
+    <link rel="preload" href="/games/fonts/eb-garamond.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={`${imgBase}/${game.hero}`} as="image" />
+  </Fragment>
+
+  <div class="gx gx-playtest" style={`--accent:${game.accent}`}>
+    <div class="gx-wash" aria-hidden="true"></div>
+    <div class="gx-grain" aria-hidden="true"></div>
+
+    <header class="gx-bar">
+      <a class="gx-brand" href="/">Ryan Stefan <span>/ dashwood.net</span></a>
+      <nav class="gx-bar-nav" aria-label="Page sections">
+        <a href="/games/"><span>←</span>All games</a>
+        <a href="#download"><span>01</span>Download</a>
+        {game.shots.length > 0 && <a href="#shots"><span>02</span>Screenshots</a>}
+      </nav>
+      <a class="gx-bar-mobile-back" href="/games/">← All games</a>
+    </header>
+
+    <main>
+      <section class="gx-pt-hero" aria-labelledby="gx-pt-title">
+        <div class="gx-pt-hero-bg" style={`background-image:url('${imgBase}/${game.hero}')`} aria-hidden="true"></div>
+        <div class="gx-pt-hero-shade" aria-hidden="true"></div>
+
+        <div class="gx-pt-hero-in">
+          <p class="gx-eyebrow gx-accent gx-rise" style="--d:0">Free Playtest · {game.genre}</p>
+          {game.logo ? (
+            <h1 id="gx-pt-title" class="gx-pt-logo-h1 gx-rise" style="--d:1">
+              <img class="gx-pt-logo" src={`${imgBase}/${game.logo}`} alt={game.title} />
+            </h1>
+          ) : (
+            <h1 id="gx-pt-title" class="gx-display gx-display-sm gx-rise" style="--d:1">{game.title}</h1>
+          )}
+          <p class="gx-pt-tag gx-rise" style="--d:2">{game.tagline}</p>
+          <p class="gx-pt-blurb gx-rise" style="--d:3">{game.blurb}</p>
+
+          <ul class="gx-facts gx-rise" style="--d:4" aria-label="At a glance">
+            {game.facts.map((fact) => <li>{fact}</li>)}
+            <li data-hero-version hidden></li>
+          </ul>
+
+          <div class="gx-pt-cta gx-rise" style="--d:5">
+            <a class="gx-btn gx-btn-accent" href={winUrl} download={game.windowsFile} data-hero-primary>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" />
+              </svg>
+              <span data-hero-primary-label>Download for Windows</span>
+              <span class="gx-btn-meta" data-hero-primary-meta>64-bit</span>
+            </a>
+            <a class="gx-btn gx-btn-ghost" href={linUrl} download={game.linuxFile} data-hero-secondary>
+              <span data-hero-secondary-label>Linux (x86-64)</span>
+              <span class="gx-btn-meta gx-btn-meta-light" data-hero-secondary-meta hidden></span>
+            </a>
+          </div>
+          <p class="gx-pt-os-note" data-os-note hidden></p>
+        </div>
+      </section>
+
+      <section id="download" class="gx-pt-sec" aria-labelledby="gx-pt-dl-title">
+        <p class="gx-eyebrow gx-accent">Download</p>
+        <h2 id="gx-pt-dl-title" class="gx-pt-h2">Get the {game.title} launcher</h2>
+        <p class="gx-pt-dl-lede" data-release-line>
+          One small file installs {game.title}, keeps every new playtest build up to date automatically, and never touches your saves.
+        </p>
+
+        {game.needs.length > 0 && (
+          <div class="gx-pt-notice">
+            <strong class="gx-accent">Before you play:</strong>
+            <ul>
+              {game.needs.map((need) => <li>{need}</li>)}
+            </ul>
+          </div>
+        )}
+
+        <div class="gx-pt-platforms" data-platforms>
+          <article class="gx-pt-plat" data-os="windows">
+            <div class="gx-pt-plat-head">
+              <h3>Windows</h3>
+              <span class="gx-pt-badge" data-badge="windows">Win 10/11 · 64-bit</span>
+            </div>
+            <a class="gx-btn gx-btn-accent gx-pt-dl-btn" href={winUrl} download={game.windowsFile} data-file="windows">
+              <span>Download {game.windowsFile}</span>
+              <span class="gx-btn-meta" data-size="windows" hidden></span>
+            </a>
+            <ol class="gx-pt-steps">
+              <li>Run <code>{game.windowsFile}</code>. It installs for your user — no admin needed.</li>
+              <li>
+                <b>Windows SmartScreen:</b> Windows may say it protected your PC: the launcher is not code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.
+              </li>
+              <li>Press <b>Install</b><span data-game-size="windows"></span>, then <b>Play</b>.</li>
+            </ol>
+            <p class="gx-pt-sum" data-sum="windows" hidden></p>
+          </article>
+
+          <article class="gx-pt-plat" data-os="linux">
+            <div class="gx-pt-plat-head">
+              <h3>Linux</h3>
+              <span class="gx-pt-badge gx-pt-badge-muted" data-badge="linux">64-bit (x86-64)</span>
+            </div>
+            <a class="gx-btn gx-btn-ghost gx-pt-dl-btn" href={linUrl} download={game.linuxFile} data-file="linux">
+              <span>Download {game.linuxFile}</span>
+              <span class="gx-btn-meta gx-btn-meta-light" data-size="linux" hidden></span>
+            </a>
+            <ol class="gx-pt-steps">
+              <li>Extract: <code>tar -xzf {game.linuxFile}</code></li>
+              <li>Run <code>./{linuxBin}</code>. It installs itself and adds {game.title} to your applications menu.</li>
+              <li>Press <b>Install</b><span data-game-size="linux"></span>, then <b>Play</b>.</li>
+            </ol>
+            <p class="gx-pt-sum" data-sum="linux" hidden></p>
+          </article>
+        </div>
+
+        <div class="gx-pt-notes" data-notes hidden>
+          <p class="gx-eyebrow">Latest playtest notes</p>
+          <div class="gx-pt-notes-head">
+            <span class="gx-pt-ver-tag" data-notes-ver></span>
+            <h3 data-notes-title></h3>
+            <span class="gx-pt-notes-date" data-notes-date></span>
+          </div>
+          <ul class="gx-pt-notes-list" data-notes-list></ul>
+        </div>
+      </section>
+
+      {game.shots.length > 0 && (
+        <section id="shots" class="gx-pt-sec" aria-labelledby="gx-pt-shots-title">
+          <p class="gx-eyebrow gx-accent">In-game captures</p>
+          <h2 id="gx-pt-shots-title" class="gx-pt-h2">From the playtest</h2>
+          <div class="gx-pt-shots">
+            {game.shots.map((shot, idx) => (
+              <a class="gx-pt-shot" href={`${imgBase}/${shot}`} data-shot={idx}>
+                <img src={`${imgBase}/${shot}`} alt={`${game.title} screenshot ${idx + 1}`} loading="lazy" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+
+    <footer class="gx-foot">
+      <p>{game.title} <span data-foot-version>· free playtest</span> · built by <a href="/">Ryan Stefan</a>.</p>
+      <p><a href="/games/">← Back to all games</a><a href="/#contact-form">Feedback</a></p>
+    </footer>
+
+    <dialog class="gx-pt-lightbox" aria-label="Screenshot preview" data-lightbox>
+      <button type="button" class="gx-icon gx-pt-lb-close" data-lb-close aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <img src="" alt="" data-lb-img />
+    </dialog>
+  </div>
+
+  <script type="application/json" id="gx-pt-config" set:html={JSON.stringify(clientConfig)} />
+</BaseLayout>
+
+<script>
+  interface PlaytestConfig {
+    title: string;
+    downloadBase: string;
+    windowsFile: string;
+    linuxFile: string;
+    linuxBin: string;
+  }
+
+  interface LatestRelease {
+    version: string;
+    published: string;
+    launcher?: {
+      windows?: { file: string; size: number; sha256: string };
+      linux?: { file: string; size: number; sha256: string };
+    };
+    game?: {
+      windows?: { version: string; installBytes: number; downloadBytes: number };
+      linux?: { version: string; installBytes: number; downloadBytes: number };
+    };
+    notes?: Array<{ version: string; date: string; title: string; items: string[] }>;
+  }
+
+  const cfg: PlaytestConfig = JSON.parse(document.getElementById("gx-pt-config")?.textContent ?? "{}");
+  const ua = navigator.userAgent;
+  const navWithUad = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const plat = navWithUad.userAgentData?.platform || navigator.platform || "";
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const os = isMobile
+    ? "mobile"
+    : /Win/i.test(plat + ua)
+      ? "windows"
+      : /Mac/i.test(plat + ua)
+        ? "mac"
+        : /Linux|X11/i.test(plat + ua)
+          ? "linux"
+          : "other";
+  const detected: "windows" | "linux" | null = os === "windows" || os === "linux" ? os : null;
+
+  const fmtSize = (n: number) =>
+    n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} KB`;
+  const fmtDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+  const osNote = document.querySelector<HTMLElement>("[data-os-note]");
+  if (osNote) {
+    if (os === "mac") {
+      osNote.hidden = false;
+      osNote.textContent = `${cfg.title} runs on Windows and Linux; there is no Mac version yet.`;
+    } else if (isMobile) {
+      osNote.hidden = false;
+      osNote.textContent = `${cfg.title} is a PC game — open this page on a Windows or Linux computer to download it.`;
+    }
+  }
+
+  const setPicked = (osKey: "windows" | "linux") => {
+    const other: "windows" | "linux" = osKey === "windows" ? "linux" : "windows";
+    const card = document.querySelector<HTMLElement>(`.gx-pt-plat[data-os="${osKey}"]`);
+    const otherCard = document.querySelector<HTMLElement>(`.gx-pt-plat[data-os="${other}"]`);
+    const grid = document.querySelector<HTMLElement>("[data-platforms]");
+    if (card && grid) {
+      card.classList.add("is-picked");
+      grid.prepend(card);
+    }
+    const badge = document.querySelector<HTMLElement>(`[data-badge="${osKey}"]`);
+    if (badge) {
+      badge.classList.remove("gx-pt-badge-muted");
+      badge.textContent = osKey === "windows" ? "Detected · Win 10/11 64-bit" : "Detected · 64-bit (x86-64)";
+    }
+    const otherBadge = document.querySelector<HTMLElement>(`[data-badge="${other}"]`);
+    if (otherBadge) otherBadge.classList.add("gx-pt-badge-muted");
+
+    const btn = card?.querySelector<HTMLAnchorElement>(`[data-file="${osKey}"]`);
+    const otherBtn = otherCard?.querySelector<HTMLAnchorElement>(`[data-file="${other}"]`);
+    if (btn) {
+      btn.classList.add("gx-btn-accent");
+      btn.classList.remove("gx-btn-ghost");
+    }
+    if (otherBtn) {
+      otherBtn.classList.remove("gx-btn-accent");
+      otherBtn.classList.add("gx-btn-ghost");
+    }
+
+    const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
+    const heroPriLbl = document.querySelector<HTMLElement>("[data-hero-primary-label]");
+    const heroSec = document.querySelector<HTMLAnchorElement>("[data-hero-secondary]");
+    const heroSecLbl = document.querySelector<HTMLElement>("[data-hero-secondary-label]");
+    if (osKey === "linux" && heroPri && heroPriLbl && heroSec && heroSecLbl) {
+      heroPri.href = `${cfg.downloadBase}${cfg.linuxFile}`;
+      heroPri.download = cfg.linuxFile;
+      heroPriLbl.textContent = "Download for Linux";
+      heroSec.href = `${cfg.downloadBase}${cfg.windowsFile}`;
+      heroSec.download = cfg.windowsFile;
+      heroSecLbl.textContent = "Windows (64-bit)";
+    }
+  };
+
+  setPicked(detected ?? "windows");
+
+  if (cfg.downloadBase) {
+    fetch(`${cfg.downloadBase}latest.json`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((rel: LatestRelease) => {
+        const primaryOs: "windows" | "linux" = detected ?? "windows";
+        const secondaryOs: "windows" | "linux" = primaryOs === "windows" ? "linux" : "windows";
+        const heroVer = document.querySelector<HTMLElement>("[data-hero-version]");
+        if (heroVer && rel.version) {
+          heroVer.textContent = `v${rel.version}`;
+          heroVer.hidden = false;
+        }
+        const footVer = document.querySelector<HTMLElement>("[data-foot-version]");
+        if (footVer && rel.version) footVer.textContent = `· v${rel.version}`;
+        const relLine = document.querySelector<HTMLElement>("[data-release-line]");
+        if (relLine && rel.version && rel.published) {
+          relLine.textContent = `Version ${rel.version}, ${fmtDate(rel.published)}. One small file installs ${cfg.title}, keeps playtest builds up to date automatically, and never touches your saves.`;
+        }
+
+        for (const p of ["windows", "linux"] as const) {
+          const info = rel.launcher?.[p];
+          if (!info) continue;
+          const url = `${cfg.downloadBase}${info.file}?v=${info.sha256.slice(0, 10)}`;
+          const a = document.querySelector<HTMLAnchorElement>(`[data-file="${p}"]`);
+          if (a) {
+            a.href = url;
+            a.download = info.file;
+          }
+          const sz = document.querySelector<HTMLElement>(`[data-size="${p}"]`);
+          if (sz) {
+            sz.textContent = fmtSize(info.size);
+            sz.hidden = false;
+          }
+          const sum = document.querySelector<HTMLElement>(`[data-sum="${p}"]`);
+          if (sum) {
+            sum.textContent = `SHA-256 ${info.sha256}`;
+            sum.hidden = false;
+          }
+          const gInfo = rel.game?.[p];
+          const gSz = document.querySelector<HTMLElement>(`[data-game-size="${p}"]`);
+          if (gInfo && gSz) gSz.textContent = ` (about ${fmtSize(gInfo.downloadBytes)} download)`;
+        }
+
+        const priInfo = rel.launcher?.[primaryOs];
+        const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
+        const heroPriMeta = document.querySelector<HTMLElement>("[data-hero-primary-meta]");
+        if (priInfo && heroPri && heroPriMeta) {
+          heroPri.href = `${cfg.downloadBase}${priInfo.file}?v=${priInfo.sha256.slice(0, 10)}`;
+          heroPri.download = priInfo.file;
+          heroPriMeta.textContent = `${fmtSize(priInfo.size)} · v${rel.version}`;
+        }
+        const secInfo = rel.launcher?.[secondaryOs];
+        const heroSec = document.querySelector<HTMLAnchorElement>("[data-hero-secondary]");
+        const heroSecMeta = document.querySelector<HTMLElement>("[data-hero-secondary-meta]");
+        if (secInfo && heroSec && heroSecMeta) {
+          heroSec.href = `${cfg.downloadBase}${secInfo.file}?v=${secInfo.sha256.slice(0, 10)}`;
+          heroSec.download = secInfo.file;
+          heroSecMeta.textContent = fmtSize(secInfo.size);
+          heroSecMeta.hidden = false;
+        }
+
+        const topNote = rel.notes?.[0];
+        const notesBox = document.querySelector<HTMLElement>("[data-notes]");
+        if (topNote && notesBox) {
+          const vEl = notesBox.querySelector<HTMLElement>("[data-notes-ver]");
+          const tEl = notesBox.querySelector<HTMLElement>("[data-notes-title]");
+          const dEl = notesBox.querySelector<HTMLElement>("[data-notes-date]");
+          const lEl = notesBox.querySelector<HTMLElement>("[data-notes-list]");
+          if (vEl) vEl.textContent = `v${topNote.version}`;
+          if (tEl) tEl.textContent = topNote.title;
+          if (dEl) dEl.textContent = topNote.date;
+          if (lEl) {
+            lEl.innerHTML = "";
+            for (const item of topNote.items) {
+              const li = document.createElement("li");
+              li.textContent = item;
+              lEl.appendChild(li);
+            }
+          }
+          notesBox.hidden = false;
+        }
+      })
+      .catch(() => {
+        // Fallback links to the stable URLs are already wired in static HTML.
+      });
+  }
+
+  // Lightbox for screenshots
+  const lb = document.querySelector<HTMLDialogElement>("[data-lightbox]");
+  const lbImg = document.querySelector<HTMLImageElement>("[data-lb-img]");
+  document.querySelectorAll<HTMLAnchorElement>("[data-shot]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      if (!lb || !lbImg) return;
+      e.preventDefault();
+      const img = a.querySelector("img");
+      lbImg.src = a.href;
+      lbImg.alt = img?.alt ?? "";
+      lb.showModal();
+    });
+  });
+  document.querySelector("[data-lb-close]")?.addEventListener("click", () => lb?.close());
+  lb?.addEventListener("click", (e) => {
+    if (e.target === lb) lb.close();
+  });
+</script>

@@ -19,7 +19,7 @@ export default function Navigation() {
   const navItems = [
     { name: 'Home', href: '/' },
     { name: 'Projects', href: '/projects' },
-    { name: 'Data Center Help', href: '/community-data-center' },
+    { name: 'Games', href: '/games' },
     { name: 'Blog', href: '/blog' },
     { name: 'Contact', href: '/#contact-form' },
   ];

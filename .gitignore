@@ -22,7 +22,8 @@ pnpm-debug.log*
 .env.test.local
 .env.production.local
 contact.config.php
-data/
+data/*
+!data/playtests/
 
 # caches
 .cache/

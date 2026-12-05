@@ -849,10 +849,457 @@ html.gx-locked {
   outline-color: var(--accent);
 }
 
+.gx a.gx-btn-primary {
+  color: var(--ink);
+}
+.gx a.gx-btn-accent {
+  color: var(--ink);
+}
+.gx a.gx-btn-ghost {
+  color: var(--paper);
+}
+.gx-btn-meta-light {
+  border-left-color: rgb(255 255 255 / 0.25);
+  opacity: 0.78;
+}
+.gx-bar-mobile-back {
+  display: none;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--accent);
+}
+
+/* --- /games/ "Play now" row (M8-a) ------------------------------------------------------------------- */
+.gx-play-now {
+  max-width: 94rem;
+  margin: 0 auto;
+  padding: clamp(3.5rem, 9vh, 6rem) clamp(1.25rem, 5vw, 4.5rem);
+  border-top: 1px solid var(--line);
+}
+.gx-play-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.25rem 2rem;
+  margin-bottom: 2rem;
+}
+.gx-play-h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.gx-play-h2 em {
+  font-style: italic;
+  color: #f2c978;
+}
+.gx-play-sub {
+  margin: 0;
+  max-width: 24rem;
+  color: var(--muted);
+  font-size: 0.96rem;
+}
+.gx-play-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem;
+}
+.gx-play-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ink-2);
+  border: 1px solid color-mix(in oklab, var(--card-accent) 34%, rgb(255 255 255 / 0.08));
+  border-radius: 18px;
+  box-shadow: 0 30px 70px -40px color-mix(in oklab, var(--card-accent) 65%, transparent);
+}
+.gx-play-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background-size: cover;
+  background-position: center;
+}
+.gx-play-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 36%, rgb(13 15 20 / 0.94) 100%);
+}
+.gx-play-art img {
+  position: absolute;
+  left: 1.4rem;
+  bottom: 1rem;
+  height: 3.3rem;
+  width: auto;
+  max-width: 72%;
+  object-fit: contain;
+  z-index: 2;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.85));
+}
+.gx-play-art img.gx-play-logo-tall {
+  height: 4rem;
+}
+.gx-play-art-title {
+  position: absolute;
+  left: 1.4rem;
+  bottom: 1rem;
+  z-index: 2;
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--paper);
+}
+.gx-play-badge {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  z-index: 2;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(7 8 11 / 0.84);
+  border: 1px solid color-mix(in oklab, var(--card-accent) 60%, transparent);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--card-accent);
+}
+.gx-play-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.3rem 1.5rem 1.5rem;
+}
+.gx-play-tag {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.38rem;
+  line-height: 1.2;
+  color: color-mix(in oklab, var(--paper) 82%, var(--card-accent));
+}
+.gx-play-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+.gx-play-body .gx-facts {
+  margin: 0.25rem 0 0;
+}
+.gx-play-foot {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+.gx-play-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+/* --- /games/<slug>/ playtest page (M6-a) ------------------------------------------------------------- */
+.gx-pt-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: min(82svh, 46rem);
+  padding: clamp(6.5rem, 13vh, 9rem) clamp(1.25rem, 6vw, 5.5rem) clamp(2.8rem, 6vh, 4rem);
+  overflow: hidden;
+  isolation: isolate;
+}
+.gx-pt-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-size: cover;
+  background-position: 62% center;
+}
+.gx-pt-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgb(7 8 11 / 0.94) 0%, rgb(7 8 11 / 0.74) 44%, rgb(7 8 11 / 0.2) 82%),
+    linear-gradient(0deg, var(--ink) 2%, transparent 45%),
+    linear-gradient(180deg, rgb(7 8 11 / 0.65), transparent 22%);
+}
+.gx-pt-hero-in {
+  max-width: 44rem;
+}
+.gx-pt-logo-h1 {
+  margin: 0 0 0.8rem;
+}
+.gx-pt-logo {
+  display: block;
+  width: min(24rem, 84vw);
+  height: auto;
+  filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.65));
+}
+.gx-pt-tag {
+  margin: 0 0 0.9rem;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  line-height: 1.2;
+  color: color-mix(in oklab, var(--paper) 84%, var(--accent));
+}
+.gx-pt-blurb {
+  margin: 0 0 1.4rem;
+  max-width: 36rem;
+  color: #d2d4dc;
+  font-size: 1.08rem;
+}
+.gx-pt-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+}
+.gx-pt-os-note {
+  margin: 1rem 0 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.gx-pt-sec {
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 7vh, 4.8rem) clamp(1.25rem, 6vw, 5.5rem);
+  border-top: 1px solid var(--line);
+}
+.gx-pt-h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(2.1rem, 4.2vw, 3.1rem);
+  line-height: 1.05;
+}
+.gx-pt-dl-lede {
+  margin: 0 0 1.4rem;
+  max-width: 44rem;
+  color: var(--muted);
+}
+.gx-pt-notice {
+  margin-bottom: 1.75rem;
+  padding: 1rem 1.25rem;
+  background: color-mix(in oklab, var(--accent) 8%, var(--ink-2));
+  border: 1px solid color-mix(in oklab, var(--accent) 34%, transparent);
+  border-radius: 12px;
+  font-size: 0.98rem;
+}
+.gx-pt-notice ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  color: #d7dae2;
+}
+.gx-pt-platforms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.gx-pt-plat {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.6rem 1.75rem;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.gx-pt-plat.is-picked {
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
+  box-shadow: 0 24px 60px -34px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+.gx-pt-plat-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.gx-pt-plat-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.8rem;
+  font-weight: 500;
+}
+.gx-pt-badge {
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 42%, transparent);
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.gx-pt-badge-muted {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--faint);
+}
+.gx-pt-dl-btn {
+  width: 100%;
+  justify-content: center;
+}
+.gx-pt-steps {
+  margin: 0;
+  padding-left: 1.3rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  display: grid;
+  gap: 0.55rem;
+}
+.gx-pt-steps b {
+  color: var(--paper);
+  font-weight: 600;
+}
+.gx-pt-steps code {
+  padding: 0.1rem 0.4rem;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.07);
+  color: var(--paper);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  word-break: break-word;
+}
+.gx-pt-sum {
+  margin: auto 0 0;
+  padding-top: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--faint);
+  word-break: break-all;
+}
+
+.gx-pt-notes {
+  margin-top: 2.2rem;
+  padding: 1.4rem 1.6rem;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.gx-pt-notes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.gx-pt-notes-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+}
+.gx-pt-ver-tag {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+}
+.gx-pt-notes-date {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+.gx-pt-notes-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.gx-pt-shots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.2rem;
+  margin-top: 1.5rem;
+}
+.gx-pt-shot {
+  display: block;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--ink-2);
+}
+.gx-pt-shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: transform 0.5s var(--ease);
+}
+.gx-pt-shot:hover img {
+  transform: scale(1.03);
+}
+
+.gx-pt-lightbox {
+  max-width: 94vw;
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #07080b;
+  overflow: visible;
+}
+.gx-pt-lightbox::backdrop {
+  background: rgb(0 0 0 / 0.82);
+  backdrop-filter: blur(8px);
+}
+.gx-pt-lightbox img {
+  display: block;
+  max-width: 92vw;
+  max-height: 88vh;
+  border-radius: 12px;
+}
+.gx-pt-lb-close {
+  position: absolute;
+  top: -1rem;
+  right: -1rem;
+  background: #0d0f14;
+}
+
 /* --- small screens -------------------------------------------------------------------------------------- */
 @media (max-width: 900px) {
   .gx-bar-nav {
     display: none;
+  }
+  .gx-bar-mobile-back {
+    display: inline-flex;
+  }
+  .gx-play-grid,
+  .gx-pt-platforms,
+  .gx-pt-shots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gx-play-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .gx-play-foot .gx-btn,
+  .gx-pt-cta .gx-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .gx-pt-hero-shade {
+    background:
+      linear-gradient(0deg, var(--ink) 8%, rgb(7 8 11 / 0.72) 55%, rgb(7 8 11 / 0.35)),
+      linear-gradient(180deg, rgb(7 8 11 / 0.7), transparent 25%);
   }
   .gx-hero-shade {
     background:

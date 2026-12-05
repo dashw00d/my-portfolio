@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "title": "Scrumble",
+  "tagline": "Sprint the meadow. Draft on the run. Survive together.",
+  "blurb": "A sunlit 1–4 player storybook co-op action roguelike across painted alpine hills. Hop-chain at 22 m/s, crank personal Heat shrines for bigger swarms and richer loot, and watch teammates draft level-up cards live.",
+  "genre": "Co-op action roguelike",
+  "accent": "#FFC83D",
+  "facts": [
+    "1–4 players",
+    "Windows and Linux",
+    "Free playtest"
+  ],
+  "needs": [
+    "Steam running, to play with friends (solo and bots work without it)"
+  ],
+  "hero": "hero.jpg",
+  "logo": "logo.png",
+  "og": "og.jpg",
+  "shots": [
+    "shot1.jpg",
+    "shot2.jpg",
+    "shot3.jpg"
+  ],
+  "slug": "scrumble",
+  "listed": true,
+  "downloadBase": "https://borderfell.com/games/scrumble/download/",
+  "windowsFile": "ScrumbleLauncher.exe",
+  "linuxFile": "scrumble-launcher-linux-x64.tar.gz",
+  "linuxBin": "scrumble-launcher"
+}

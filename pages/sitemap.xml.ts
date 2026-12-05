@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 
 import { getAllPosts, getTagCounts } from "@/lib/blog";
 import { tagToSlug } from "@/lib/blog-utils";
+import { listedPlaytests } from "@/lib/playtests";
 import { SITE_URL } from "@/lib/site";
 
 export const prerender = true;
@@ -41,6 +42,9 @@ export const GET: APIRoute = () => {
   const body = [
     ...staticRoutes.map(([route, changefreq, priority]) =>
       urlEntry(`${SITE_URL}${route}`, null, changefreq, priority)
+    ),
+    ...listedPlaytests.map((game) =>
+      urlEntry(`${SITE_URL}/games/${game.slug}/`, null, "weekly", "0.8")
     ),
     ...tags.map((tag) => urlEntry(`${SITE_URL}/blog/tag/${tag}`, null, "weekly", "0.7")),
     ...posts.map((post) =>

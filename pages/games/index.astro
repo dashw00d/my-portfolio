@@ -1,8 +1,9 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
-import { AV1_TYPE, H264_TYPE, MEDIA_VERSION, games, media } from "../lib/games";
-import { SITE_URL } from "../lib/site";
-import "../styles/games.css";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { AV1_TYPE, H264_TYPE, MEDIA_VERSION, games, media } from "../../lib/games";
+import { listedPlaytests } from "../../lib/playtests";
+import { SITE_URL } from "../../lib/site";
+import "../../styles/games.css";
 
 const title = "Four Worlds, Sixty Seconds Each | Game Trailers by Ryan Stefan";
 const description =
@@ -61,6 +62,7 @@ const theaterData = games.map((g) => ({
     <header class="gx-bar">
       <a class="gx-brand" href="/">Ryan Stefan <span>/ dashwood.net</span></a>
       <nav class="gx-bar-nav" aria-label="Trailers">
+        <a href="#play-now" style="--accent:#ffb829"><span>★</span>Play now</a>
         {games.map((g, i) => (
           <a href={`#${g.slug}`} style={`--accent:${g.accent}`}><span>{pad(i + 1)}</span>{g.title.replace("A Most Unfortunate ", "")}</a>
         ))}
@@ -91,8 +93,7 @@ const theaterData = games.map((g) => ({
             <em class="gx-rise" style="--d:2">Sixty seconds each.</em>
           </h1>
           <p class="gx-lede gx-rise" style="--d:3">
-            Four games in development, four one-minute trailers. Every shot is captured from the live game —
-            real systems, real play — then cut to the beat.
+            Four games in development, four one-minute trailers — plus playable builds you can download and try tonight.
           </p>
           <div class="gx-cta gx-rise" style="--d:4">
             <button class="gx-btn gx-btn-primary" type="button" data-play-all>
@@ -100,7 +101,9 @@ const theaterData = games.map((g) => ({
               Play all four
               <span class="gx-btn-meta">4:00</span>
             </button>
-            <a class="gx-btn gx-btn-ghost" href={`#${games[0].slug}`}>Browse the trailers</a>
+            <a class="gx-btn gx-btn-ghost" href="#play-now">
+              Playable builds ({listedPlaytests.length + 1})
+            </a>
           </div>
         </div>
 
@@ -115,6 +118,81 @@ const theaterData = games.map((g) => ({
             </li>
           ))}
         </ol>
+      </section>
+
+      <section id="play-now" class="gx-play-now" aria-labelledby="gx-play-title">
+        <div class="gx-play-head">
+          <div>
+            <p class="gx-eyebrow" style="color:#ffb829">Play now · Windows &amp; Linux</p>
+            <h2 id="gx-play-title" class="gx-play-h2">Download and <em>play tonight.</em></h2>
+          </div>
+          <p class="gx-play-sub">
+            Auto-updating launchers. Install one and switch to the others from inside.
+          </p>
+        </div>
+
+        <div class="gx-play-grid">
+          <article class="gx-play-card" style="--card-accent:#ff8c26">
+            <div class="gx-play-art" style="background-image:url('/games/play/borderfell/hero.jpg')">
+              <span class="gx-play-badge">Playable</span>
+              <img src="/games/play/borderfell/logo.png" alt="Borderfell" loading="lazy" />
+            </div>
+            <div class="gx-play-body">
+              <p class="gx-play-tag">Claim the valley. Survive the winter.</p>
+              <p class="gx-play-desc">
+                Raise a valley settlement, feed your clan through winter, and fight rival clans or the restless dead solo and online.
+              </p>
+              <ul class="gx-facts" style="--accent:#ff8c26">
+                <li>Strategy · Survival</li>
+                <li>Online server</li>
+                <li>Win &amp; Linux</li>
+              </ul>
+              <div class="gx-play-foot">
+                <span class="gx-play-url">borderfell.com ↗</span>
+                <a
+                  class="gx-btn gx-btn-accent"
+                  style="--accent:#ff8c26"
+                  href="https://borderfell.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Visit Borderfell ↗
+                </a>
+              </div>
+            </div>
+          </article>
+
+          {listedPlaytests.map((p) => (
+            <article class="gx-play-card" style={`--card-accent:${p.accent}`}>
+              <div class="gx-play-art" style={`background-image:url('/games/play/${p.slug}/${p.hero}')`}>
+                <span class="gx-play-badge">Free Playtest</span>
+                {p.logo ? (
+                  <img
+                    class="gx-play-logo-tall"
+                    src={`/games/play/${p.slug}/${p.logo}`}
+                    alt={p.title}
+                    loading="lazy"
+                  />
+                ) : (
+                  <span class="gx-play-art-title">{p.title}</span>
+                )}
+              </div>
+              <div class="gx-play-body">
+                <p class="gx-play-tag">{p.tagline}</p>
+                <p class="gx-play-desc">{p.blurb}</p>
+                <ul class="gx-facts" style={`--accent:${p.accent}`}>
+                  {p.facts.slice(0, 3).map((f) => <li>{f}</li>)}
+                </ul>
+                <div class="gx-play-foot">
+                  <span class="gx-play-url">/games/{p.slug}/</span>
+                  <a class="gx-btn gx-btn-accent" style={`--accent:${p.accent}`} href={`/games/${p.slug}/`}>
+                    Get {p.title} →
+                  </a>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
 
       {games.map((g, i) => {
