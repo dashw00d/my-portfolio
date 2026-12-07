@@ -2629,34 +2629,135 @@ body.blog-theme-poe2 footer {
   margin: 2.5rem 0;
   background: linear-gradient(90deg, transparent, rgba(201, 158, 86, 0.35), transparent);
 }
-.poe2-prose #table-of-contents + ul {
+.poe2-prose #table-of-contents + ul,
+.poe2-toc {
   margin: 1.25rem 0 2rem;
-  padding: 1.25rem 1.5rem;
-  list-style: none;
+  padding: 1.35rem 1.5rem;
   border: 1px solid #2e241b;
   border-radius: 12px;
   background: #12100e;
 }
-.poe2-prose #table-of-contents + ul > li {
+.poe2-prose #table-of-contents + ul {
+  list-style: none;
+}
+.poe2-toc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.9rem;
+  margin-bottom: 1.15rem !important;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #2b2118;
+  font-size: 0.88rem;
+  color: #b7a790 !important;
+}
+.poe2-toc-legend .poe2-src {
+  margin-left: 0;
+}
+.poe2-toc-group + .poe2-toc-group {
+  margin-top: 1.35rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid #251c14;
+}
+.poe2-toc-group-title {
+  margin: 0 0 0.7rem !important;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #cfa96c !important;
+}
+.poe2-toc-cols ul,
+.poe2-prose #table-of-contents + ul ul {
+  list-style: none;
+}
+.poe2-toc-cols > ul {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.poe2-prose #table-of-contents + ul > li,
+.poe2-toc-cols > ul > li {
   break-inside: avoid;
   margin-bottom: 0.45rem;
   padding-left: 0;
 }
-.poe2-prose #table-of-contents + ul ul {
+.poe2-prose #table-of-contents + ul ul,
+.poe2-toc-cols ul ul {
   margin: 0.25rem 0 0.45rem 1rem;
   padding-left: 0.75rem;
-  list-style: none;
   border-left: 1px solid #2b2118;
 }
-.poe2-prose #table-of-contents + ul ul li {
+.poe2-prose #table-of-contents + ul ul li,
+.poe2-toc-cols ul ul li {
   font-size: 0.92rem;
   margin-block: 0.2rem;
 }
 @media (min-width: 768px) {
-  .poe2-prose #table-of-contents + ul {
+  .poe2-prose #table-of-contents + ul,
+  .poe2-toc-cols > ul {
     columns: 2;
     column-gap: 2.25rem;
   }
+}
+
+.poe2-src {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 0.4rem;
+  padding: 0.08rem 0.5rem;
+  border-radius: 9999px;
+  font-family: "Alegreya Sans", "Nunito", system-ui, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.poe2-src--official {
+  border: 1px solid rgba(84, 178, 132, 0.55);
+  background: rgba(24, 72, 52, 0.36);
+  color: #8ee0b5;
+}
+.poe2-src--leak {
+  border: 1px solid rgba(198, 86, 56, 0.58);
+  background: rgba(138, 42, 24, 0.28);
+  color: #f4b29a;
+}
+.poe2-src--mixed {
+  border: 1px solid rgba(201, 158, 86, 0.58);
+  background: rgba(122, 86, 32, 0.28);
+  color: #f0cf8e;
+}
+.poe2-src--meta {
+  border: 1px solid rgba(148, 132, 112, 0.42);
+  background: rgba(54, 46, 38, 0.42);
+  color: #c7b8a3;
+}
+.poe2-section-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.55rem 0 1.25rem !important;
+  font-size: 0.88rem;
+  color: #a99882 !important;
+}
+.poe2-sub-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: -0.35rem 0 0.85rem !important;
+  font-size: 0.84rem;
+  color: #a99882 !important;
+}
+.poe2-section-meta .poe2-src,
+.poe2-sub-meta .poe2-src,
+.poe2-prose table .poe2-src {
+  margin-left: 0;
 }
 .poe2-prose table {
   width: 100%;
