@@ -1,0 +1,59 @@
+---
+title: "Quad Studio gets a web app, a faster quad core and an SDF-projected surface"
+date: "2026-11-03"
+excerpt: "A FastAPI and Svelte front end, repair that finishes on 11 models, and a day of tuning how many triangles a base really needs."
+tags: ["quad-studio", "python", "fastapi", "svelte", "remeshing", "gpu"]
+author: "Ryan Dashwood"
+---
+A remesher that only runs from a script and a hand-written GUI is hard to judge, because every experiment costs a command line and a trip to Blender. Quad Studio's new integer-grid core had landed the night before, and the first thing it needed was a front end that made its results visible, plus proof that repair could finish on more than the five models I had tuned it on.
+
+## The app: one document, named commands
+
+The new `app/` directory is a FastAPI server with one versioned document and a set of named commands. A job statechart tracks what is running, and views are fetched by stage key rather than pushed all at once. The client is Svelte 5 with three.js: drag and drop, a follow mode, a Detail slider, and a rough quad preview.
+
+I wanted a single source of truth on the server because the pipeline stages are slow and GPU-bound. Letting the client hold state would mean races between a slider change and a job already running. With a versioned document, a stale view is detectable. `python -m app` also replaces a stale running copy, which sounds minor and saved me from chasing a bug in a server that was an hour old.
+
+The web client has unit tests for the Detail mapping, the quad-size model and state, and a stub of the preview endpoint so the front end can be captured without the GPU stack.
+
+## Repair on 11 models, and speed
+
+The core's repair stage now completes on all 11 models in the harness: the five tuned ones plus six untuned armours and a stone tower. What got it there:
+
+- Chord recovery
+- A metric untangle
+- Grid fill as the default
+- An opt-in local re-solve
+
+Flow comes out 9 to 11.5 degrees off ZRemesher across those models, with folds no worse than ZRemesher. Patches at slits, sockets and plate gaps on the untuned armours are still messier, and the pole-cluster view I added (`eval/pole_clusters.py`) is how I see where. A local re-solve is in progress.
+
+Speed work came with identical output. Extraction is 4.7x faster and GPU rounding 1.8x faster. I only trust a speedup when the mesh is unchanged, so that was the bar.
+
+There is also an automatic quad budget in `studio/budget.py` that suggests a count, treating busy surfaces as normal-map material, plus model-type and mirror detection.
+
+## Base fairing: a rule that bent flat faces
+
+The old base-mesh fairing smoothed anything over 50 degrees of dihedral angle. That bent flat faces next to every crisp edge. Fins and spikes are what I wanted faired, so the threshold is now above 150 degrees.
+
+By the afternoon I removed fairing entirely. The volume stage now keeps its signed distance field, stored sparse with NanoVDB at four resolutions, with distance, normal, projection, blurred curvature and thickness all on the GPU. Relax projects the final quads onto the SDF zero level, so flat faces land on the plane and no fairing is needed to approximate the surface. `smooth.onto` is gone. The quad budget tolerance tightened from 0.5 quad edges to 0.43.
+
+## How many triangles per quad
+
+With no fairing, I raised the base to 8 triangles per target quad, up from 3.3. A test hardcoded the old number and I fixed it a minute after the commit. By late morning the cost was obvious, and renders from the Berserker showed that 3 triangles per quad looked the same as 8 at about 2.7x the speed. So the default became 3 for Quality: fast and 6 for detailed.
+
+That same commit put relief back into the character profile. A `relief_scale` of 8 had removed loops around the Berserker's eye slots, and I decided from renders that I wanted them back. Choosing armour or character by hand now applies that type's settings, and the tower joined the harness with a hashed ZRemesher reference. `CLAUDE.md` also states that the field and map still run on the decimated base.
+
+## Making the results inspectable
+
+The harness grew along with the app, because a tuned recipe that only works on the models it was tuned on isn't a recipe. The six untuned armours and the stone tower are the honest test. I'd rather learn on a Tuesday that repair leaves a messy patch at a plate gap than find it after calling the core done.
+
+Three additions made the failures easier to read:
+
+- Bake renders, via `eval/bake_render.py` and a Blender-side script, so I can look at the baked result and not only the quad layout
+- The pole-cluster view, which marks where irregular vertices bunch up
+- The flow view, now drawn as flow lines along the field instead of random ticks, and flat-shaded so facets are visible
+
+Every change also got an entry in the findings document, including the ones that didn't pan out. That log is the reason a parked branch like the sharp-base experiment below costs nothing to abandon: the verdict and the numbers are already written down.
+
+## A parked experiment
+
+The last commit sits on a `wip/sharp-base` branch and is explicitly not merged. It keeps decimation faces within 15 degrees of the volume except for edges under 0.3 of the target edge, and adds a Sharpness setting and a crease-aligned isotropic remesh behind `QS_BASE=remesh`. Berserker belt slits came out cleaner. The costs were a giant indent in the helmet, a triangle pole cluster on the plates, and the tower 12% over budget. That's not a trade I want, so it stays parked, with the reasoning written up in the findings doc under "Base: face check with a floor".

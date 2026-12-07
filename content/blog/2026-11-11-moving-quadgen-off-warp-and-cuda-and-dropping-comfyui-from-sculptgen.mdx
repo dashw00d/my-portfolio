@@ -1,0 +1,79 @@
+---
+title: "Moving quadgen off Warp and CUDA, and Dropping ComfyUI from sculptgen"
+date: "2026-11-11"
+excerpt: "A 241-commit GPU port day for quadgen with a Rust CPU solver and portable kernels, plus sculptgen cutting ComfyUI out and gaining a time budget and seam repair."
+tags: ["quadgen", "Rust", "GPU", "Python", "sculptgen", "Performance"]
+author: "Ryan Dashwood"
+---
+quadgen only ran on an NVIDIA card. Every serious stage (the volume, the signed distance field, relaxation, the sparse solvers) was a Warp kernel or a cuDSS call, and the README said so in its first requirements line. That was fine for me on a 16 GB RTX 4070 Ti SUPER. It was a dead end for anything I wanted to ship as a binary or a Blender add-on.
+
+So on 2026-11-11 I stopped treating the GPU as a given. 241 commits landed on quadgen in one day, most of them from parallel lanes merged by a controller branch, and the common thread was a single question: how much of the route can run without Warp, without CUDA, and without losing quality?
+
+## A native CPU library first
+
+The first big commit added a `native/` crate in Rust. It is small (3.2 MB, no GPU code) and leans on faer for sparse Cholesky, plus solid and rayon for geometry predicates and threading. It holds four things:
+
+- A CPU sparse Cholesky for the map's solves, used when cuDSS is absent (`quadgen/core/cpu_factor.py`). It produces the same maps as cuDSS to within 1e-9 of a quad edge.
+- The incremental Delaunay behind `domain.grow_local`.
+- The grown domain's greedy thinning, seed points and insertion batches included.
+- Per-triangle arithmetic and the topology check, exposed through `quadgen/base/native_ops.py`, bit for bit the same as the numpy code it replaces.
+
+Bit for bit mattered. A native twin that is merely close would make every regression hunt ambiguous, so each native path got a check script under `docs/speed/` that compares it against its Warp or numpy original (`cpumesh_check.py`, `sdf_cpu_check.py`, `density_cpu_check.py`).
+
+I also demoted cuDSS from requirement to option. It is NVIDIA proprietary and I was loading it through ctypes, which made redistribution a legal question. The README now says that when it loads, the map's factor runs on the GPU (the Berserker core took 19.4 s against about 21 s with the native factor). `QUADGEN_FACTOR=gpu|cpu|none` overrides the choice. A 1-2 second gain isn't worth a licence problem, and I excluded cuDSS and cuBLAS from the default binary.
+
+## Why the CPU route is only the start
+
+`device='cpu'` in the API now completes the volume and density stages: mesh queries on all cores in `libs/meshcore/cpumesh.py`, the volume builder in `libs/volume/build_cpu.py`, a `CpuSDF` class, and the density measurements in `quadgen/volume/scale.py`. Each one matches its Warp twin. The later stages still need CUDA. I said so plainly in the README rather than implying a full CPU route, because a half-working CPU path that silently falls back is worse than an honest error.
+
+That is where the second half of the day came from. A CPU fallback doesn't help someone with an AMD or Intel card. The portable answer was a GPU layer that doesn't assume Warp.
+
+## Waves, lanes and a ratchet
+
+The port ran as numbered waves. Each lane worked on a branch named for its area (`t3/untangler-shape-dispatch`, `t3/cpu-linear-system`, `t3/gpu-bake-gather` and so on), and a controller merged them with an integration commit that bumped the native ABI. By evening the ABI was at 7 after wave 1, then 9, 10, 24 and finally 26.
+
+Two guardrails kept this honest:
+
+1. A vendor import ratchet: One of the first commits added a check that counts how many places still import GPU-vendor code. The count can go down but never up, and a baseline file records what is allowed until the removal wave. The dispatcher's `'cuda:0'` default sat in that baseline for a while.
+2. A bundle size and dependency report: The Warp-free packaging build reports what the shipped bundle actually carries, so a stray dependency shows up as a number.
+
+Dispatch rules got smaller and clearer. Reduced solves now go to a native CPU system for every device that isn't Warp's. Core GPU kernels choose native for oversized Gram plans and small systems, because a tiny system loses more to launch overhead than it gains. A plan cache reuses matching structures across rounds.
+
+## Making the portable GPU path fast
+
+Getting it to run is easy. Getting it to run at the speed of Warp is the actual work. The chain of commits reads like a profiler session:
+
+- QEM decimation moved to a portable GPU kernel, with bindings reused and rounds batched.
+- The bake's gather and owner pass went native, then onto the GPU.
+- AO image passes stayed resident on the GPU instead of round-tripping.
+- Flood blockage after repair stayed on the device, with batched checks.
+- A staging pool and direct, ranged and async reads cut read-back cost.
+- Collar distance work in the shape stage was bounded to seed neighborhoods.
+
+The shape stage went from a first port to 2.5-3x Warp's time, then, after the bounded collar, async blur read-back and reuse, to house level with Warp. One field benchmark line from the log: 13,781 quads against 13,909 from the shipped route, in a similar wall time to the 33.8 s baseline with three lanes running. Close enough to be the same product, different enough to prove it wasn't a copy.
+
+Failure handling was the part I trusted least, so I tested it. After a partial GPU failure, the shape stage now replays natively instead of aborting. Device selection probes in a child process, runs a self-check, and keys stage caches by backend class, so a snapshot made on one device is never fed to another by accident.
+
+## sculptgen drops ComfyUI
+
+On sculptgen the main change was subtractive. The image engine is now a plan of five node kinds, executed inside the geometry worker by `worker/imagerun.py`. No ComfyUI process, import or setting remains, and `comfy.py` is deleted along with its CLI flags, settings, selftest and docs.
+
+In its place is a native Qwen-Image-Edit path. `worker/qwen.py` loads the w4a8 file, runs its 840 quantised layers through comfy-kitchen, adds LoRAs in the forward pass (any number, switched per image) and drives its own Euler loop. A Q4 GGUF text encoder lives in `worker/qwen_te.py`, and matting plus x4 upscale moved to `worker/imagefinish.py` with a vendored MIT BiRefNet. The transformer stays on the card between image jobs (`[engine] keep_s`) and leaves when another GPU job starts, with prompt embeddings cached.
+
+The paint default changed with it: the original image as reference, a depth map of the mesh as control, the angles LoRA for the camera, at 768 px. The old clay-reference painter is still selectable.
+
+## Platform, budget and planning layers
+
+The rest of the evening was framework groundwork:
+
+- Platform layer: `osutil` holds process, memory and file-lock calls for POSIX and Windows. Workers can talk over loopback TCP with a per-start token in a user-only file, while Linux keeps Unix sockets by default. The Windows branches ran only against stand-ins, so Windows is explicitly unsupported for now.
+- Time budget: `budget.py` gives each run an estimate against actual in `run.json`. It never drops a required phase or a configured look. A pass-plan validator and a recipe planner sit behind `[refine] planner = "recipe"`, which sends the same Hi3D jobs as before.
+- Reference density: `refine.ref_density` (0.5 to 3.0, default 1.0) scales reference pixels per cell. The chunk stretch check now predicts the real encoding, so the barber head reads 0.957 where the old fixed 630 px check said 1.26. Density 1.6 cost 1.6 s per head look and helped soft features on 2 of 3 seeds. I changed no default.
+- Paint coverage report: `paint_plan` writes good, seen and unseen shares per camera into `paint/report.json` in 0.08 s. It adds no view and changes no colour.
+- Seam repair: An optional gradient-domain repair keeps each view's own edge steps inside a band at owner borders. On five stored runs the seam step fell to 0.38-0.52 of the current blend, with reference detail at 0.98-0.995. It stays off by default, one seed, provisional. It can't fix the cottage's smeared side walls, since those are views disagreeing about content. The noise-floor note also now records a 9.4/255 difference between two runs of unchanged code.
+
+## Also that day
+
+Live Gallery got on-demand page loading, with 3D thumbnails rendered by a background worker and persisted on disk. The newest files load first and older ones arrive as you scroll, which matters once a folder holds thousands of renders.
+
+The lesson of the day is mostly about discipline. A big port only stays safe if each step has a number that can go the wrong way: a ratchet count, a bundle size, a bit-for-bit comparison, a seed count. Where a number was missing, I wrote "not tested" in the commit instead.

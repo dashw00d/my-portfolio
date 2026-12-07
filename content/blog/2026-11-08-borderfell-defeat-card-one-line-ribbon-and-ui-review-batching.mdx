@@ -1,0 +1,71 @@
+---
+title: "Borderfell's Defeat Card, a 40 px Ribbon Top Bar, and Batching 974 UI Review Variants"
+date: "2026-11-08"
+excerpt: "A 125-commit Sunday: a fog-honest impending-defeat card, a one-line top bar, a faster UI review harness, plus quadgen libs and meshclean volume sealing."
+tags: ["Godot", "C#", "Game Dev", "UI", "Mesh Processing"]
+author: "Ryan Dashwood"
+---
+The header timer for an impending loss was too small to matter. My designer note for the day was blunt: an impending loss should be a card somewhere on the screen, not a tiny thing in the header. That one sentence turned into the biggest Borderfell change on a day with 122 commits in that repo alone.
+
+Most of the rest was HUD fit work, a UI review harness that finally runs in reasonable time, and three side projects that each landed one large commit.
+
+## A defeat card that can't cheat
+
+The hard part was never the widget. It was deciding what a seat is allowed to know. Borderfell is a PvP territory RTS, and a rival's hidden clock must never leak into my side's HUD. So the new `DefeatRaces` model only reads the sim's public state and the announcements the seat actually heard.
+
+It covers every victory race I could enumerate:
+
+- The rune clock.
+- A standing Sapling, exact because its announcement and the valley's warnings carry the timing.
+- A rival Sapling in sight that is 75% or more built.
+- The Saga's research in its last half, and a Saga or Renown hold (reported as the soonest, since blows pause it unseen).
+- Every relic in one side's Shrines.
+- A stone lead within three minutes of the Reckoning's dawn.
+
+`Audit2SVictory` now remembers when each heard clock started (`HeardClock`) and resyncs from the public warnings. That keeps the displayed time honest even if the seat joined late or reconnected. The scoreboard rows and Observe results are untouched.
+
+The card itself is a GTML page, `defeat_card.html`, with a native twin for `--gtml=off`. It's a fixed 480x140 with one line per element: who, the race's icon, a large live clock, one line of advice, and two buttons. "Show me" moves the camera to the rival's nearest warded stone, the Sapling, their Hearth, or a Shrine in sight. "Dismiss" holds until the race changes or its last 30 seconds. In immediate danger the card flashes, rings Show me, and fires `alert_danger` once.
+
+A later commit tightened the honesty rule further: the card shows a timer only when the seat can time the race exactly. An estimated race states the situation instead of a number. I'd rather show "a rival is close" than a countdown that is wrong.
+
+Keyboard support came with it: Ctrl+Shift+D focuses the card, Space or A activates, Esc or B dismisses, and Enter stays with chat. A new `defeat_card_check` covers a rune hold, a Sapling, a Renown hold, keys, dismissal, ally clocks, a hidden rival clock, and layout at 100% and 125%.
+
+## Ribbon v3 and a 40 px top bar
+
+With the clock moved out of the header, the top bar could finally shrink. Ribbon v3 is one line at 40 px (`Hud.GtmlBarH`). With GTML the bar is 40 px, and with `--gtml=off` it stays 80, so the players' list, alerts, and notices move up by 40 px.
+
+The rule is numbers only, with every word living in a tooltip. Each good shows stock plus a signed, coloured per-minute rate, and an hourglass with a time when it runs out. Wood's number is underlined when it is winter fuel. Winter is a snowflake and a time, red when short. Housing full is an amber house. Towns show a count with a badge: the count when some need attention, a dot when all do, and red while one starves.
+
+The fit rules were the interesting engineering. Text never goes under 18 px. When the bar runs out of width, it degrades in a fixed order: condensed numbers, then gaps, then icon gaps, and finally a falling good's rate moves beside its clock. A new `TopBarFitCheck` sweeps 1920 and 1536 widths at 16:9 and 16:10 in seven states, so I can see where each step kicks in instead of guessing.
+
+The native bar was rebuilt to match later that night, along with the building card in command rows (one-line head, level row, workers row, queue row, actions two to a row).
+
+## Prewarming selection cards without stalling the match
+
+The early hours were a continuation of the previous night's round on selection card caching. The six-card kept cache (not a 16-entry one, as a doc had claimed) is prewarmed during match loading. That work needed several guardrails: bound the prewarm, sleep it while idle, discard failed background cards and resume, and resume healthy prewarms after the loading deadline. A failed card retries on explicit reselection.
+
+I also made GTML diagnostics opt-in and made them refuse to run outside a source checkout. The six-millisecond prewarm target remains unmet, and I recorded the rejected half-millisecond trial rather than burying it.
+
+## Taming the UI review matrix
+
+The `ui-review` tool renders every HUD variant, and the full matrix is 974 variants. One game process per variant was far too slow. The fix was batching: many variants per game session, with `--fresh` keeping the old one-process-per-run behavior. `--jobs N` runs sessions side by side (default 3), with launches staggered because `xvfb-run` picks its display number racily. A shared shader cache cuts repeated startup cost, and `--quick` runs each script's first variant for a first pass.
+
+Batching exposed drift. Input handling, lifecycle, and fixtures had all rotted because nobody ran them at scale, so a triage branch fixed API waits, HUD teardown, sizing, and stale scripts. One merge fix was `Hand.ResetReview` detaching from the match's events with the triage's attached game.
+
+The same review pass pushed the interface size cap to 125% (150% was removed), raised HUD and chat text to an accessibility floor, and made build menus and return-home review navigable by keyboard and pad.
+
+## Meshclean, quadgen and RigSmith
+
+Three mesh tools each got one big commit.
+
+**meshclean** now builds its volume from the curved surface the source's smooth normals describe, and carries that shading into the bake. Hollow skins are sealed solid at `volume.seal_size 0.004`. It also packs supported multi-material inputs, and `meshclean retexture` rebakes texture variants. The cache is keyed by source hashes and keeps the last complete run after a failure.
+
+**quadgen** split its shared code into libs: `meshcore`, `volume`, `decimate`, `uv`, and `bake`. The rule is that a lib imports only itself and `meshcore`. `--preset parts` stays identical, and `quadgen game` matches meshclean on the reference models. A textured-quads path bakes a GLB with seams on the quads' own lines and native MikkTSpace. One small fix sorted the closing-pass faces so the game triangle count stays stable run to run.
+
+**RigSmith** gained posture, layers, weights, foot match, and speed ghosts. I can turn the body and play another clip on masked parts, solo one adjustment in the viewer, and colour onion skins by joint speed. Slots that skip these still bake as before.
+
+## Also that day
+
+Overnight I checkpointed the modular gear remake work: eight verified remakes in one commit, then a complete 35-set candidate roster at over 41,000 added lines, mostly JSON fit diagnostics. Fit diagnostics are kept per revision so a regression shows up as a diff rather than a feeling.
+
+Smaller fixes filled the gaps: ping replies surviving danger merges and reconnects, Sapling notices reconciling on actual sight updates, night forecasts staying inside the seat's knowledge, and alert sounds consolidated into a single commented-out table in `AlertSounds.cs`.

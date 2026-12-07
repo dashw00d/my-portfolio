@@ -1,0 +1,72 @@
+---
+title: "GTML HUD ports, a Godot gear tool, and a freeze from building every card twice"
+date: "2026-11-07"
+excerpt: "Borderfell's HUD moved onto GTML panels in a day, then froze on its own CSS parsing, and a long review pass tightened what the UI tells the player."
+tags: ["godot", "gtml", "borderfell", "ui", "quadgen", "rigsmith"]
+author: "Ryan Dashwood"
+---
+The first GTML panel in Borderfell worked, and that was the dangerous part. Once one HUD card could be drawn from HTML and CSS inside Godot, the obvious move was to port all of them, and I did that before lunch. By mid-afternoon the HUD froze whenever a selection card or the build menu opened. The cause was boring: I was parsing the same CSS and building the same view over and over.
+
+Nearly all of the 603 commits landed in Borderfell, so this post follows that single repo, with the odd side trip into quadgen and Rigsmith at the end.
+
+## The gear tool as a Godot editor plugin
+
+The day opened late on the night before, with the gear tool still finishing. Its job is to take pieces of armor and clothing that arrive from the art pipeline and make them fit the shared v6 body. The real problems are specific: a collar cut into the hat, a sleeve split wrong between shoulder and forearm, left and right mixups, jagged cut edges.
+
+Two sessions shaped it. Re-slice and Sculpt became two tabs of one session, with one undo history and one Keep. The old behavior was that re-entering re-slice threw a kept re-slice back to the original cut, so the session now opens on each piece's current high-poly version. The cut line splits triangles exactly on the plane with channels interpolated, so the new edge is straight and both pieces share it. The brush paints across the surface it was pressed on and never through to the inside or the far side.
+
+Then fitting. Every piece on the stage is measured against the body the way Rigsmith decides what it hides: the 28 seam regions, the covered test, 97% and 60% for covers-face. Measures run on the male and female shapes, and also report the gap, where the body pokes through, the sole's height and how much of the face the piece lies over. Each problem comes with a fix that acts, reports what it changed, measures again and has its own Undo:
+
+- Auto fit (re-centre, girth to the clearance)
+- Push off body (the piece's own mesh pushed out where the body pokes through, saved as a new version)
+- Boots to floor
+- Lift off face
+- Copy to the other side
+
+A set's measures run a slice per frame so the editor stays responsive. I also merged it into main in the morning and wrote release notes for 0.9. Publish now uploads in 12 parallel chunks by default, which measured 3.8 MB/s against 2.1 MB/s for six streams.
+
+## Porting the HUD to GTML
+
+GTML is the HTML and CSS renderer I run inside Godot. The pilot was the player list, switchable with `--gtml=off` to get the old C# version back. That switch matters: I wanted every ported panel to be reversible, so it became one flag, `GtmlPanel.On`, with each panel's own `NAME.css`.
+
+After that it went fast. The build menu, the Great Hearth card, the command card with soldiers' and ships' orders, the selection card for every building, unit, wall, ship and region, the top bar, and the small panels (crew, day card, hover card, zone card). Several of those were separate branches merged within the same half hour.
+
+The tool that made this tractable was a UI dumper. `UiDump.cs` reads what Godot actually draws for a live HUD control: containers, resolved theme, style boxes, button states, icons, overlays, bars. It writes HTML, CSS, the state (lists folded into keyed rows) and notes, then previews the draft in place and compares it to the original. The differences came out small:
+
+| Panel | Difference |
+|---|---|
+| Crew | 0.020 |
+| Build | 0.029 |
+| Selection card | 0.017 |
+| Build menu (269 controls) | 0.020 |
+
+Porting by hand would have meant eyeballing screenshots. This way the comparison number told me when to stop. Along the way the vendored addon collected patches 8 to 13: image tint, the host's skin boxes, absolutely positioned overlays, letter outlines, and a fix so a click on a card no longer reaches the land underneath.
+
+## The freeze
+
+Around 16:00 the cost showed up. A GTML build is expensive, and I had been building panels without remembering the result. The commit that fixed it indexes the CSS rules, parses each stylesheet once and builds each view once, then keeps the selection cards and the build menu around instead of rebuilding them on each open. I documented the cause directly in the docs: build each panel once and keep it.
+
+That one rule drove the rest of the evening's performance work. A headless measure for hidden branches and row churn went in at 17:02. Later commits reduced warm-switch row restoration, improved idle builds with a 30-file change, stopped idle HUD attention processing, and shared a received region across alert motion. By 23:42 the last piece was retaining interrupted cards and scheduling prewarm so background slices only run with frame headroom.
+
+I want to be honest about the last commit's status. The prewarm frame target is still unproven. I rewrote the first-view checks to wait for completed cards rather than fixed frame counts, since those counts were assumptions about internal timing, and the retention check stays a real requirement. The measured limits get documented after the paired runs, not before.
+
+## A review pass that made the UI tell the truth
+
+The 16:00 to 18:00 window had 248 commits, most of them small and numbered after the items on a UI review list. They have a common theme: the HUD should explain itself, and the words should match what the simulation does.
+
+- Explain why a selection action is unavailable
+- Show when a submitted move stops short
+- Report visible enemy contact and off-screen promotions
+- Explain forecast, Lore and Renown in context
+- Use observer vision for ownership marks, not the global view
+- Show current training numbers and correct card descriptions
+
+The tooltip pass was the most useful. Several tooltips quoted numbers that were close but not the ones the sim computed, so I merged a fix that makes the roster's group rates match the sim, along with the Warband count with sellswords, rain and the dial's exceptions. Later passes covered keyboard-reachable notification history, 720p route readability and keeping teaching focus usable as actions change.
+
+## Also that day
+
+Three smaller items sit outside the HUD:
+
+- Quadgen: I locked in the `--preset parts` recipe I like best, Berserker at 13,662 quads. Guide lines raise density and steer flow without being pinned as quad edges, the support-row ladder steps by 1.5, and one integer row per tube section forces an even count around each limb, so horns, arms and legs ring instead of spiralling. A new `eval/rings.py` reports rings per limb.
+- Rigsmith: folk exports now preserve shared gear atlases and PBR maps.
+- Borderfell: faction gear pipeline checkpoints and a verified beret outfit, plus a fix for sparse shape extraction.

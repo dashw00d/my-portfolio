@@ -1,0 +1,57 @@
+---
+title: "From 10 to 572 Venues and Farming Traits Without Polluting Hubs"
+date: "2026-09-17"
+excerpt: "Venue Scout's Austin hubs jumped from 10 active venues to 572 after a merge bug fix, then I built a trait vocabulary that can't leak into public pages."
+tags: ["Laravel", "Data Modeling", "SEO", "Astro", "Email Infrastructure"]
+author: "Ryan Dashwood"
+---
+Venue Scout had a quiet failure that made every demo look empty. Fleet candidates were being merged into the directory, the merge reported success, and the amenity hub pages still showed almost nothing. The cause was one function: `createVenueFromCandidate` created a venue with a name, address and coordinates, then left its status as pending. Pending venues never appear on public pages, so the hubs had no members.
+
+## The merge that created invisible venues
+
+I fixed the function to populate city, contact and media fields from the candidate and its raw data, force the venue active, and mint unique slugs. The slug part mattered because two data sources, a wedding listing site and a backup dump, describe many of the same Austin places. Without unique slugs, the second import would collide with the first.
+
+The result was concrete. Active Austin venues went from 10 to 572, hub smoke tests went green, and I recorded the numbers in the demo readiness doc so the next session wouldn't have to rediscover them. A follow-up enricher, `FleetDetailEnricher`, backfilled description, capacity and rating from candidate raw data using a fill-empty rule, with guards I added after review: ratings must sit between 0 and 5, review counts can't be negative, and anything that looks like a phone number is rejected as a capacity.
+
+Thin suburbs got a separate fix. Lakeway and Bee Cave were attributed to the wrong city because I was trusting a single field. Using ZIP and address to re-attribute moved Lakeway from 1 venue to 6 and Bee Cave from 1 to 4. Small numbers, but a city page with one venue isn't indexable, and a page with six can be.
+
+## Evidence edges that stay pending first
+
+More venues doesn't help if the amenities attached to them are guesses. I added two evidence sources that feed hub density:
+
+- Edges derived from fleet raw data, with a hub threshold of 0.5 confidence.
+- Edges derived from website and listing text, written as pending first.
+
+Pending first is the rule that kept me honest. An amenity extracted from page text lands below the public bar until a human accepts it at a Filament desk. I added a `list-promote-candidates` command and a pending-amenity stat on the Zane desk, restricted to active venues, with no automatic promotion.
+
+A review pass found the text mapper treating negated phrases as positives, so a venue saying it had no outdoor space could earn an outdoor edge. I made the mapper reject negated outdoor and lodging cues and scoped the empty-city fallback properly. After applying it, outdoor and lodging hubs reached 28 of 31 targets, while bridal suite, ADA and kitchen stayed pending because the text evidence was too thin. I didn't want hub pages claiming accessibility on weak evidence. An incorrect ADA claim does more damage than an empty hub.
+
+There was also a documentation bug that would have caused a real one. My product doc said hub-eligible confidence was 0.7, but the live code, the website mapper, the hub queries and the fix-truth desk all used 0.5. I corrected the doc and added a test that pins the hub constant, so the next person reading it doesn't tune the wrong number.
+
+## A trait vocabulary with a hard wall
+
+In the afternoon I started what I called the trait type farm. The product bet is that Venue Scout can describe venues in ways commodity directories can't: satellite and aerial imagery lets me tag things like open lawn ceremony space, tree canopy shade, water adjacency and on-parcel parking. Those are spatial and ops traits, distinct from amenities like a kitchen.
+
+The design rule is the interesting part. A new trait can exist as a `TraitNode` row without becoming a public amenity hub. The tests assert exactly that: seeded slugs exist, none appear in `AmenityConfig`, the seeder is idempotent, and the second layer of traits isn't marked `seo_indexable`. Promotion to a public page needs evidence density first.
+
+A density report set the gates, with zero edges meaning no promotion:
+
+1. On-site parking stays non-indexable at zero edges.
+2. Covered pavilion and rain plan stay as pending config, unseeded.
+3. Waterfront stays a trait, separate from the Riverside neighborhood.
+4. Chapel on site showed 203 edges, which looked suspicious. I flagged a possible fleet raw overmapping and decided to audit before trusting it.
+5. Ocean, beach and mountain get demoted because they're noise for an Austin wedge.
+
+Then came the waves. The second wave seeded 15 slugs: eight spatial traits such as `limestone_patio` and `oak_grove_gathering`, four ops traits such as `corkage_policy` and `day_of_coordinator_required`, and three amenity vocabulary entries. Later waves each added about ten spatial nodes, for example `spring_fed_pool_natural`, `stone_amphitheater_bowl` and `river_bend_overlook`, all with a proposed version marker and no `AmenityConfig`. I also rejected a `riverside` trait on purpose, since that is a neighborhood and would blur two concepts.
+
+Repetitive commits aren't exciting, but each wave was small, tested and reversible, which is why I could ship twelve of them in a day.
+
+## A client preview in Astro
+
+In parallel I built a static client preview of a rebuilt marketing site for one of my clients, using Astro. The commit was large mostly because of archived images and brochure PDFs, roughly 1,800 files, and the part I care about is the deployment shape. The form handler is a PHP file that ships disabled in preview mode, with `PUBLIC_SITE_MODE=preview` as the default and mail variables kept out of Astro entirely. I added separate nginx configs for the preview and for redirects. The README states plainly that this is a demonstration, not a production cutover, so nobody mistakes a preview for a launch.
+
+## Also that day
+
+On the Austin's Elite Mail side I recorded a client discovery setup after live verification. Gmail on Android fills the bare email domain into both server fields and ignores published autoconfig, so the bare domains needed to resolve straight to the mail host and the certificate needed to cover those names. I documented the verified state, a checker script and a certificate sync script, and noted that MX records were untouched.
+
+I also reworked the Zane desk pages for clearer labels, and rewrote the product docs: a single authoritative product definition, a doc index with canonical, ops and historical tiers, and archive banners on stale files.

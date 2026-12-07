@@ -1,0 +1,62 @@
+---
+title: "Merging six accepted SpeechEdit fixes into one reproducible release candidate"
+date: "2026-09-14"
+excerpt: "Six separately reviewed SpeechEdit fixes had to become one buildable candidate, and a bundle hash that changed with the build command nearly broke the review."
+tags: ["speechedit", "electron", "release-engineering", "collaboration", "testing"]
+author: "Ryan Dashwood"
+---
+Six fixes, each reviewed and accepted on its own branch, each proven against its own isolated lab. None of them had ever run together. The question for Monday was simple to state and fiddly to answer: if I merge all of them into one tree, does the two-user SpeechEdit journey still work, and can a reviewer reproduce the build I tested?
+
+Most of the 44 commits that day were that integration, and the single most surprising finding was about a build hash, not a merge conflict.
+
+## Assembling the candidate
+
+The fixes came out of the baseline-failing harnesses I wrote the night before, which is the reason I trust them. They covered:
+
+- Undo surviving a peer merge that advances the project revision.
+- A Re-record action on a selected word and sentence in the context menu.
+- Cut-aware re-record handling.
+- Separate word corrections within the same shared caption merging cleanly.
+- Two collaborators' first recordings surviving a merge.
+- The owner editor polling for shared edits.
+
+I merged them into a fresh isolated clone on an integration branch over the shared base, in a fixed order, and recorded every tip before merging so nothing could drift underneath me. No reset, clean or history rewrite was used, and the original evidence clones were never written to.
+
+There was exactly one conflict, and it was mechanical. Two branches had each inserted a new test block after the same existing test in the collaboration test file. I kept both blocks and restored the closing brace on the first. No assertion changed, and no product code was touched.
+
+The more interesting part was what auto-merged. The shared collaboration module received three independent changes: a timing check, a caption text merge, and a first-track merge. Git was happy. I was not, so I read the result line by line, and all three coexist coherently. The renderer entry file likewise picked up a re-record extraction and an owner-shared-edits mount without stepping on each other. Auto-merge succeeding is a prompt to review, not a result.
+
+One small thing did break: a resolver import added by one fix needed an include in the Node tsconfig for the merged tree to typecheck. That was the only edit beyond merging.
+
+## A build hash that depends on who invokes the build
+
+The reviewer's job was to rebuild the web bundle and compare a fingerprint against the one in my checkpoint document. They couldn't match it.
+
+The cause turned out to be the invoker. Building through the package script emitted a main chunk of 970,878 bytes. Calling Vite directly through Node emitted a main chunk of 970,882 bytes, four bytes different, with a different content hash. Same source tree, same dependencies, different file name and digest. CSS and the secondary bundles were identical either way.
+
+I didn't try to make the two paths agree. I recorded both outputs with the exact command that produced each, and marked the direct-Node build as the reviewer-reproducible fingerprint. The reviewer then re-ran every browser rail against that artifact. The lesson is cheap: when evidence says "this hash", it also needs to say "from this command", or the hash is a claim nobody can check.
+
+I also added the lab runtime directories to the ignore list so reviewer evidence stops dirtying the working tree.
+
+## Folding in the next fixes
+
+After the first candidate, accepted fixes kept arriving and each one went through the same ritual: mechanical merge, rebuild, rerun the rails, write a checkpoint.
+
+1. Microphone failure recovery. A denied or failed mic now explains what happened and offers a clear recording retry. The checkpoint records a genuine denied-mic regression.
+2. Guest export. The shared editor now leads with a usable words download. The host and guest export journey passed, and a separate suite finished 70 of 70.
+3. Host workspace sync. Owner edits are shared with collaborators safely. The idle host copy "No new updates." became "Your changes are shared.", which broke a wait in one journey script. I fixed the harness to wait for the actionable pull button instead of matching old text.
+4. Keyboard selection and wrong-key reauthorization. Selected-word actions now sit in the keyboard path, and editing links get rechecked when their key changes.
+
+The harness adaptation in item 3 is a good example of why checkpoints record harness-only changes separately. A passing rail after a test edit means something different from a passing rail with no edit, and the document says which one it is.
+
+## Playback and recording fixes outside the integration
+
+Late morning moved to bugs that only show up when a real video element lags. The first was playback bouncing backward at cuts when the UI stalled: the timeline thought the player had not advanced, so it snapped back. A follow-up let replacement recordings drive timeline playback through video stalls, so the audio clock leads when frames are late. A third change kept the timeline marker steady through scroll pixel rounding, which was a sub-pixel jitter rather than a logic error.
+
+The last SpeechEdit commit of the day aligned replacement recordings and cleanup edges to nearby audio pauses. A cut that lands mid-breath sounds wrong even if the timestamps are right, so the edge now snaps to a nearby pause. I also bundled the complete web server dependency graph into the Docker image after finding that the image was missing modules the server needed at runtime.
+
+## Also that day
+
+On the Austin's Elite Laravel 12 monorepo, I shipped Staff account lifecycle controls, recipient review, and role arrival times. That was one large change across about 90 files, followed by a release note with the CI result and a verified recovery archive. Production then showed a scheduler problem: an inactivity job was registered before overlap protection was applied, so I reordered the registration and recorded the verified deployment.
+
+In Fiction Codec, I added OpenCode Go routing for hosted writer requests early in the day, and the evening commit consolidated accepted writer work with GLM defaults and isolated selection tests.

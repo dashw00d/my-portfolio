@@ -1,0 +1,55 @@
+---
+title: "Austin's Elite: one judgment per person for two-shift crew and drafts that stop holding uploads"
+date: "2026-11-16"
+excerpt: "A lead report failed for anyone who worked two shifts, and head-shot uploads broke on draft restore. Both fixed in the Laravel 12 monorepo, plus a Live Gallery inventory."
+tags: ["Laravel", "Livewire", "PHP", "Austin's Elite", "Bug Fixing"]
+author: "Ryan Dashwood"
+---
+A lead couldn't finish a report because one crew member had worked two shifts. That was the whole bug, and it blocked a real workflow for a real person. The failure message read "This observation was already submitted.", and the form quietly fell back to a draft, so the lead kept trying and never got a clean submit. Monday's other fix in the same monorepo had the same flavor: an upload that worked in the happy path and broke as soon as a draft was involved.
+
+## Why a second shift broke the report
+
+Austin's Elite is a Laravel 12 monorepo with separate Staff, Mail and Public apps. In Staff, a lead's closeout report asks "could they work alone?" on each crew row. Rows map to shift assignments, not people. Someone who worked setup and then a server shift at the same event shows up twice.
+
+The question is about the person, and the system can store only one judgment per person and event. So the report tried to record two, the second hit the uniqueness rule, and the entire submit failed. Because the submit fell back to saving a draft on failure, the lead saw no obvious error to act on. They just couldn't finish.
+
+I considered two fixes. One was to relax the uniqueness rule, which would let contradictory answers pile up for the same person. The other was to make the report send the right shape in the first place. I picked the second, since the data model is right and the report was wrong.
+
+## Collapsing rows into one answer
+
+`CloseoutService` used to filter crew rows by whether the answer was `yes` or `not_yet`. It now calls a new static method, `soloJudgments`, which does the following:
+
+1. Skip rows where the answer is neither `yes` nor `not_yet`.
+2. Key each person's judgment on their first shift's row, using `staff_id`.
+3. If a later row for the same person says `not_yet`, that wins. The conservative answer should survive.
+4. Collect every distinct trimmed note from both shifts.
+5. Join the notes and cut them to 2000 characters, the assessment field's limit.
+
+The full notes stay on the report itself, so truncation only affects the assessment copy. I made it a pure static function on purpose, so the logic can be tested without a database. The new `test-lead-report-solo-once.php` builds a fictional crew in which one person has two rows with different answers and notes, another has one row, and a third wasn't asked, then asserts the output. I also registered it in `tooling/checks/staff.sh` so it runs with the rest of the Staff checks. The whole change is 79 added lines.
+
+## Drafts that can't hold a file
+
+The second fix was in the Public app, where applicants fill a multi-step employment form that autosaves a draft as they type. Head-shot uploads were unreliable, and the cause was a mismatch of two features. A draft is JSON, and JSON can't hold an uploaded file. What got stored was a placeholder, and when the draft was restored that placeholder came back as an array. Livewire sees an array in a file field and appends later uploads to it rather than replacing them. A visitor who re-picked a photo after a reload could end up with a broken field.
+
+The fix in `BaseForm.php` is a small set of rules:
+
+- `fileFieldKeys()` finds fields whose `fieldType` is `file`.
+- `withoutFileUploads()` returns a copy of the data with each file field's `content` set to null.
+- Every draft write and every draft restore goes through that copy.
+- `keepSingleFileUpload()` runs on each update so a single-file field stays a single file.
+
+The comment I left in `mount()` states the contract: uploads never survive a draft, so the visitor re-picks files after a reload. I'd rather have that honest behavior than a field that looks filled and is not. The trait also needed one override. `WithFileUploads` now aliases `_uploadErrored` as `livewireUploadErrored`, so the form can wrap the framework's error handling.
+
+## Larger photos
+
+The title says larger head shots, and that part is on the client. I added `resources/js/shrink-image.mjs` (165 lines) with a Node test (`tests/js/shrink-image.test.mjs`, 86 lines), wired in through `app.js`. A feature test, `EmploymentHeadShotDraftTest.php`, covers the draft behavior from the server side. `MaryFile.php` changed and the employment view got a one-line update. The now-redundant overrides in `Employment.php` and `RentalsOnly.php` were removed, three lines each, because the base class handles it. The commit also rebuilt the Vite assets under `public/build`, which accounts for a few of the 15 files touched and most of the noise in the diff.
+
+## Keeping the Staff port inventory honest
+
+A short commit that day refreshed `apps/api/docs/staff-web-ports.json`. That file lists every Staff web route the API rebuild has to port, with a hash of the route source. When `main` added routes, the hash no longer matched, which is exactly what the check is for. I regenerated it, picking up `GET /payroll/logged-hours` and `GET /users/{user}/capabilities/request-skills`, plus a handful of new POST routes. The point of a file like this is that the drift can't be missed.
+
+## Also that day: a feature inventory for Live Gallery
+
+Just after midnight I committed a 700-line `INSPECTOR-FEATURE-INVENTORY.md` to Live Gallery, my small Python tool that watches folders and shows new images and 3D models as they appear. It compares Live Gallery with a friend's native Rust desktop app, Inspector, so I can build something similar later. It's a study, not a repair plan.
+
+Every feature carries a status tag: tested and working, tested and failed, inferred from code or binary strings, or not verified. Inspector was run under software Vulkan with no folder picker and no clipboard helper, so I called out those box caveats instead of scoring them against the app. The commit adds 61 files, mostly WebP screenshots of 3D formats, burst updates and a history compare view, along with a short `AGENTS.md` that says this is a personal local app and testing should stay proportional.

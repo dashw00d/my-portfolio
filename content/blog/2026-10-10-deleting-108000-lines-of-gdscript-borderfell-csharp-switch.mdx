@@ -1,0 +1,58 @@
+---
+title: "Deleting 108,000 Lines of GDScript: Switching Borderfell to a C# Game Overnight"
+date: "2026-10-10"
+excerpt: "A possibility stream, a declare-then-fill port by 11 agents, and a smoke suite that dropped from 30 minutes to 45 seconds before the old scripts were deleted."
+tags: ["C#", "Godot", ".NET", "Game Dev", "AI Agents", "Refactoring"]
+author: "Ryan Dashwood"
+---
+Keeping two implementations of the same game is the most expensive way to be safe. By early Saturday Borderfell had a C# simulation that matched GDScript byte for byte, but the game itself, with its view, UI, input and audio, still lived in GDScript. Every change risked landing in one place and not the other. At 3:10 in the morning one commit deleted about 108,000 lines of the old scripts. Getting to that commit safely was the whole day's story.
+
+## A possibility stream before the port
+
+The first piece wasn't the port at all. For AI training I need to ask the sim "what could this player legally do right now?" without trial and error. The obvious approach is a second set of legality rules, and that is a bug factory: the moment a handler's check changes, the enumerator lies.
+
+So the design is the opposite. A `Sim.Check` registry takes legality from the handlers' own checks, and a `Possibility` engine with enumerators (place, train, claim, then every spending command) is built on top of that. Amounts come out as ranges rather than lists. Verification is brutal and cheap:
+
+- `possible-check` agrees with actually trying the command in 803 of 803 cases at first, and 4,019 of 4,019 over 40-minute matches by the time every spending command was covered.
+- Queries cost about 0.41 ms each.
+- The byte-identical gates still pass at 39 of 39.
+
+I also shelved a hand-written fast model of the game. It had failed its policy-ranking test, meaning it couldn't reliably rank which policy was better, so I kept its specs, telemetry and acceptance test and dropped the model. The roadmap commit says C# becomes the game, with the possibility stream first.
+
+## The same declare-then-fill trick, one level up
+
+Phase 2 reused the pattern from the previous day's sim port. One commit declared every game class in C#: 11 Sonnet agents, 1,665 placeholder bodies, and it compiled. It also put `Snapshot` and `Replay` in the core, plus a single `Codec` binary format shared by the wire, saves and replays. Less than half an hour later the fill pass landed, about 49,000 added lines: the whole game in C#, zero errors, zero warnings, and first screenshots matching the GDScript game on 10 scenes with no exceptions.
+
+The setup that made this survivable was in the earlier commit. A Godot .NET project (`Emberhold.csproj`, net10) references the C# core and compiles only `game/`, and the GDScript game runs unchanged under both Godot binaries. So for a few hours I had a working fallback and a candidate, side by side, with parallel agents each writing to their own build output directory so they didn't overwrite each other.
+
+Then the switch: the main scene and autoloads became the C# game, launchers use the .NET Godot binary and build first, and a `play.sh` wraps it.
+
+## The smoke test that took half an hour
+
+A port is only as trustworthy as the test that runs after it, and the old smoke suite took roughly 30 minutes. That's long enough that nobody runs it. I reworked it so scenarios share Godot processes (`Main --smoke`), six at a time claim work from one list with the slow ones first, and the run fails on any C# exception. The result is about 45 seconds for 29 scenarios.
+
+Making the smoke fast immediately paid for itself. It caught a real crash: the HUD never unsubscribed from the autoloads on exit, so a second match in the same process blew up. That kind of lifecycle bug is invisible in a single-match screenshot test and obvious when scenarios share processes.
+
+## The deletion
+
+With the smoke at 29 of 29 and the build clean, I removed the duplicate GDScript in one commit touching 647 files with 111 insertions and about 108,000 deletions. What went:
+
+- The GDScript game code,
+- Data scripts that now have C# twins,
+- One-off review scripts and scenes,
+- The old balance labs, the port probes and the tracer,
+- The GDScript tooltips addon.
+
+What stayed was deliberate. The `.tres` data files and their four schema scripts stay, because Godot resources are still the authoring format. The exporter `tools/data/export_defs.gd` stays and is now standalone, with identical output. The Blender pipeline scripts stay. `defs.json` moved to the repo root and is read through Godot so exports work, and scratch work goes in a gitignored `.work/` directory. `AGENTS.md` now says this is a .NET Godot project and that docs are docs only.
+
+One caveat I recorded honestly: only 268 tests were in the tree at deletion time. The old GDScript rule suite was ported next as 225 xUnit facts, bringing the suite to 488 passing and 5 skips marked as PORT-BUG, which are known divergences I haven't resolved yet. Deleting before the full test port was a calculated risk, since the GDScript sources remain in git history as the reference.
+
+## Using the new speed
+
+The payoff of all this was tooling that was impractical before. By mid-morning I had dead-time analysis, balance sweeps and tuning tools with candidate knob sets in `Emberhold.Train`, plus an army-potential metric. Scouts changed to a walk-in model, where a villager walks to the Hearth and converts, with no queue time and the resource cost kept. Choke scenarios build deterministic maps for strategy tests, island map generation arrived, and a rule now enforces one building of each type per region with shared worker scaling. Later I added GPU self-play training proposals and made the Hearth fire consume wood, so an unlit Hearth causes cold sickness.
+
+## Also that day
+
+The evening was visual. A stone wall kit from Meshy sources got a run, gate tower and bridge with site, damage, breach and rubble stages, closing the loop on the walls from three days earlier. A farm's thatch was graded to match the house: straw brightness median fell from 0.80 to about 0.43 against the textured house, using a new `straw` grade in `emb_building_src` that leaves mesh, UVs and LODs untouched.
+
+The sky got work too. Cloud shadows became a screen pass driven by a single travelling wind field with gust fronts every half minute or so, and grass, flora and trees lean to the same field. Units gained a sky rim light, and the Herald's apparent floating turned out to be lighting rather than animation: his soles sit at zero, but his shadowless lamp lit the ground under his boots, so a soft contact pool decal now sits underneath him.

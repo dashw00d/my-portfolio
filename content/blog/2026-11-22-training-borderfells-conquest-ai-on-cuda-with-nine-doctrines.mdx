@@ -1,0 +1,68 @@
+---
+title: "Training Borderfell's Conquest AI on CUDA With Nine Doctrines"
+date: "2026-11-22"
+excerpt: "Borderfell's AI now trains on the GPU against a fixed roster of doctrines, and the demo viewer lost its cluttered chrome in favor of collapsible docks."
+tags: ["Godot", "C#", "Game AI", "CUDA", "Borderfell"]
+author: "Ryan Dashwood"
+---
+Borderfell's AI had a diversity problem hiding inside a tuning problem. Every opponent I could train against played roughly the same game, so anything I tuned got good at beating that one game. The fix on Sunday was to train the Conquest AI on CUDA against a roster of distinct doctrines, and to make the GPU simulation agree with the CPU one on the details that decide those matches.
+
+Three commits landed, all in the Godot and C# repo that still says Emberhold in its folders while the player sees Borderfell. The first was huge, the second cleaned up the demo viewer, and the third patched what the first two broke.
+
+## Why doctrines come first
+
+The AI's behavior lives in `data/ai.json`. Each faction has a doctrine: a handful of numbers for greed, how many seconds pass before the first march, an army multiplier, war band size, how fast it expands, whether it trusts towers, how bold it is and how much it walls. Alongside the original faction temperaments sits a block of named doctrines, and the diff shows what the training roster looks like:
+
+- `howe_breaker` and `meadow_rider`, both aiming at a howe deed
+- `lode_boomer`, `forest_sieger`, `hill_turtle` and `night_stalker`, aiming at rock
+- `norse_raider`, the early hitter, with a first push at 750 seconds and a war band of six
+- `hoarder` and `sailor`, which need a shore
+
+The spread is the point. `norse_raider` marches at 750 seconds with expansion held to 0.7. `hill_turtle` waits until 1650, builds towers, and walls at 1.5. A policy that only ever sees the first will never learn to crack the second. Each doctrine also has its own opening, a list of steps like minute, building and count, so the build order is part of the personality rather than a shared default.
+
+The file itself changed shape. `data/ai.json` moved by about 5,900 lines in that commit, a mix of the new tables and a reformat. I'm not going to pretend a 5,928-line JSON diff is reviewable. The meaningful part is that every knob keeps its name and carries a comment key explaining it, which is how I stay able to read it.
+
+## Moving the training loop onto the GPU
+
+The new work lives under `sim_cs/Emberhold.Gpu/`, and three new files make up most of it:
+
+1. `ConquestEvolve.cs`, about 1,370 lines, the evolution loop that drives training
+2. `ConquestBench.cs`, about 630 lines, a benchmark harness to score a candidate policy against the roster
+3. `ConquestGpu.cs`, about 400 added lines, which runs the conquest simulation as a CUDA kernel
+
+`KernelCache.cs` got a few lines so compiled kernels are reused between runs, and `ConquestFit.cs` was adjusted to fit the new scoring. The reason for the GPU is simple: evaluating one policy means playing many matches, and a roster of nine named doctrines multiplies that. On a CPU the loop is too slow to iterate on. On the GPU I can score a population in one pass.
+
+## Parity is the hard part
+
+A GPU port is only useful if it plays the same game. The rest of the commit is a long list of small parity fixes between the GPU brain in `BrainPlan.cs` and `BrainPolicy.cs` and the CPU brain in `Autoplayer.*.cs` and `Brain/*.cs`. About 150 lines changed in `BrainPlan.cs` alone, and the CPU side saw changes in `Autoplayer.cs`, `Autoplayer.Build.cs`, `Brain.Raids.cs` and the economy `Planner.cs`.
+
+Every divergence between the two brains poisons the training. If the GPU opponent builds a barracks a minute earlier than the real AI would, I end up with a policy tuned for a game nobody plays. Small edits in `Intel.cs`, `Brain.cs` and `BrainConfig.cs` round out the CPU side.
+
+## The follow-up that tuned the seams
+
+At 18:39 I pushed a commit named "codex fix 1" to close gaps I found after a first run. Three changes stand out.
+
+**A foe army estimate.** When the AI sees a rival's houses but not its soldiers, it has to guess the army. A new `foe_army_share` of 0.65 caps the share of the rival's population beds counted as soldiers when growing an unseen sighting. Before, that guess had no knob.
+
+**A site weight for wings.** A constant `50f` bonus for placing a Barracks or Archery Range in a region with room for a wing was baked into `BrainPlan.cs`. It became `site_wing` in `ai.json`, read through a new `R_SiteWing` index. The default stayed at 50, so behavior didn't change. Training can now move it.
+
+**A trainer that waits for itself.** `Wings.TrainerRising` returns early from the planner when a wing's trainer building is already under construction. It is called before the planner picks a site for a new trainer.
+
+That commit also reworked about 370 lines of `ConquestBench.cs` and 78 lines of `ConquestGpu.cs`.
+
+## Collapsible docks for the demo viewer
+
+Between the two AI commits, I cleaned up the demo viewer, the tool I use to scrub through a recorded match. The top strip had grown into a wall of controls. It is now a full-width strip under the resource bar with toggles for the left and right docks, a compact speed selector from quarter speed upward, and a primary play button.
+
+The left dock is collapsible and holds five workspaces, with a new Library workspace gathering Demos, Presets and an Asks list with an unanswered badge. The right dock collapses when nothing is focused, so the event streams get the vertical space, and expands again when I click a unit or building. Most of the work landed in `ViewerHud.cs` (about 500 lines), `ViewerPanels.cs` (about 630) and `ViewerSide.cs`.
+
+I also decoupled the viewer from the player-facing HUD. `BossBar` now checks `Game.IsViewer()` so it stays quiet in a replay, and `GameApi.cs` accepts `left_open`, `right_open` and `play_hud` so scripts can set dock state. When I pick a build from the command card in a viewer, the play HUD turns itself on, so placing a building from the card works in a replay.
+
+## A small badge bug
+
+The Asks badge polled by forcing a full refresh, which forced a rebuild of the list on every two-second poll. `RefreshAsksBadge` now takes a `force` parameter and the poll passes `false`. I also changed `askBuilt` from an empty string to `null`, so the first build is never mistaken for an already-built list.
+
+## Also that day
+
+- `docs/demo_viewer.md` was rewritten to match the new layout, including the new key bindings for perf stats and trail windows.
+- `tools/README.md` gained 18 lines documenting the new training entry points.

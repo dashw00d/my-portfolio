@@ -1,0 +1,64 @@
+---
+title: "Branching Matches to Teach Borderfell's AI When to Break Lairs"
+date: "2026-10-14"
+excerpt: "I saved matches at war decisions and replayed every choice in its own branch; the data said near lairs were the best move, and the AI was ignoring them."
+tags: ["Godot", "C#", "Game AI", "Game Dev", "Python"]
+author: "Ryan Dashwood"
+---
+Borderfell's scripted AI was breaking 0.05 to 0.08 lairs per match. Once its war came due, every lair was shut off from the warband, so the wilds simply sat there. I only knew that was wrong because of a tool I built the same morning: a branching harness that stops a match at a war decision, plays every option out in its own copy, and reports which one won. By the end of the day the AI had a new rule, shipped as replay versions 91 and 92, and a measurable bump in conquests.
+
+## Branching at the decision
+
+The design came from the designer's ask: a model that gives any decision a weight based on the current situation, war choices first, fog-fair, one model for every faction, with the chance of winning by conquest as the reward. A match that reaches the late Reckoning gets scored by its domination margin across land, army strength and buildings.
+
+The pieces, in the C# sim:
+
+- WarOptions: hold, march on one of the three best rival regions or a known rival Hearth, or break one of the two nearest lairs.
+- WarPlan: a choice the warband is held to until it's done or its time is up.
+- WarBrain: a model that picks a plan whenever none stands. All of it is null in play, so the shipped game is unchanged and the 533 tests still pass.
+- Ai-branch: the AI against itself with conquest as the only victory. At chosen minutes it saves the match, then plays every war choice for each clan holding 3 or more soldiers in a branch of its own, with nudged dice, out to 3 minutes, 5 minutes and the end.
+
+`ai-learn` trains a small network (tanh layers of 32 and 16) on the branches, scoring each choice by its edge over the decision's average, with seeds held out. `ai-duel` then seats the model against the stock AI on the same seeds with repeated rolls. Everything runs on the CPU.
+
+The first pilot answered the question I cared about most. Across 38 decisions and 1,192 branches, 71 to 83 percent of the variance three to five minutes after a war choice is the choice itself, and 34 percent by the end. That means war choices matter, which justifies the whole exercise. It also means the AI's own choice was the best one by the end in only 6 of 38 cases.
+
+The learned model didn't beat the AI. The first one, trained on 30 decisions, learned to hold and played even with the AI at plus 0.015 with a spread of 0.027 over 96 matches. Later, trained on the older AI's branches, it sat at minus 0.185 by conquest against the new one, because it still valued lairs too highly. A model that learns from a stale opponent learns the wrong lesson. Reading short runs by choice kind and then by rule, until the AI's own choice is about the best, turned out to be more useful than trusting the network.
+
+## Lairs near home
+
+The branch data (606 decisions) found breaking a near lair to be the best war choice at every minute: about 0.05 of a conquest over the average choice, against 0.01 for what the AI chose. So I added two knobs. `LairHome` keeps lairs within 3 hops of the Hearth in the warband's hands while its war is due, and `LairFirst` breaks one before a war's march. The margin over the guard stays at 2.2.
+
+Against the old AI, `ai-duel` gave fjords 1v1 at plus 0.19 by conquest (won 144, lost 29 of 600) and vale 1v1 at plus 0.23. In 4-clan games the domination share moved by 0.03. With both clans using the rule over 150 seeds, conquests at minute 29 rose from 27 to 43, and matches with a clash of 6 or more a side rose from 26 to 43.
+
+A second branch round of 283 decisions on the new AI found lairs 4 hops out still worth breaking (0.09 over the AI's own choice) and 5 to 6 hops not. That went in as `LairHome` 4. The A/B was modest: fjords plus 0.037 with a spread of 0.021, vale plus 0.070 with 0.039. A third idea, a hold lead, failed its A/B and I left it out and wrote that down in the decision doc. A negative result in a doc beats an untested rule in the code.
+
+Later I added `--menu=plan` to branch the AI's plan, not its warband, by tilting its spending toward or away from one family of offers for 300 seconds. The 4-clan round again said the AI's own war choice was about the best kind there.
+
+## Making the opening survivable
+
+The rest of the early morning was tuning, each commit a replay version. V83 introduced a tame opening: for the first 12 minutes the wilds send one wolf or one ghoul instead of packs, with no Wild Hunt. Villagers struck by a foe now turn on it when their nearby clan is 1.5 times stronger by a square law, and otherwise run home. Early villager deaths to the wilds over 12 four-clan matches fell from about 60 to 9, and none came from lair guards.
+
+The AI's war logic got fixes too. In v84 `WarWanted` weighs the band against the clan it would strike instead of the strongest clan anywhere, because one strong clan was keeping every warband home. An army gaining fewer than two soldiers in two minutes now counts as stalled and marches with what it has. Result over 12 one-vs-one fjords matches: 3 ended early by a fallen Hearth, where none had before.
+
+The training wheels were their own problem. They staffed food and wood by the moment's income, which is nothing whenever the horn sounds or night falls, so they pulled merchants and miners onto fields. Sizing them by hands at work against food eaten and wood burnt cut starvation over 12 four-clan matches from 23 to 1.
+
+Faction balance came from 150 fjords 1v1s per measure. Wins read Serpent 77 percent, Stag 68, Raven 60, Bear 28 and Wolf 17. Swapping plans between factions located the Wolf's loss in its opening (barracks at 4.5 minutes, third food at 9.5) and the Bear's in its stone share. Retuned within each faction's identity, it reads Raven 65, Serpent 58, Stag 55, Wolf 37, Bear 35. Making `ai-scan` parallel (`--threads=14`) brought a scan under 3 minutes with output identical to one thread.
+
+## The turtle and the demo director
+
+Late afternoon was about two new ideas. The designer proposed a turtle: rush walls, a tower and a few archers, then greed and a massive late army. Before building it I wanted the price. `wall-audit` computes, for each clan at each minute, the fewest walls cutting every land path from rival land to its Hearth, a minimum cut on regions where walls are allowed. Over 100 seeds with the Hearth's ring claimed, the median seal costs 9 walls at minute 6 and 12 to 13 at minute 12, and fewer with two-sided walls. An `Autoplayer.Turtle` option followed, off by default so the shipped AI plays as before.
+
+The demo director (27 files, about 6,000 lines) is a pipeline for cutting a trailer out of real matches: a scout that scores engagements, a planner that fills a cadence curve with whole-bar scenes, a director that restores each scene on a bar line and owns the music, and a GDExtension movie writer piping the viewport to `av1_nvenc`. A pilot 4-scene, 43 second reel recorded in one run, with every scene replaying hash for hash. One cheap win: `Game.ClearGround` listed prop batches once, instead of searching the tree on each call, and a scene's land load went from 5 seconds to quick.
+
+## Also that day
+
+- Weather audit: a native weather and environment harness with serial capture, contact sheets and a gallery. It led to a shader manager with a bounded atmosphere, an explicit pass policy and a balanced clear-night look, with evidence merged into the economy branch.
+- Sound Lab (new repo, Python): a local tool around Stable Audio for generating, auditioning and balancing game audio, with prompt tuning, per-variant notes, music `derive` and `check` commands, and a `quality.py` that flags dropouts, jumps, drift and noise.
+- Wood: forests give plus 100 percent for good and a woodcutter's lodge costs 40 wood (replay v93).
+- Characters: Tripo villager and unit regenerations, a locked player roster canon, and four-view sheets with faces for every unit.
+- RigSmith: the old mesh2motion app was rebuilt as a single-flow pipeline (import, rig, outfit, texture, animate, export) with headless Blender jobs and a Godot GLB export check.
+- Austin's Elite (Laravel 12 monorepo): Postmark refuses a message whose metadata value passes 80 characters. Every bulk email key (about 112 characters) crossed that, so every bulk send since October 3 had failed. Long keys now travel as a sha256, receipts map the hash back, and failed emails can be resent from the batch page, history or detail window. Bounced and suppressed addresses never resend. Two Mail notices also moved to dismissible top ribbons, because one covered the Delete draft button.
+
+## What I took from it
+
+Gut feel said the wilds were a distraction once war was due. Branching said breaking near lairs beat everything else. I wouldn't have trusted that without a held-out comparison and a failed A/B sitting right beside it.

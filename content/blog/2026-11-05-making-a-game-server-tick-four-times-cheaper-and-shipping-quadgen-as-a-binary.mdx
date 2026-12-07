@@ -1,0 +1,57 @@
+---
+title: "Cutting a game server tick from 7.3 to 1.8 ms and shipping quadgen as a binary"
+date: "2026-11-05"
+excerpt: "Borderfell's server was heavier the longer a match ran, so I added timing it could leave on, then removed the 5 ms of capture work it exposed."
+tags: ["godot", "csharp", "performance", "python", "gpu", "packaging"]
+author: "Ryan Dashwood"
+---
+Borderfell's live server got heavier the longer a match ran. That was already written down in the release notes under open items, and nobody had traced it. Guessing at a cause in a 7 ms tick is a good way to optimize the wrong thing, so the day started with measurement that could stay on in production, and ended with a tick four times cheaper. Around that, 65 commits landed across four repos, most of them from getting quadgen out of its parent project and into something a person could install.
+
+## Timing that is cheap enough to leave on
+
+A profiler you switch off in production never explains a production problem. So the first commit made the server print its own timing. Section ids are registered once, and Begin and End take the integer, so there's no hashing and no allocation per call. The numbers I measured were 60 ns per section timed and 1.6 ns when off.
+
+On top of that sits a spike reporter. Each room tick becomes a frame. A tick over the threshold, 40 ms by default through `serve --spike-ms=40`, prints one `spike` line with nested sections, GC by generation, pause time and allocation. Every minute each room prints a `minute` line: mean, p95, per-section cost, GC, allocation, and kilobytes per second per seat broken down by frame part. There is also `serve bench`, which plays a room headless so I can time it without a client.
+
+The constraint I held myself to was that timing never reaches play. The baseline came out identical and the bench's end hash didn't move.
+
+## Where the tick actually went
+
+The minute lines pointed straight at one place. Every tick, the room read the entire state to build frames: every member of every unit, building, region and clan became a tree through a reflection-based snapshot, then got hashed and encoded. That was about 5 ms and 5 MiB of a 7 ms tick, to tell clients about things that mostly had not changed.
+
+The rewrite keeps the room's capture from tick to tick. A member is read only when a seat asks for it, compared with what it was by its bits or a fingerprint, and rebuilt only if it changed. A unit's numbers are read in one compiled call. A seat that was told everything about an entity last tick looks only at what changed since. The hashes and the wire write bytes into a kept buffer.
+
+The results on the 5-minute co-op bench:
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Room tick mean | 7.33 ms | 1.78 ms |
+| Capture | 5.1-5.4 ms | 0.01 ms |
+| Allocated per tick | 4.4-5.0 MiB | 250-310 KiB |
+| GC pause per minute | 213-230 ms | 7-20 ms |
+
+With a watcher attached the tick went from 9.83 to 3.58 ms. The riskiest word in that commit is "same": no simulation change, no protocol change, the same bytes sent. I verified that by having the bench print a fingerprint for every frame, and the fingerprints match before and after for co-op, versus and watcher seats. A speedup that changes what clients see is a bug with good benchmarks, so that check mattered more than the timing.
+
+## The same hunt on the client
+
+Late in the evening the designer, hosting a match, reported frames dropping, worse later and on move orders. I measured with a recorded hosted-match profile and sampling traces on the main thread. The cost was spread across a lot of small things:
+
+- The minimap redrew ores and icons ten times a second. They were three quarters of the redraw and most of its garbage. They now redraw only when they or the frame change.
+- The audio meters copied every bus into a new array each frame, even when nothing was reading them. They now read only while something does.
+- The server's messages are unpacked into a buffer the thread keeps, producing the same trees as before.
+- The HUD walked every node ten times a second to fit action buttons. It now fits them from a list.
+
+Zone cost went from 4.9-5.7 ms to 1.3-1.5 ms a frame, with the minimap dropping from 2.7-3.1 to 0.39-0.46. Main thread allocation fell from 7.4-8.0 to 1.1-1.3 MiB/s. The GC pause per minute stayed about the same, because most of what is left lives on the server's own thread. I wrote that into the notes instead of claiming a full win.
+
+## Quadgen gets its own home
+
+The other big arc was extracting the remesher from Quad Studio into a standalone package. The first commit brought in the staged mesh-to-quad pipeline, a Python API and CLI, the evaluation harness and tests. A diff stat of over 22,000 added lines for the day looks dramatic, but a large share is moved documentation, chiefly a roughly 2,900-line findings log that had to travel with the code.
+
+Then came distribution. A PyInstaller binary and a Blender add-on bridge landed together. The catch with GPU code is the first run: Warp compiles its kernels on demand, so a new user waits through a cold cache. The follow-up collects the modules quadgen compiles, rebuilds each one's CUDA source as cubins for sm_75, 80, 86, 89, 90, 100 and 120 using Warp's own build function, and bundles them. At init, the cubins matching the user's GPU are copied into their kernel cache. I checked sm_89 byte-identical against a local compile.
+
+On a stump model, a first run on an empty cache dropped from 24-57 s to 19-20 s, which matches a warm run. Held-out models compile zero modules.
+
+## Also that day
+
+- In Quad Studio, I added Fill and Cut volume brushes with undo, plus a hidden `game` preset that decimates the volume, packs UVs and picks a triangle count automatically.
+- Meshclean got an audit of its own pipeline. The finding I recorded is that a passing test suite doesn't yet prove the delivered asset reflects the requested inputs and edits. No behavior changed, only 81 lines of findings, which is the right size for a day that already had enough code.

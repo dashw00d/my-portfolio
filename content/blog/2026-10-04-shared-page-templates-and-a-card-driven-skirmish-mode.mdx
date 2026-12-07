@@ -1,0 +1,43 @@
+---
+title: "Shared page templates for Niche Factory and a card-driven skirmish in Bent Orders"
+date: "2026-10-04"
+excerpt: "Niche Factory moved to approved shared templates and published directory covers, while Bent Orders grew a 1v1 skirmish mode and a Relay card duel."
+tags: ["Niche Factory", "Next.js", "Godot", "Game Dev", "Architecture"]
+author: "Ryan Dashwood"
+---
+Generating a thousand pages from a model sounds fine until you ask who approved the shape of those pages. After the directory work the day before, Niche Factory could describe listings, but each site was still assembling its page structure more or less ad hoc. Early on October 4 I reshaped the builder around shared page templates, so a person approves a template once and the pages follow from it. Two Bent Orders experiments filled the rest of a short, four-commit day.
+
+## Templates before pages
+
+The change is easiest to see in the organizer flow. Setup now starts with a topic and a depth, then shows a sample review, then asks for an explicit template approval. Approval is stored through a new migration, `044_template_approvals.sql`, which is tiny (two added lines) because the interesting logic lives in code and the database only has to remember that a decision happened.
+
+Two views support the decision. One lets me pick topic and place combinations, the other shows template coverage: which topic and place cells the approved template already reaches and which are still open. The goal was to stop asking "is this page good" thousands of times and ask "is this template good" once, with a sample in front of me.
+
+A large part of the commit was subtraction. I removed several redundant routes under the factory app, including a duplicate published-path page and two preview and site catch-all routes that had drifted into near copies of one another, plus a block of stale CSS. In their place there's a single components gallery page with its own small stylesheet. I also added `docs/UI-INVENTORY.md`, a 668-line inventory of every screen, because I could no longer hold the screen list in my head and was finding dead panels by accident. An inventory makes deleting things much less scary.
+
+## Directory pages that look published
+
+The second Niche Factory commit was about the other end of the pipeline: what a visitor sees. Directory listings now render with cover art, through a new `ListingCover.tsx` component of about 80 lines, along with clearer site navigation, footers and inquiry actions. `SiteNavigation.tsx` took the biggest rewrite on the navigation side, and the published brand stylesheet grew by over a hundred lines.
+
+The less glamorous half was bounding. I added `src/core/screen-summary.ts` so a site screen summarized for the assistant has a fixed size no matter how many pages the site holds, and QA findings now surface in assistant output instead of staying in a separate panel. The reasoning is the same as the schema budget from the previous day: the model sees a summary with a ceiling, not the raw screen. `docs/MCP.md` gained a section on candidate replacement and the bounded screen behavior, since external tools hit the same surfaces. Tests in `tests/templates.test.ts` gained 39 lines covering the template path.
+
+## A skirmish mode with delayed orders
+
+Bent Orders was the busier repo by size, with about 11,000 added lines across 176 files between its two commits, though much of that was binary assets and docs. The first commit, on a `real-time-macro` branch, added a card-driven 1v1 skirmish mode. The ideas I wanted to test:
+
+- Deployment bets: Before the fight, each side commits cards to where it expects pressure.
+- Delayed orders: Orders don't land instantly, so a player has to predict what the field looks like when they arrive.
+- Unit and kit cards: Squads are built from cards rather than a fixed roster.
+- Fair random maps: Generated maps with fireteam cover and individual casualties instead of squad-level hit points.
+
+A `skirmish_sling.gd` scenario of about 160 lines drives a whole match headlessly through a small fixture, so every change to the rules can be checked by running the scenario rather than playing it by hand. I wrote the experiment up in `docs/WAR_SLICE.md` and added 48 lines to the mechanical MVP roadmap so I can see which of these ideas are still unproven.
+
+## The Relay duel on a second branch
+
+The other Bent Orders commit lived on a separate feature branch and went back to the original idea: a playable Relay card duel. It adds `docs/RELAY_DUEL.md` (147 lines), a copy of the original plan, and a first set of card resources: brush, three fire levels, hero, move, panic, rally and smoke. Each card is a small `.tres` file of about 14 lines. A `duel_first_turns.gd` scenario plays the opening turns against a table fixture.
+
+I don't know yet which of the two directions, the real-time war slice or the turn-based duel, will survive. Keeping them on separate branches with their own scenarios means I can compare them by reading outputs rather than arguing from memory. What I do know is that the scenario-first habit paid off again. A rule that can't be exercised headlessly tends to rot in the docs.
+
+## What the day was really about
+
+Both halves of the day shared a theme: make a decision explicit and reviewable. In Niche Factory that meant a template approval record. In the games it meant scenarios that encode what a rule is supposed to do. Neither is exciting, but both mean that the next time something regresses, I get a failing check instead of a vague feeling that the product got worse.

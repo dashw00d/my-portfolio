@@ -1,0 +1,64 @@
+---
+title: "Scrumble From Zero: Packed Netcode and 500 Enemies in 0.55 ms a Tick"
+date: "2026-12-03"
+excerpt: "Scrumble went from an empty repo to a networked horde game in one afternoon, while Plexa learned to survive WSL distros, lossy networks and restarts."
+tags: ["Godot", "GDScript", "Netcode", "Rust", "Game Dev"]
+author: "Ryan Dashwood"
+---
+Five hundred enemies cost 0.55 ms of host time per tick. That number came out of a benchmark at 14:49, about ninety minutes after Scrumble had its first commit, and it set the shape of everything the game did afterwards. If a horde is cheap enough, you can afford to simulate all of it and stream it to every client.
+
+Scrumble is a 1 to 4 player storybook co-op action roguelike in Godot 4. The day produced 45 commits on it, plus 46 on Plexa, 11 on the REA recovery engine, and bigger drops on Asset Studio. This post follows the game first because it had the most new engineering per hour.
+
+## Starting fresh on a pack
+
+The first commit was enormous (2,464 files) because it started the project from my resource pack's action co-op profile. That pack supplies a networking base, so the work that followed was mostly about where the pack was wrong for this game, rather than writing a transport layer.
+
+The first real code was a spread generator (terrain) and a hero movement model, then hero netcode, then a run session with a host sim root, a lobby, the host as a player, and route bots. By 14:13 there was a graybox view, a camera, a HUD, and a scripted scenario (`scr_move`) that proves a hero can walk. Each step ended in a scenario or a measurement, not a feeling.
+
+## Fixing the pack's input path
+
+`HeroServer` and `HeroClient` subclass the pack's `AuthServer` and `AuthClient`. The server simulates at 60 Hz and sends 20 Hz packed snapshots: 98 bytes for four heroes, with 9-byte client inputs and sub-tick interpolation on render. The server tick rides in each hero state so hazards can be scheduled.
+
+Testing exposed two defects in the pack, both fixed by override:
+
+- No clock sync: A client running 0.4% slow had every input arrive late. The client now steers its tick rate using the server's report of its input queue depth.
+- Out-of-order inputs were dropped: On a jittery line that cost a visible correction each time. Inputs are now inserted in order, and short holes are guessed rather than skipped.
+
+`FanPeer` lets the hosting player join their own server through a loopback hub next to the real transport, so the host is a normal player without a special code path. `MeteredLink` counts unreliable packets, so bandwidth claims later in the day could be measured.
+
+## A horde with no nodes
+
+The horde core is the part I like most. Enemies are rows in packed arrays in `src/sim/horde/horde.gd`: no nodes, no objects, no per-enemy command. A flow field gives each enemy the side to leave its cell by on the cheapest route to a Fold (the heroes). It is built one slice per tick, so a sweep never becomes a host hitch, and a louder Fold claims cells from further away.
+
+Only a sixth of the enemies make decisions each tick. They avoid walking into a neighbor, stand behind a standing one (so a ring forms round a Fold and stays still), and drift apart when overlapping. Ledges and walls are judged only when an enemy changes spread cell, so a terrace is climbed slowly and only where the route goes up it.
+
+On the wire an enemy is six bytes. `HordeStream` sorts each client's enemies into three rings by distance and sends them at 10, 3.3 and 1 packets a second, which caps horde traffic at 15.6 KB/s per client. The benchmark (four Folds, tools firing, four clients streamed) measured 0.27, 0.42 and 0.55 ms a tick at 100, 300 and 500 alive on the editor build.
+
+Drawing came next, with one `MultiMesh` per enemy kind from the client's mirror, and then the horde started to hurt: the dead leave Scraps, the crew shares a Chapter, and the Folds got their first three tools (Stapler, Hole Punch, Glue Stick).
+
+## The long tail of the day
+
+The rest of the Scrumble commits were gameplay layers stacked on that core. The Spiral and act modules added a gauge, an ink tide and Freefall. Crumpling turned a hero into a paper ball that can be grabbed, carried, thrown, caught and uncrumpled. Steam play (host, invite, join, leave, a title screen) landed at 17:30. Four small commits wrote rules into the repo about which Borderfell assets may be adapted (shaders, meshes, look, music) and which never may (characters, voices).
+
+Later work included skin and HUD passes, a foley and music track, a net-seams fix for a join race, and a frame-time profile with a `frame_budget.gd` test. I also added a repo rule that agents never trigger a permission prompt, with no destructive globs and no work outside the project folder.
+
+## Plexa: surviving WSL, bad networks and restarts
+
+Plexa had 46 commits, almost all in two evening bursts. The first was about opening a WSL distro without hanging forever.
+
+The opening flow now says what it is doing and gives up after 90 seconds with a Try again button. Several root causes fell out:
+
+1. A login profile exporting `XDG_RUNTIME_DIR` or `TMPDIR` put the server socket where `plexa keep` and `plexa bridge` never looked, so the distro sat on "Opening...". The server now records where it listens in a `server-address` file under `~/.local/state/plexa`.
+2. The keeper took its lock in a workspace that may live on `/mnt/c`, and quietly left when it couldn't. The lock moved beside the socket on the distro's own disk.
+3. Older `wsl.exe` ignores `WSL_UTF8` and answers in UTF-16, so the list of running distros came through with NULs between letters. Output is now read either way.
+4. A dropped connection restarted a distro the user had deliberately shut down. Reconnects now require the distro and server to still be running.
+
+The second burst was network behavior: connections tested over links that lose packets or go silent, a phone's transfer no longer holding up another device's keystrokes through the relay, resume without a burst after a dropped signal, and drawing a phone's terminal at most once per frame. Later commits made the window reopen where it was and stay open, dimmed, through a restart. At 22:57 I cut idle cost: no more reading the computer's name every tick, and the file thread sleeps while nothing changes. A 947-line benchmark measures server CPU with three stand-in agents and ten file changes a second.
+
+## Also that day
+
+**REA recovery engine.** Eleven commits on top of the previous night's Ghidra-first design: a background Ghidra checkpoint warmer, lane tiering, a shared cache, a t=0 prewarm, and a `MemAvailable` clamp. Warm slot RAM was calibrated to 2.5 GiB, the warmup wait default rose to 45 minutes, and a grader that gave false positives on partial results was fixed. A Godot port workspace and a visual reconnaissance feature (5,463 added lines) for asset extraction and scene analysis landed in the morning.
+
+**Asset Studio.** A five-stage SurfaceForge pipeline (concept, residual network with TSDF fusion, optional refinement, multi-view paint, and a 1024px skinned GLB with body clearance), a universal 2D inpaint canvas, and fixes for character alignment at arbitrary scale. A later commit delivered Toolkit Net phases one to five: a production manifest with a DAG runner, two-tier QC, skin-weight part IDs with a Blender round trip, weapon sockets, and local generators staged for 16 GB GPUs.
+
+**Austin's Elite.** Two Staff commits on the Laravel 12 app added an onsite gratuity field (Yes or No, Cash or Venmo) to Lead Reports, then the amounts.

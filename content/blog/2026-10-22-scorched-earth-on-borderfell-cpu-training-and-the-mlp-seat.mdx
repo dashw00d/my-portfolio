@@ -1,0 +1,71 @@
+---
+title: "Scorched earth on Borderfell's CPU training code and the MLP that plays a seat"
+date: "2026-10-22"
+excerpt: "I trained a model that plays a Borderfell seat, then archived the CPU training code and 600 lines of references to conflicting docs."
+tags: ["godot", "csharp", "machine-learning", "refactoring", "game-audio", "laravel"]
+author: "Ryan Dashwood"
+---
+By the end of the day the Borderfell repo had 157 commits and a diff of roughly +48,000 and -47,000 lines across 1,922 file touches. Almost none of that is new gameplay. It started with the first end-to-end pipeline where a trained model plays a seat, and it ended with me deleting most of the machinery that produced the training data. Those two facts are connected: once a model could play, the number of competing ways to train and balance the game became a liability, and the docs describing the dead ones had started to mislead every agent that read them.
+
+## A model that plays a seat
+
+The 04:58 commit closed the loop. Before it, recording history and training were separate experiments. After it, one encoder computes what a model reads at a choice, and both the recording and play use it.
+
+The encoder (`Emberhold.Train/Encoder.cs`) turns a Situation into features: signed logs with a read bit for unknown values, the map as the clan has seen it pooled into its own land, the border and the rest, soldiers as strength from the defs' health and blows, and what it last saw carried. Each option the game allows gets its region, whether it was seen, whether it was carried, hops from the Hearth and the army, and the scripted AI's own score for it.
+
+History moved to schema 2. Every choice records its encoding, the pooled map per frame, and the economy's offers each think with what came of them. A new `OfferTap` hooks into `AiChoices` to capture that, with no want changed. A subtle fix: choices that kept their plan are now tracked separately (`DecisionLog.KeptHeard`, never in `Entries`), because the logged choices had read as never keeping a plan.
+
+On the play side, `Model` and `ModelPolicy` let a trained JSON from `tools/history/train.py` drive a seat's deciders. The trainer is PyTorch, an asymmetric critic that sees its own view plus its rivals' truth, with the policy fit by advantage-weighted regression on the script's prior.
+
+The checks mattered more than the model:
+
+- `check_model.py` compares the chances the model logged during play against the trainer's own forward pass. Across 172 choices they were at most 3e-8 apart.
+- Scripted seats still play identically (seeds 1004 and 1016 gave the same final hashes), so the instrumentation cost nothing in determinism.
+- The critic's Brier score fell from 0.25 at the start of a match to 0.10 at 35 to 40 minutes, evaluated on 400 matches held out by seed.
+
+The first policy result was honest and a little deflating. Over 400 matches, the policy's gain over the prior looked like plain cloning's: 0.606 to 0.585 unweighted against AWR's 0.843 to 0.815. That's the logging's bias, not the outcome's, and the model changed only 0.2% of greedy choices. A pipeline that works end to end and a model that doesn't yet help are different milestones, and I wanted that written down before anyone read the number as progress.
+
+## Why I wrote the scorched earth rule
+
+The designer's call during the day was blunt: training and balance on the GPU sim and the core sim only. Behind it was a pile of CPU-side tools, each with its own opinion on how the game should be balanced, plus docs recording conflicting rulings. Agents reading the repo can't tell a live ruling from a dead one, so the conflicts were being obeyed.
+
+Three commits did it in order, and the order was the point:
+
+1. Mark, don't delete yet: 135 files of CPU training code (`Emberhold.Train`, `Emberhold.Sim/Ai/Training`, and the `tools/history`, `evolve`, `calc`, `decision`, `agent`, `trials` and `aiprobe` folders) got a header reading "FOR REFERENCE ONLY. USE GPU SIM AND CORE SIM ONLY". Comments only, and the solution still built. 21 training and balance docs were archived, their index rows marked Historical, and every link to them rewritten.
+2. Cut every pointer into the archive: About 600 lines across roughly 410 files lost their references to archived docs. Code stayed untouched apart from comments, and both projects built. Anything that reads or writes archived files kept working, pointed at the archive: the UI mockup scripts, the model-review inventory and the icons' licence location. `balance-sheet` had been writing into docs, so it now writes a file only with `--out`.
+3. Prune: Wave 1 removed 41 commands from `Emberhold.Gpu`, taking it from 112 files to 72: the league and evolution, races, showdowns, tournaments, AI scans, branches and duels, the LLM agent, the learned economy and the old balance sheet.
+
+I did this in three stages because deleting first would have broken the model's dependencies. What the model needed was carved out before the cut: an order-tried kernel (`RaceKernels.Try` became `TryKernels` in `Try.cs`), region-by-distance moved into `Plans`, and the war-check and gate check commands trimmed. Then the verification: the solution builds, `tools/gpu/quick.sh` gives the same result as before (kernel on CPU and CUDA matches the host, parity unchanged, army potential unchanged, the study on its 120 builds unchanged), and the core is untouched.
+
+Ten conflicting rulings in `RULINGS` were deleted, and new ones replaced them: CPU training code is reference only, no mechanical change until the rules are shared, the pattern study is GPU only, and scouting follows the exact rules. The `docs/README.md` index lost 72 rows and gained one line saying the archive isn't indexed and never to be cited.
+
+## The Brain stops having two economies
+
+Between those events, the Brain work continued. At 13:39 a 38-file commit made the planner the Brain's one economy and removed the earlier one: the want ladder, `EconomyRules`, the allocator and the work list. It was +75 and -911 lines, the kind of diff that feels better than any feature. A related fix kept the planner's army bundle as goods only through the horizon, because counting a villager each had turned the workforce into warriors in its forecast.
+
+Smaller items from the same thread:
+
+- A Brain claim now holds only while the plan that made it holds (`Plan.Holds`), after the defence's soldiers had been let go orders.
+- The rush opener raises food work before its barracks, from my note that it needs a food building before barracks.
+- The Brain's options say what the game allows and where, with `Option.Region`, for the model.
+- `eye trails --clans=4` runs a two-against-two AI match.
+- `docs/one_rules_source.md` recorded the plan for one source of rules, with decisions logged: one economy stepper, Emberhold.Rules as its own project, and calc retired.
+- The last commit made `tools/gpu/quick.sh` fail loudly with exit code 1.
+
+## Calc learns the whole build order
+
+At 19:08, `calc` matrix rows became the whole build order. A row can name any building, a lore, a hall, `buy=GOOD:N` and `sell=GOOD:N` at the trading post, or a scout. Knobs are one value per play, and `--moves` replays each row with one part moved to each other place. The economy side now counts Renown, a feast, and the perks it reaches. Scouting follows the exact sim's `Econ.Scout` in place of a ring timer, so no one walks into land never explored.
+
+The replay payoff is concrete: claims now agree to the second between calc and the exact sim on seed 700000, for both wolf and raven. The raven's far claims had never come before, because a plain move stopped at the known land's edge. Replays now send the scout with the game's own explore command. Calc was retired by evening, but this commit is what let me prove the exact sim and the fast model agreed before I retired it.
+
+## Sound Lab: stingers removed
+
+Sound Lab got only five commits, but one carried a verdict. My note was that I hated the stingers and wanted them ripped out of existence. They're gone from the `music stingers` command, the Mixer controls, the player, the prefs, the sync manifest, the Godot player and `AGENTS.md`. 72 takes were deleted from the index and the disk, and none had a vote.
+
+The less obvious part was that the stingers baked into the music were SA3's loop-point fills, which the graph had started playing. `music fills` now measures each fill against its own song's bars around the loop point (`_accent`) and flags impacts, crashes, booms, hits, peaks and risers. A fill whose first beat passes the 99th percentile of the songs' bars is skipped. 111 of 467 fills, 24%, exceeded it, and both walks now skip them. `--measure` measures without making anything.
+
+## Also that day
+
+- Sound Lab: a compare-a-transition tool plays one transition under each variant of a setting, labelled. The lab's votes, cues and settings stopped writing into the game's repo.
+- Austin's Elite (Laravel 12): new hires were being offered lead spots because the calendar matched the job and ignored the shift's Lead flag. Spots are now rated per person, with a warning and an explanation rather than a block. The email queue became Automations, with each automatic email switchable and reschedulable, and work-skill edits show their consequences before saving.
+- dashwood.net (Astro): a private noindex page for sharing a screen-recorded walkthrough with a client, with the video gitignored and synced to the server's shared storage.

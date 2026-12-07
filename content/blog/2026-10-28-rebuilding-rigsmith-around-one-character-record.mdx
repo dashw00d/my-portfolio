@@ -1,0 +1,68 @@
+---
+title: "Rebuilding Rigsmith around one character record while Borderfell gets thirteen new soldiers"
+date: "2026-10-28"
+excerpt: "Rigsmith's v1 had grown a different state file for every feature, so I rewrote it around one undoable record, while Borderfell's art pipeline ate it live."
+tags: ["rigging", "godot", "typescript", "csharp", "laravel"]
+author: "Ryan Dashwood"
+---
+Rigsmith had a problem I could no longer patch around: every feature kept its own idea of what a character was. The rig lived in one place, the gear in another, clips somewhere else, and an edit made in one step could silently disagree with what the game export baked. On the morning of the 28th I had a pile of fixes queued, and each one was another special case on top of a structure that was already the bug.
+
+## The Lift brush, because a cape needed it
+
+Before the rebuild landed I shipped one last v1 feature that shows what the old structure was costing me. The designer's note was blunt: there needed to be a tool to pull something off the body. A cape's skin was being weighted onto the body it followed, so the body and the cape's lining showed through each other.
+
+The Lift brush in Fix weights pushes brushed skin out to a gap. The measurement is made on the pose on screen. From each brushed point I look toward its nearest bone, find the first skin facing back out within a short reach, and lift the brushed skin past it. The cloth's own inner side, the lining, goes out with it. About 550 lines, with save and forget routes, and lifts get put back on every fresh rig before painted weights are carried over.
+
+I also fixed a small and embarrassing one earlier: the library build failed on every Save with a `KeyError` on `sha256`, because the custom FBX clips listed by hand in `sources.json` never had a hash. Four lines to hash a source listed by hand.
+
+## What the rebuild changed
+
+Over the morning I wrote the plan down first, in `docs/rebuild/DESIGN.md` with feature inventories, nearly 3,000 lines of documents, before touching the code. The rebuild itself landed in the afternoon as a single large commit, phases zero to four, touching 367 files at roughly +39,000 and -16,500 lines.
+
+The design in short:
+
+- One record per character: Schema 2, migrated from v1 on first read, with a `character.v1.json` kept beside it so the migration is never destructive.
+- **Every edit is a named command in the history, and undoable.** This was the single biggest reason to rebuild. In v1 an edit was a side effect.
+- One bake for both the viewer and the game export, so what I see is what the game gets.
+- One rule for each hand's pose, and props and garments treated as one kind of gear, with carry, grip and pull points as one kind of handle.
+- Clip slots with stable ids and a stack of adjustments, texture layers, and re-rig locks enforced by the server.
+- The steps became Import, Skeleton, Skin, Gear, Look, Motion and Ship.
+
+The v1 API stayed as a deprecated layer, because the game's import scripts still call it. I didn't want to rebuild Rigsmith and Borderfell's pipeline on the same afternoon with no fallback.
+
+## Riders exposed the seam
+
+A mounted soldier is the hardest thing the tool handles, and it broke in instructive ways before and after the rebuild. The clip editor solved, keyed and measured on a working copy at the rider's own origin, but its gizmo and goals were read on him seated on the horse. The horse's clip moves the seat, so everything I let go of landed off by the seat's offset. A dragged spear got keyed a seat's height too high. The fix: while the editor is open the rider stands in his own space, with the horse shown beneath him where it was.
+
+Later, after merging main into the rebuild, I fixed the rest of the same family:
+
+1. Saving an edit to its slot now overwrites. A clip made here is saved over whoever else plays it, with no fork and no refusal, and the slot keeps its own loop. A save had been setting Attack to looping.
+2. The editor previews and saves a rider's clip as his slot plays it, with his held bones (hips and legs) in the seat, as `bakeRide` freezes them.
+3. A clip played once sets a ridden pair's length.
+4. The evening commit added an explicit Solve body that pushes overlapping arms out incrementally, and saving edits into a chosen character clip.
+
+The merge itself deserved care. Main had gained the Lift brush, its routes, the library hash fix and the rider change, and the rebuild had to carry painted weights across all of them. That's why lifts are restored on every fresh rig before the painting is applied.
+
+## Borderfell's art pipeline in the same day
+
+The Borderfell side was a long run of commits, 117 in total, and most of them were about getting thirteen new soldiers into the game properly. They had been borrowing models: the archer's, the spearman's, the raider's. The new `tools/rigsmith/build.sh` gives each of the thirteen its own build: ranger, crossbowman, longbowman, javelin youth, axe thrower, huscarl, varangian, berserker band, war skald, Völva, levy, knight and horse archer. The knight and the horse archer share one horse with its tack.
+
+Details I hit along the way:
+
+- `UnitView.SetupStandingSupport` read the first surface of an empty hull and threw when a foot bone had too few points, or points in one plane. A new model hit it. It now takes the points as they are.
+- Walk and run strides come from what the export measured, not guessed values. The Horse Raider's measured stride replaced the old Blender model's 4.6, and riders have no run.
+- The crossbow's trigger releases at 6 percent before its kick, and the bows let go at the end of their draws.
+- A knight's barding only shows once its clan has bought Barding, so unforged knights ride bare horses.
+- The holds report lists 32 places where gear dips into the body. That's a fitting job for Rigsmith, which is where the rebuild becomes useful, and it is on the list for tomorrow.
+
+Earlier in the day the drakkar got its war dressing and the fire ship its load of pitch barrels and brushwood, built on the longship's hull and atlas, plus new weapon primitives. By evening Qwen Image 2.1 had painted portraits for the thirteen soldiers and the raider, and cards for the thirteen new buildings, the ballista, the trebuchet, the drakkar and the fire ship, each painted over the game's own renders so the art stays faithful to the models.
+
+## An economy that jumps from event to event
+
+The one piece of simulator work worth its own section is `EconomyModel.RunEvents`. It plays a plan the way `Run` does, but from event to event: births, arrivals, building sites, phase and season edges, stores running dry. Each gap is carried by the same single `Step` the stepped run takes, with rates read off a probe step, so there's no second economy to drift.
+
+On top of it sits `EconCalc`, which parses a plan of steps and finds the fastest of a few openers for a target. Its batch mode answers many state and plan pairs as JSON lines at about 300 lines a second per core. Parity against the stepped run: played moments within 1 to 2 seconds a purchase, and openings median 1 second, with the chaotic tail of an opening reported in `econ_calc.md` rather than hidden. `Run` and its callers are unchanged.
+
+## Also that day
+
+Austin's Elite, a Laravel 12 monorepo, had two commits on the staff app. Needs attention now holds only urgent work: events that need filling, interviews within the hour, interview outcomes, failed hiring emails and overdue lead reports. Applicants moved to their own tab, a Coming up tab lists open spots over the next 45 days, and Sales got a Leads tab of unmatched website leads from the last week. Only urgent items count on the button. A second commit shows a requester's same-day bookings on Request Positions and fixed a green Approve button that rendered white on white on phones.

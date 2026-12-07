@@ -1,0 +1,85 @@
+---
+title: "Collector pauses in Borderfell, folk characters in Rigsmith, and Lantern v2 in lanes"
+date: "2026-11-06"
+excerpt: "A 12 ms garbage collection pause was cutting Borderfell frames, while Rigsmith learned to dress one body per unit and Lantern v2 got built in parallel lanes."
+tags: ["godot", "csharp", "performance", "rigsmith", "lantern", "rust"]
+author: "Ryan Dashwood"
+---
+Borderfell was dropping frames in a pattern that didn't match any of my hot paths. The profiler said the simulation was fine. The frame cuts lined up with garbage collection pauses, and every one of them was a generation 1 collection that took around 30 ms. That's two whole frames at the offscreen rate I test with, and it happened often enough to add up to 280 to 470 ms of stall a minute in hosted matches.
+
+I spent the first half of the day on that, and the rest of it mostly on a character system in Rigsmith and a ground-up service manager for Lantern. Nearly 450 commits landed across five repos, so I'll stay on three arcs and keep the rest short.
+
+## Why the collector kept promoting garbage
+
+The first commit of the day explains the shape of the problem. Every `StringName`, `NodePath` or object `Variant` created from C# carries a finalizer and a weak handle in GodotSharp's disposables tracker. When one of those dies, the runtime can't just free it. It keeps it alive for the finalizer to run, which means it gets promoted. At the frame rate I was testing, that filled gen1 on every collection.
+
+So the fix was not "allocate less" in the abstract. It was "stop creating that specific kind of object every frame". I traced the makers by allocation stack and found the usual suspects:
+
+- The tooltip registry, which called `WeakRef.GetRef` per control per frame (it now stores instance ids)
+- HUD helpers like `SetFontColor`, `Beckon` and `Hold`
+- The post look, the fog grade, the water and the wind globals
+- The season look and the notes' metadata
+- A unit's `CurrentAnimation`, replaced with its view's own `PlayedClip`
+
+A small helper, `StringNames.Of(name)`, now holds a fixed engine name instead of rebuilding it. The result on that first pass was a gen0/gen1 pause going from 12.1 to 4.0 ms, and from 80 to 26 ms of pause per minute offscreen. I wrote the reasoning into `docs/performance.md` under "The collector's pauses" so I don't have to rediscover it.
+
+## Shaving the simulation's own garbage
+
+With the finalizable garbage gone, the plain managed allocation was next. This part is where determinism matters, because the simulation is the thing I can't afford to change by accident. Each commit in the series carried the same proof: all 24,000 frame fingerprints and the end-state hash matching the baseline, 761 golden lines including the AI minds, and the same three known suite failures and nothing new.
+
+Within that fence I pooled temporary map-search queues, then reused the AI's land-hop storage, then borrowed scoped hop-distance results for transient searches, then removed boxing, growing arrays and closures from hot queries. The numbers from the 20-minute, one seat plus three AI room:
+
+| Step | Late allocation per tick |
+|---|---|
+| Baseline | 595.2 KiB |
+| Pooled search queues | 447.8 KiB |
+| Reused land-hop storage | 372.7 KiB |
+| Borrowed hop distances | 345.8 KiB |
+| Hot query cleanup | 271.5 KiB |
+| Brain region-search buffers | 239.8 KiB |
+| Scout query buffers | 221.6 KiB |
+
+That is a drop of roughly 63% from where I started, and sampled whole-run allocation went from 11,523.7 MiB to 4,581.9 MiB. The borrowed buffers needed care: each live lease owns its array, nested and overlapping searches work, and entity references are cleared on return so a pooled array can't keep a dead unit alive. I added a nested-query snapshot coverage test for exactly that.
+
+## A one-letter bug in the collector settings
+
+The collector trial had a stupid failure that cost me a morning run. I was trying four 32 MiB server GC heaps and set a .NET budget variable. A probe on .NET 10 reported 200 MiB when I spelled it `DOTNET_GCgen0MaxBudget` and 32 MiB with `DOTNET_GCGen0MaxBudget`. Linux environment variables are case sensitive, the runtime silently ignored the wrong one, and the Godot memory reply caught the mismatch. I discarded the stopped trial and recorded the correct casing in the docs.
+
+With the right spelling, the late hosted match comparison of workstation versus four server heaps looked like this:
+
+- Collections per minute: 6.00 to 2.25
+- Mean pause: 10.3 to 4.3 ms
+- Max pause: 40.3 to 16.7 ms
+- Total pause: 61.6 to 9.8 ms a minute
+- Mean RSS: 2157 to 2244 MiB, a cost of 87 MiB
+
+I'll take 87 MiB for a six times cut in pause time. The HUD got the same treatment around mid-morning, with reused refresh storage and disposed temporary frustum storage cutting main-thread allocation from 79.3 to 71.9 KiB a frame. The first after-capture was noisier at 72.4, so I repeated it before believing it.
+
+## Dynamic characters in Rigsmith
+
+Around noon the work moved to Rigsmith. The old model was one rigged mesh per unit. The new one is a shared v6 body, dressed per unit, so plain villagers don't each need their own authored character.
+
+The core idea is that the body's seams cut it into regions, and a piece of gear hides a whole region when it covers enough of it: 97% in general, 60% under a piece tagged as covering the face. The body therefore always stops at a seam instead of poking through a sleeve. Hair hides nothing. The pick rules live in `src/engine/folk.ts`, once, so Rigsmith, the export and the game agree:
+
+- Hair or beard tagged feminine only on a skin tagged female
+- No beard on a beardless skin, otherwise about half the time
+- No hair under helmets, hats or hoods, no beard under a great helm
+- No long-sleeved clothes under bracers, because the cuff would show through
+
+One decision I want to record: the female shape and the long-sleeve shape are baked into variants at export. Blend shapes on skinned meshes cost +3.9 ms of GPU time in Godot, so I didn't ship them. Borderfell's villagers picked up the dynamic character the same afternoon, default on.
+
+The evening was the cost of that design arriving. Browsing outfits and skins became view state kept in localStorage, so the panel never sends commands until I press "Make default", which is one undo. Weights and coverage for a skin piece moved into a worker, with one fitting implementation checked bit for bit against the old one, and results cached per piece by model path and hash.
+
+## Lantern v2 in lanes
+
+Lantern, my local dev server manager, got a v2 design written and then built in waves. The design docs landed first (12 files, 8,632 lines: architecture, subsystem specs, cross-doc decisions, roadmap). Then work ran in lanes, each on its own branch, merged in order: runtime, server, assembly, hardening.
+
+The commit log reads like the spec. Safe shell template rendering, a cached login shell environment, port conflict reports, framework detection with embedded templates, and draft-07 config schemas in the first wave. DNS and system trust steps tested against a recording fake root in the second. Routes synchronized to Caddy over its Unix admin socket, plus per-instance OpenAPI intel in the third. The last lane hardened crash recovery, like flushing checkout creation intent before invoking git.
+
+The last piece was an MCP tool, `setup_project`. Given a path, it returns a short manifest guide if there's no `lantern.yaml`, and otherwise validates it and adds the project. I also made the Vite template pass `--strictPort` and allow its Lantern hostname, because Vite rejects host names it doesn't know.
+
+## Also that day
+
+- Borderfell imported reviewed meshclean rocks, buildings, gate and tower, and re-rigged the mounted units and bear.
+- Asset Studio and Sound Lab got a manifest so Lantern can serve the audio lab on its own local name, with an allowed-hosts setting for the proxy.
+- Borderfell's Gear tool started handling about 35 sets with library, problem lists and batch review, which became the next day's work.

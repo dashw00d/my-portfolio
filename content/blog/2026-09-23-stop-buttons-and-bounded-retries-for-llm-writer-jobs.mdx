@@ -1,0 +1,83 @@
+---
+title: "Stop Buttons and Bounded Retries for Slow LLM Writer Jobs in Fiction Codec"
+date: "2026-09-23"
+excerpt: "A writer model burned 24,576 tokens on reasoning and returned zero prose. I capped the retry, added a durable Stop, and fixed two wedges the review found."
+tags: ["Fiction Codec", "LLM", "Python", "Reliability", "Testing"]
+author: "Ryan Dashwood"
+---
+A writer completion came back with 24,576 reasoning tokens, a finish reason of `length`, and zero words of prose. The same request, byte for byte, had already failed the day before. Resending an identical request to a model that spent its whole output allowance thinking isn't a retry, it's a second invoice for the same failure.
+
+That one receipt shaped most of 2026-09-23 in Fiction Codec, my personal AI writing app. The day was about making slow, expensive generation jobs honest: bounded when they fail, visible while they wait, and stoppable when I change my mind.
+
+## Retrying the variable that failed
+
+The failing variable was the `reasoning_effort` pin on the request. Everything else in the prompt was fine. So the fix in `model_requests.py` is narrow: when a completion fails and the error says there was no final content, run exactly one re-ask with the `reasoning_effort` key removed and the prompt left byte-identical.
+
+Two design choices mattered more than the retry itself.
+
+- Provenance stays truthful: The original receipt keeps the failed attempt and gets a pointer to the re-ask receipt that holds the result. Offline replay then follows the real source instead of pretending the first attempt succeeded.
+- Stale terminal answers stop masquerading as live ones: The submit path derives an idempotency key from the request. A past run's timeout at the same payload was still registered under that key, so a retry would get the old failure handed back without any inference running. The bypass now submits with a fresh suffix.
+
+I also kept the factual guards untouched: no truncation, no invented content, every attempt retained. A repair that quietly trims or fabricates output to look successful would be worse than the failure.
+
+The review pass afterward found six defects, and the interesting part is that the worker turn died on a provider usage wall before it ran any tests. I verified the edits against the review verdict myself, ran the full suite (354 passed, zero failures), and committed. The fixes:
+
+- The re-ask now requires `role == writer`. A critic that fails with reasoning only keeps the old saved-request resume behavior.
+- The re-ask poll loop gets a fresh 600 second deadline instead of inheriting the one the first attempt already burned.
+- Resume after a re-ask success short-circuits on a stored hash, with a content-hash check, before resubmitting the doomed first attempt.
+- The stale-idempotency bypass is capped at two extra submissions, so a pathological key can't loop forever.
+
+The stop condition I wrote into the plan is worth repeating. If a third failure of the same class happens, that is a model or prompt problem, not retry plumbing, and I stop spending paid attempts. One paid attempt was the budget, and it was consumed. The writer-shape decision stays open; the plumbing is closed.
+
+## Showing the wait honestly
+
+Nowhere in the writer UI did a waiting or running job show how long it had been going. The copy also leaked raw record states like `queued` and `running`. The ledger already persisted `started_at` and the states, so this was display work only.
+
+A small pure helper, `queue-display.ts`, renders elapsed time from the persisted timestamp. The important rule is what it does when the data is bad: if the timestamp is absent, unparseable, or in the future, it shows nothing rather than inventing a value. States map to ordinary words: waiting to start, working, stopping, needs attention.
+
+I wired it into the generation history, the scene memory panel, the conversation panel (waiting versus preparing a reply), and the reference workbench. There are no progress bars and no ETAs, because I have no honest way to predict how long a local model will take. Eight node tests cover the helper, written red first, including every show-nothing case.
+
+## A Stop that survives the race
+
+A browser pass that evening confirmed what I suspected: pending generations had no Stop control and nothing prevented a double submission. P0-04 added both.
+
+The backend piece is a durable `cancel_requested` flag on generation records and a `POST /v1/generation-records/{id}/cancel` endpoint. It is idempotent, refuses terminal states with an honest message, and returns a 409 on a revision conflict. `OperationService.execute` polls the flag between stages and mid-poll, through a `cancel_requested` callable threaded into preparation and the writer calls. A cancelled record lands in the cancelled state with receipts intact, author-facing copy, and no patch or proposal.
+
+A new `ProviderCancelled` exception is non-retryable, and `QueuedModelProvider` re-raises the cancel untouched. That matters because otherwise a cancellation would fall into the resumable-failure path and get quietly resumed, which is the opposite of what Stop means.
+
+On the UI side:
+
+```text
+generation-history   Stop button on pending rows (survives reload)
+operations-panel     Generate disabled while a queued/running record exists
+server               one-active-per-scope backstop
+```
+
+Failed and interrupted records never block a retry, and that has its own regression test. The contracts were regenerated, including the OpenAPI document and the generated TypeScript client, so the new field and endpoint are typed end to end. The full codec suite passed at 361 tests, and the browser probes ran against a stub model service, so verification cost zero paid inference.
+
+## Two wedges the review caught
+
+The review of that work (P0-04R) found two defects where a record could get stuck, and both are the kind of bug that only shows up in races.
+
+**The completion race.** A writer job can complete in the gap after the cancel endpoint bumps the record revision. The terminal write then hits a compare-and-set conflict and escapes as an uncaught `GenerationConflictError`, or leaves the record stuck in `RUNNING`. The fix rebases the terminal write onto the latest stored record for every terminal status, not only cancelled, merges local model settings back on top, and retries once on a fresh record after a conflict. Exactly one terminal state lands either way. If the job finished first, the late cancel is honestly refused.
+
+**The critic wedge.** The audit path had a Stop button that did nothing, so a record could sit in "Stopping..." forever. I had two options: hide the button on the critic path, or honor Stop there. I chose to honor it, because it was the smaller and more honest diff. The callable is threaded through `critic.review` into both `_typed_review` and `_evidence_review`, with a pre-stage check plus the queued poll, and `_audit` converts a cancellation into a cancelled terminal.
+
+Both got red-first tests. The focused file went to five passing and the full extraction-api suite to 363. The diff touched nothing outside the two defects, and the memory and reference features stay unwired. After that the P0-04 branch merged.
+
+Later passes closed the served-UI browser leg: a live read-only run and a served-build rehearsal covering the accept and export matrix, the Stop and duplicate guard, and a failed save. I also mapped every clause of the context and writing guards to passing tests as a static audit. The live-model exercise stays gated behind the earlier reliability work, because I don't want to claim a guard works until a real model has been through it.
+
+## Also that day
+
+Austin's Elite, the Laravel 12 monorepo, got four commits at the architecture level:
+
+- The Staff payroll simulator matrix was completed alongside a batch of release UI refinements, a large change touching dozens of files.
+- CI for the Staff simulator was switched to use the already installed npm dependencies instead of installing again.
+- The payroll schema is now prepared online, before the atomic Staff activation, so the risky switch is a small step rather than a big migration at cutover.
+- The online backfill is bounded into batches so live writers keep progressing while it runs.
+
+That last pair is the same lesson as the codec work in a different costume: a long-running operation should be bounded, observable, and unable to starve whatever else is running next to it.
+
+## What I'd keep
+
+Three habits came out of the day. Retry the variable that failed, not the whole request. Show nothing rather than a made-up number. And when a control can't work on one path, fix the path before hiding the control, unless hiding really is the smaller diff. Here it was not.

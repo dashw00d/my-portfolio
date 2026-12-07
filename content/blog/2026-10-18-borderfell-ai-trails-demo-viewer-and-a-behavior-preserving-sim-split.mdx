@@ -1,0 +1,60 @@
+---
+title: "Borderfell's AI trails, a Demo Viewer and a pure-move split of Sim.cs"
+date: "2026-10-18"
+excerpt: "436 commits: I made the scripted AI debuggable from kept moments, built a replay viewer, then split the sim's biggest files without changing one line of behavior."
+tags: ["godot", "csharp", "game-dev", "refactoring", "ai", "tooling"]
+author: "Ryan Dashwood"
+---
+By Sunday afternoon Borderfell's simulation had a problem that had nothing to do with game design. `Sim.cs`, the Autoplayer and `UnitSystem.cs` had each grown into files where a single concern was hard to find, and I had just spent a morning chasing AI bugs through them. So the day ran in two halves: first make the AI's behavior visible and testable, then reorganize the code underneath it with proof that nothing moved. The day logged 436 commits, and the second half is where the interesting engineering discipline lived.
+
+## Trails and cases: making AI bugs replayable
+
+The morning's tool was `trails`, a way to run whole AI matches and draw what each clan's riders, ships, docks and landings actually did. It started with a bug in the tool itself that was also a bug in my assumptions: an AI match wasn't being played by the AI. The bots had never been made, so only the wilds moved. After that fix, `--log` printed each AI's riders, ships and landing, then later each clan's food and regions, its worst threat, and its villagers under blows.
+
+The more useful idea was keeping moments. When trails caught something wrong, such as an expand burst at 9:42 of seed 3, I saved it as a kept moment that replays on any commit. Each kept moment became an entry in `ai_cases`, a growing list of named scenarios with verdicts: `defence.ambush-spring`, `defence.hold-vs-skirmish`, `warband.front-before-bows`, a sea raid under way on fjords seed 15, and so on. A case is marked open, ok or fixed, and some are noted as tried and dropped. That last category matters more than it sounds. One experiment, a hold that keeps by the Hearth when weaker, raised foes in round the walls from 2.4 to 11.4, so I recorded it and reverted it rather than rediscovering it next month.
+
+Fixes that came out of those cases:
+
+- A warband that gathers on its march: a strung-out band now stands and the rest come to it.
+- Riders ride to a raid by a plain move and keep circling across a region's edge.
+- A bow past its reach steps to it on its own ground instead of walking round by the mesh's way to the foe's feet.
+- Holding a bank strikes from it, to the water's edge, any foe in reach first, and never into the water after one across it. A bridged stream is no bar, so no stand-off across a bridge.
+- A sea raid over, the ship comes for its band and brings it home.
+- The rush claims its food land too, by night while the stores fall.
+
+The designer's rulings landed alongside: births 30% faster, pop capped at 60 with beds past it housing nobody, and the AI's timber store growing 500 per woodcutter's lodge so it keeps cutting while saving for a longship, a ram or a wall.
+
+## The catalog and the demo reels
+
+At 01:22 the catalog arrived: `tools/eye catalog` stages 163 scenes across maps, land, sky, combat, events, props and UI, shoots each at a few moments, matches every reply back to its scene, and writes one `index.html` with failures in red and an earlier run's pictures under each. The point is regression by eye. I can rerun it on each build and see what changed. A game API change made staged scenes honest: `match` takes `"ai": false` so staged units do only what the script says.
+
+Other tooling the same morning: `eye profile` got ready for a source-built engine, with optimized C#, frame timings, Tracy and any binary, plus vsync off and no frame cap through a new display verb. The HUD glass mask is now blurred on the GPU. And at 07:03 the reel tooling got `--jobs=N`, filming a reel in N parts at once and joining them. A two-part pilot ran at 84% of real time against about 33% for a single run, which is the difference between filming overnight and filming over lunch. I also drafted the "grand" reel, about 5:30 long, built around the designer's brief to show only mechanics, army compositions, advantages, raids and key stuff.
+
+## The Demo Viewer
+
+At 10:27 the Demo Viewer landed: 35 files, +7,505/-152, a new `game/viewer/` folder of panels, browser, map, HUD and overlay classes. It opens a recorded match and lets me scrub, take the camera free or auto, and toggle the HUD. The AI cases became demos in it, so a kept moment opens as a staged scene for the case's seconds with its verdict beside it. Trails draw on the world and the map from the timeline's own record.
+
+The next commit made it two-way. An inbox the open game reads (demos, say, seek, ask) and an Asks tab with decision cards let an agent put a question in front of me with a Watch button and a Pick. My answers are kept and journaled. That was a deliberate design choice: the designer's game owns the inbox, so offscreen and headless runs leave it alone.
+
+## Splitting the sim without touching behavior
+
+At 17:02 the reorg started with a baseline commit (25 files, +17,253): the built rules of every mode, static tables, state hashes and AI case verdicts, all dumped by `tools/baseline` and compared by `check.sh`. Later I made the dump type-strict, so collections print their C# type and dictionaries their own order, because a loose comparison would have let a reordering slip through unnoticed.
+
+The rule for every step after it was the same: pure moves, then prove it. Each commit's gate was `check.sh` identical, `check.sh --full` the same (10 matches, 400 maps, DetMath), and builds clean.
+
+1. The tick pipeline: `Sim.Step_` now walks two ordered, named step lists built once per Sim, in `Sim.Tick.cs` (287 lines pulled out of 192 removed from `Sim.cs`, since the order is now written down with each dependency beside it).
+2. The Autoplayer split into Opening, Build, Economy, War, Defence, Walls, Sea, Scout, Team and Data parts. A script checked that the 778 member texts were identical before and after.
+3. Clans, world and campaign tables became `data/clans.json`, `world.json` and `campaign.json`, and the Hel's Marks rules stopped being six if-blocks of literals and became `mark_rules` triples. I verified that the built rules of all 97 configs were identical.
+4. `Sim.cs` shrank to 102 lines of state, with every member moved whole to a partial such as `Sim.Combat`, `Sim.Economy` or `Sim.Vision`. The multiset of code lines matched before and after.
+5. `UnitSystem.cs` split into Work, Think, Combat, Engagement, Scouting, Movement and Commands, leaving 517 lines behind.
+6. `WorldMap.cs` moved its generator whole into `Generate`, `GenerateLand` and `GenerateWater`, leaving the 2,158-line play-time map.
+
+One hazard deserves a mention: static readonly fields can depend on initialization order, and partial classes spread statics across files. For `UnitSystem` I checked that its statics only read `DataTables`, so order across files doesn't matter. Where order did change, I re-dumped `tables.txt` and confirmed it was byte-identical when sorted.
+
+## Naming every threshold
+
+The last stretch of the evening turned inline magic numbers into data: 146 AI thresholds into `data/ai.json` for war, defence, economy, build and walls, then team (3) and logistics (1), plus ship, siege and food rules into `data/systems.json`. A single `Knobs.Rule` and `Knobs.SetRule` now sets any rule by its data name, and `docs/RULES.md` is generated from the defs, listing each rule's value and who reads it.
+
+## Also that day
+
+The day began at midnight with streams carving level channels and painting lasting mud, and the boulders that shelter from arrows became solid. I also added a switch register, `docs/SWITCHES.md`, listing every switch found and flagging the ones off by default, because the approved policy is that declared switches default on and hidden offs are the danger. AI files moved from `Core/` to `Ai/` with no code changed, 21 historical docs went to `docs/archive/` with every reference rewritten, and I wrote a running reorg progress note covering what is done and what waits on the designer. A smoke comparison of the reorg branch against main showed the same pre-existing failures on both: shard games passing 6 GB, and no flank at radius 6.

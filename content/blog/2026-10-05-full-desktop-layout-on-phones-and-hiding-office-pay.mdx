@@ -1,0 +1,42 @@
+---
+title: "A real Full desktop layout for phones, and hiding office pay from non-admins"
+date: "2026-10-05"
+excerpt: "A Laravel staff app gets a viewport-based desktop mode for one stubborn calendar, plus a role-gated pay field and a test that proves it."
+tags: ["Laravel", "CSS", "Playwright", "Accessibility", "UX"]
+author: "Ryan Dashwood"
+---
+Two days earlier I had ripped out the staff app's zoom modes, including a toggle component of roughly 650 lines and the CSS transforms behind it. It was the right call for text sizing. It also removed the one thing a real user actually relied on: seeing the whole month calendar on her phone. October 5 was two commits for Austin's Elite, and the first one put that capability back, this time without a single transform.
+
+## Why zoom hacks fail and viewports don't
+
+The old approach scaled the page with CSS tricks. Scaling by transform leaves layout, hit targets and media queries disagreeing about how big the page is, and every fix creates a new quirk. The new approach asks the browser to do what its own "Request desktop site" feature does: lay the page out at a fixed width before first paint.
+
+The display menu now offers a layout choice on phone-sized touch screens, **Fit to phone** (the default) or **Full desktop**. The choice is stored per device in an `ae_layout=desktop` cookie that lasts 400 days. The layout file `layouts/modern.blade.php` reads that cookie on the server and, when it is set, renders a viewport meta tag with `width=1024` and user scaling enabled, plus a `data-layout="desktop"` attribute on the root element.
+
+Because the page is laid out at 1024px from the start, every media query, the sidebar and the calendar behave exactly as they would in a 1024px desktop window. There are no layout overrides and no special cases in component code. That's the property I wanted: if the desktop layout works on a computer, it works on the phone, because to the CSS it's the same situation.
+
+## Details that took actual care
+
+A few smaller things mattered more than the headline.
+
+**Font boosting.** Mobile browsers inflate text in wide pages, which would make a zoomed-out calendar unreadable. `base.css` disables browser font boosting while the mode is on.
+
+**Text size interplay.** While Full desktop is active, the text size control uses the desktop preference, not the phone one, and the layout choice stays visible in the menu so it can always be turned back off. I didn't want a mode that traps someone.
+
+**Legacy presets.** Older saved presets had names like Mobile Desktop and Mobile Desktop plus Large Text. Those now migrate to a text size and, on a phone, also switch Full desktop on. The migration table in `apps/staff/docs/display-settings.md` was rewritten to say so, and it now states the rule plainly: text sizes never change the viewport, only Full desktop does.
+
+**Tests.** A 57-line Playwright spec in `display-settings.spec.ts` checks the layout switch and the cookie persistence across devices. The commit touched seven files for 156 added and 11 removed lines, which is small for a feature that rewires how the page is measured.
+
+## Office pay belongs to admins only
+
+The second commit was a visibility bug rather than a feature. The user form and the user profile both displayed an office bonus and an office rate. In this system only admins log office hours, so showing those fields on a regular staff profile was noise at best and an awkward disclosure at worst.
+
+I fixed it in two places. In the profile view, the office bonus and rate block is wrapped in a check on whether the user is an admin, with a one-line comment saying why. In the edit form, the fields follow the selected role: an Alpine `x-show` bound to the admin role id, with server-side initial state so the fields are hidden before JavaScript runs if the person isn't an admin. Doing the initial hide in markup avoids the flash where hidden fields appear for a frame and then collapse.
+
+The test matters more than the template change. A new `office-pay-visibility.spec.ts` logs in with admin credentials from environment variables, opens an admin profile and a staff profile in the lab data, and asserts that the bonus and rate appear on one and not the other. It skips itself with a clear message if the credentials aren't set, so it never fails for the wrong reason in an environment that can't run it.
+
+## What I'd do differently
+
+I'd have asked about the calendar requirement before deleting the zoom feature. The request behind it was specific: one person wanted the full month grid on a small screen. A general zoom toggle was a poor answer, but removing it with no replacement for two days was also a poor answer. The lesson is mostly about sequencing. When a feature is replaced, the replacement for its single real use should land with the removal, even if the rest of the old design deserves to die.
+
+The result is a smaller surface than before. One cookie, one meta tag, one attribute, and a docs page that tells the next person exactly how the pieces connect. That's a better bet than any amount of clever scaling.

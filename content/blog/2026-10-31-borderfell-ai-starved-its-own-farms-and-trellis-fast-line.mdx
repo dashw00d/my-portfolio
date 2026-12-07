@@ -1,0 +1,58 @@
+---
+title: "Borderfell's AI starved its own farms, and a 110 second TRELLIS.2 line"
+date: "2026-10-31"
+excerpt: "The planner kept building hunters over farms until every herd was gone by minute 13, while the 3D pipeline dropped from 365 seconds to 110."
+tags: ["godot", "csharp", "game-ai", "comfyui", "3d-pipeline", "rigsmith"]
+author: "Ryan Dashwood"
+---
+Every Borderfell match I watched the AI play had the same funeral. Somewhere between minute 12 and 13 the herds ran out, the army stopped growing, and the opponent I was supposed to be testing against simply starved in place. I spent the first hours of the day finding out why, and the answer was embarrassingly structural: the planner was choosing the wrong maker for food.
+
+## The planner picked the hunter every time
+
+Borderfell's AI decides what to build by asking, for each good, who the best maker is. The bug was in how "best" was defined. The planner took the richest hand's yield, and a hunter on a fresh herd always beats a farm on a new plot. So the hunter won every comparison, the farms never got built, and the herds were a finite deposit that nothing replaced.
+
+Two more things compounded it. The meadows' soil plots, the only ground a farm can use, were getting covered by lodges, houses and posts before any farm had a chance. And claims were being held while food was short, even though food was short precisely for lack of a claim. A deadlock with no error message, just a slow decline.
+
+I fixed it in one large commit touching the planner, the economy budget, the forecast model and `data/ai.json`:
+
+- `PlotYield` now judges a good's maker by the richest plot's yield from a configured number of people, and treats a deposit as running out at a `spent_yield` level, so a herd stops looking infinite.
+- New floors sit under food, wood, silver and beds: `FoodWanted` counts what people eat and what posts burn, `WoodWanted` asks for a lodge a head, `SilverWanted` buys posts while the army is short, and `BedHouse` builds a house whenever one sits at its bed cap in the homeland.
+- `KeptForFarm` reserves soil plots, and every outcrop's last plot is held back for a Mine.
+- `IdleKeep` and `Forage` move idle hands onto works that have room, or off posts and halls when the people are hungry.
+
+The forecast needed a matching change. It weighs people at its horizon very lightly, which is why one lodge all match felt fine to it and a house at its bed cap rated negative. I also found the ruins' find was being credited twice, once by the forecast's claim and once by `EconCalc`, so I removed one. The tuning knob I touched on the way out was `tech_army_most`, dropped from 0.5 to 0.3 so a doctrine doesn't give up its early army for a Hearth-first home guard quite so eagerly.
+
+## Movement churn, the second batch
+
+With food stable, the next ugliness was that armies dithered. A main army would be read once per foe, then re-read as fresh news, and a strike on a lair could be abandoned for a rival that was barely more attractive. Batch 3 of the AI diagnosis was about making decisions last long enough to matter.
+
+`ThreatMap.Distinct` now reads the worst region and its hot neighbours as one band, each foe counted once, and a main army read lasts a configured quiet period. A lair strike is judged against the posture held when the army chose it, and it only gets dropped for a rival past a margin. A raid's rider stays on its round, the escort spot falls back to the band's nearest soldier, and a stopped claim is only forgotten after a while. The mirrored GPU Brain got the same fields, which matters because I keep the CPU and GPU versions of the AI in lockstep. That commit bumped `Replay.Version` to 226 and added a new `ThreatMapTests` file.
+
+## Culture looks and 23 exported characters
+
+Early in the night I also landed the visual side of cultures. A building or unit now draws with its owner's culture model, set through `CultureLook.cs` and a `culture_models` table in `data/visual.json`. A building with no model of its own takes a culture reskin if a texture folder exists for it. The reskins come from `tools/comfy/reskin.py`: views rendered at eye level and from 40 degrees, each repainted by Qwen under a Canny control net, projected back onto the original UVs, with only wood, thatch and shingle taking the new paint. A hue guard keeps rock, moss, cloth and iron as they were.
+
+The 23 whole-model units and villagers were exported from Rigsmith into the game the same night. The one fiddly part was robes. The Cailleach's robe hung on her thumbs and tore off her side, so `skirt_weights.py` now weights a robe or apron as one sheet below the waist: the hips into both legs, no arm influence. A later pass extended reskins to code-built meshes and the wall and pier kits, which had been skipping them.
+
+## The fast line
+
+The slowest part of making a building was the TRELLIS.2 half. I collapsed it into one ComfyUI graph in `trellis_line.py`: a Hunyuan Turbo shape reduced to 200k, refined by TRELLIS.2, then textured from four views. After trials on the Order's Great Hearth I locked in the FP8 build kept loaded, euler, 8 steps, refine at 1024, texture at 512, with sparse attention on xformers.
+
+The number that justified it: 110 seconds warm, against about 365 for the separate refine and texture at the first settings, with the same look.
+
+The memory story is the interesting constraint. Hunyuan and TRELLIS peak at roughly 8 GB and 10 GB, and together they don't fit in 16 GB. So `gen_whole.py line` runs every shape first, with Hunyuan in its own process, then every TRELLIS pass. Batching by stage is the only overlap I get.
+
+I also logged what didn't work, because I'll otherwise retry it:
+
+- 768 px sheets, where Qwen lost the four-view layout.
+- The multiple-angles LoRA, which invented a different building for each angle from a flat front.
+- Pixal3D texturing, which came out softer.
+- 12 texture steps, which just washed the colour out.
+
+The bake step improved too. UV packing with a texel margin means a collapsed low-poly's islands fill 36 percent of the atlas instead of 4.6, and normal and AO bakes take about 6 seconds. By night the finish was complete: TRELLIS.2 texture graded to the sheet, baked onto the closed Hunyuan shape so there are no holes, then recoloured by UltraTex from six views with the body turned 45 degrees so the cameras see under the arms. All 23 characters took the new colour in place, with mesh, UVs, rig and weights untouched.
+
+## Also that day
+
+Seven commits went into RigSmith itself. The one worth noting: the Look step can now paint a capture with Qwen in the local ComfyUI at roughly 11 seconds a view, through a "Paint with Qwen" button. Handing Qwen the mask as a latent noise mask left an olive ring, so the tool edits the whole crop and applies the feathered mask only when laying the result back. Clean edges, no ring.
+
+The rest of Borderfell's day was balance and tooling: a daily overnight handoff document, GPU strategy search rounds, and UI legibility passes that put the reason on screen wherever a player waits. I'll give the balance numbers their own writeup.

@@ -1,0 +1,56 @@
+---
+title: "Corrupted Attachments, Camoufox Defaults and a Harvest Reorg"
+date: "2026-09-18"
+excerpt: "Mail attachments were arriving damaged, scrape workers needed a real browser by default, and Venue Scout's docs finally told the truth about its harvest."
+tags: ["Go", "Python", "Email", "Web Scraping", "Laravel"]
+author: "Ryan Dashwood"
+---
+An attachment that opens as garbage is the worst kind of email bug, because the message itself looks fine. On Friday I tracked that down in the Austin's Elite Mail server, and the rest of the day went to making Venue Scout's scrape and harvest story honest about what actually runs where.
+
+## Attachment corruption in SMTP and IMAP
+
+The fix touched both directions of the mail path. On the outbound side the SMTP encoding in `smtp.go` was changed, with a new 83-line attachment test. On the inbound side, `imap_rfc5322.go` and `imap_session.go` handle how IMAP fetches return message parts. The session file shrank from a net of roughly 69 changed lines to a much simpler path, and I added a 117-line attachment fetch test plus 113 more lines in the RFC 5322 tests.
+
+I won't pretend I can summarize the encoding details from the diff alone, but the shape of the work is a familiar one. Binary content has to survive transfer encoding, line wrapping and part boundaries on the way out, and a fetch has to return the exact bytes on the way in, including partial section requests. Bugs here hide because plain text messages pass every casual check. So the tests came first in volume: the commit adds about 313 lines of tests against a small production change.
+
+The lesson I keep relearning is to test mail with round trips of real binary payloads, not strings. If the bytes that go in aren't the bytes that come out, no amount of reading the encoder will reveal the issue as quickly as a diff of two files.
+
+## Camoufox by default on harvest workers
+
+The scraping fleet had a mismatch. Workers defaulted to `light` mode, which uses `curl_cffi` with no browser, while the listing and comment sites I harvest sit behind Cloudflare and need a browser to clear challenges. The fleet deploy script already used `handoff` mode, so the API, UI and CLI disagreed with the script that actually ran things.
+
+I made three changes:
+
+- Added `harvest` as an alias for `handoff`, because the intent reads better for listing workers.
+- Changed the default scraping mode from `light` to `handoff` across the API, UI and CLI.
+- Made the provisioner install Camoufox for `full`, `handoff` and `harvest`.
+
+The tradeoff is memory. My docstring notes roughly 200MB for light mode versus about 700MB with Camoufox, so cheaper workers still have `light` available for sites without challenges. A default should protect the common case, and here the common case was a worker that silently failed on every Cloudflare page. I also added a 211-line test script and a worker doc, and the fleet verify step checks for a healthy browser on each box.
+
+A second fix came from the first real deploy attempt. Cloud-init failed to clone the repository because the deploy key arrived with literal backslash-n sequences instead of newlines, which happens when a dotenv loader preserves escapes in a multiline value. OpenSSH refuses that format. I added `normalize_pem_key()`, applied it before the key is written, and wrote 110 lines of tests. Both formats now work: a real multiline key and a single-line key with escaped newlines. The troubleshooting doc got a note so the next failure takes minutes.
+
+## Telling the truth about harvest
+
+By afternoon, Venue Scout had accumulated docs and scripts from several approaches, and they contradicted each other. The reorg commits did three things.
+
+First, I archived the finished trait farm wave documents under `docs/archive` with a short README, moving more than twenty files by rename so history stays intact. Second, I wrote `docs/HARVEST.md` stating the current split: vision densification runs locally, and the cloud fleet is listing-only. Third, I stopped dual-writing to a reboot folder that no longer existed.
+
+I also removed the nightly commodity scrapes from the Laravel scheduler. Review scraping, pricing scraping and contact research were scheduled at 2:00, 2:30 and 3:00, but commodity scrape isn't the harvest spine. The artisan commands and the Filament Scrape page stay for manual backfill. My first version commented the lines out, and the review pointed out that the backend rules forbid leftover commented code, so a follow-up deleted them. Fair enough. Dead code in a comment is still dead code, and git remembers it for me.
+
+A last cleanup repaired relative links broken by the archive move and merged them back onto the quarantine branch.
+
+## Pending observations and the desk burn
+
+Between the infrastructure work I wrote three analysis scripts that decide what the review desk should do next.
+
+- A one-shot gap filler queues two pending text claims for two Riverside venues from verbatim official page quotes, with one marked as an inference at 0.62 confidence. It adds pendings only, so a human accepts them at the desk.
+- A regenerated `coverage_ledger.py` counts hub-eligible venues per amenity, citywide and per neighborhood, plus indexable dual pairs at three or more. I had lost the original on a handoff box, so I rebuilt it and checked it against live query math.
+- `desk_burn_projection.py` simulates accepting every pending observation against the real query rules and reports which pages would flip past the minimum-venue bar.
+
+The projection produced the most useful number of the day: only 69 of 2,539 pending observations bridge to an amenity, so the real review pile is small. It also confirmed that accepting the two Riverside claims lifts that page's natural lighting plus wheelchair accessible pair from 4 venues to 6, which meets the minimum and flips it from noindex to indexable. Fifty-four ballroom pendings alone would take the citywide ballroom count from 0 to 10.
+
+## Also that day
+
+- Review desks: I redesigned the Filament desks around plain language, with new components for evidence galleries, before and after views, venue media previews and a `DeskIntro` block, then added `compact()` and `withoutEyebrow()` options. A seeder crash from a nullsafe command call got fixed too.
+- Bonsai v18: I checked in a pack for labeling Bing aerial tiles, with `media_persist.py` storing image bytes deduplicated by SHA256, and a relauncher for the gallery densify chain.
+- Scout monorepo: I assembled one repository holding the harvest code and the extract kernel so cloud workers do a single clone, with a secrets loader that keeps real values out of git.

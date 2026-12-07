@@ -1,0 +1,61 @@
+---
+title: "Teaching the PoE2 Build Engine What the Boss Does Back"
+date: "2026-11-27"
+excerpt: "A gap loop closed 29 verified engine fixes overnight, then I added a game basis where bosses hit back and charges, Rage and Glory flow from real gain rates."
+tags: ["Rust", "game-engine", "simulation", "automation", "build-optimization"]
+author: "Ryan Dashwood"
+---
+Cast on Block spells were firing at their own cast rate. The build never had to block anything for them to trigger. That overcounted damage by 91 to 95 percent on 8 builds, and nobody could see it because the PoE2 Build Engine only modeled a player hitting a punching bag.
+
+Fixing that one bug turned into the main arc of the day. The engine got a second way of calculating, one where the boss acts on the player and resources fill from real arrival rates. It sat on top of an overnight run of the gap loop, which had already closed a pile of smaller holes by the time I woke up.
+
+## The overnight gap loop
+
+The gap loop is a script (`tools/gap_loop.mjs`) that takes one unparsed modifier line at a time, has a research agent write down what the game actually does, has an implementation agent encode it, and only accepts the result if the verifier passes. Every commit that night is titled "Engine gap:" followed by the offending line, and the commit body carries a Rule and a Sources section so I can audit the reasoning later.
+
+A few of them were more interesting than the one-line parser tweaks:
+
+- Hindering Obstacles: `hazard_base_debuff_slow_magnitude_+%` now parses to an `EnemyChillMagnitude` increase tagged `SkillType: Hazard`. It's the Hazard-scoped sibling of the general slow magnitude stat, and the second line on the same node is a separate stat that must not be merged in.
+- Wake of Destruction: The unique boots drop Shocked Ground while moving. I encode it as a Shock with the normal default magnitude of 20, gated on movement, lasting 8 seconds rather than the glossary's 6 second default.
+- Primal Bounty: Two special mod rules, a new `owlFeathersExpended` config option clamped to 3, and a calc step in `env_finalize.rs` that adds `2 * feathers_spent` projectile count and a speed bonus scaling with gem level. Non-projectile skills and Primal Bounty itself are excluded.
+- Veilpiercer: Three separate lines, not one stat restated per element. Hit damage against enemies in Presence is additive increased damage tagged as a hit with an `EnemyInPresence` condition.
+- Monster Power weapons: The wrapped On Hitting lines are one stat where the mod value is the cap, not the damage. I add the smaller of a configured 20-second Power total and the cap to that weapon's max damage only. The window is a config total, not simulated.
+
+One commit was housekeeping: research attempts lost to the OpenAI usage limit between 03:00 and 04:20 UTC were cleared from the ledger so the loop would retry them. After the 27 Nov runs the ledger read 539 implemented, 4 open, 0 drafted, 121 preview researched and 100 needs-human. A later commit parked every announced 1.0 preview gap as researched with 0 open.
+
+## Two bases, because PoB isn't the game
+
+The loop surfaced a deeper question. Path of Building's number for a mechanic is a convention, not the game's behavior. I wrote that into the docs as a rule: the game decides what is correct, not PoB. An agent guide went in, and the historical docs got marked as historical.
+
+Mechanically, the engine client and baseline now take a calculation basis. `reference` is the old PoB-compatible output and stays unchanged on all 187 builds. `game` applies the game's own logic. A third reading, `game-optimistic`, exists for models that lean on assumptions, so assumption-heavy numbers are read two ways and the spread is visible instead of hidden.
+
+I also pinned Path of Building PoE2 to a dev commit from 10 Nov so the reference side stops moving under me, and served the app behind Lantern's proxy at `poe2.glow`.
+
+## The boss acts on the player
+
+`calc/enemy_actions.rs` exists on the game basis only. The encounter boss's damaging uses come from a per-second figure calibrated on the median of 12 pinnacle bosses (0.73, with bounds 0.44 and 1.96). Their damage splits into Melee, unavoidable and Fire shares, and which hits land is decided after the build's defences: Blocked, Evaded or Deflected.
+
+Once the boss hits back, several things become real at once. Thorns Retaliation becomes its own Full DPS source (`ThornsDPS`). The boss's Ignites on the player exist. Cast on Block gets energy from Blocked hits instead of from the cast rate. Three previously blocked gaps fell out of the same model: removing Ignite on Warcry, one damaging ailment at a time, and Recoup from Deflected hits.
+
+The reference basis didn't move. The game basis moved 10 builds. That ratio is the point: the change is contained, and where it shifts a build I can read exactly why.
+
+## Resource flow instead of a ticked checkbox
+
+Charges had the opposite problem. A ticked "use X charges" box assumed a count, and the engine believed it. `calc/resource_flow.rs` replaces that on the game basis with gains as random arrivals from the build's own sources: on-hit chances at the skill's hit rate, timers, Dynamism, Combat Frenzy, Sniper's Mark, Hateforge, Charge Regulation and configured event rates. Removals come from consuming skills, with chance-to-not-remove, extra charges on gain, Resonance and Conduit, and the shared 15 second expiry for the Charges keyword.
+
+From that I take the time-averaged count, the share of time at maximum and whether the build holds at least one, and those feed the per-charge and while-at-maximum readers. Rage climbs from 0 with one grant per 0.5 seconds. Puppet Master stacks come from Command uses. Glory supply is reported.
+
+A stated count always wins over the model. An unticked-count "use X charges" is read conservatively on the game basis (kill-only charges fall to the minimum against a boss) and as PoB's maximum on game-optimistic. Fifteen blocked gaps were implemented, each with a Rust test. The game basis moved 62 builds, game-optimistic moved 5, and 57 builds now show a range above 10 percent.
+
+## Smaller engine pieces
+
+Timeless jewels got game seed tables, a refresh tool and an oracle check, and the engine now transforms a jewel's radius from those tables. A Spirit reservation audit found PoB, not the engine, wrong on 99 of 100 disagreements, with one real companion weapon-set fix. Choir of the Storm's Lightning Bolt now triggers at the source's hits on the target, not its projectiles. I also bounded Defiance of Destiny's EHP and capped Energy per crit.
+
+## The app side and everything else
+
+The app moved onto the game basis with a game headline, an optimistic range and a PoB cross-check. Then I sped up game views with a single-request view and parallel basis headlines, pooled baseline workers and reused exact crafting evaluations. Two larger commits landed late: a live build workbench with item and discovery labs, and a character workbench with persistent branches, point-swap search, boss, clear and balanced modes, and build-around planning.
+
+## Also that day
+
+- Sculptgen: a 97-file commit for flagship speed and 1024 px UltraTex covering a stall fix, an overhang fix and an `art_x4` reference, plus experiment ledgers. Later I landed the day's fixes, Windows support and a review page, and synced the app repo with the backend fixes and installer.
+- Austin's Elite: the Laravel 12 staff app got source citations in the owner brief, fixes to brief telemetry, and mail filtering changes, with the custom brief tests updated.

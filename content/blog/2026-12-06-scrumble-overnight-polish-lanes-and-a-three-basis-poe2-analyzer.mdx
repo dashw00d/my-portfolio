@@ -1,0 +1,62 @@
+---
+title: "Scrumble's overnight polish waves, Sentry cleanup in Austin's Elite, and a PoE2 analyzer with three bases"
+date: "2026-12-06"
+excerpt: "Five parallel polish lanes landed on Scrumble's items rework, REA's Command Center stopped hiding diffs, and the PoE2 analyzer learned to report three bases."
+tags: ["Godot", "Laravel", "Rust", "Python", "Agents"]
+author: "Ryan Dashwood"
+---
+The Scrumble items rework branch picked up 248 files in a single commit just before 01:00 on Sunday. Over the next seven hours, five more lanes of polish landed on top of it. The work was split by subsystem into lanes, and the morning went to verifying that they still agreed with each other.
+
+Thirty-one commits touched seven projects. This post follows the Scrumble waves first, then the two infrastructure stories that mattered most: the REA Command Center and the PoE2 analyzer.
+
+## The items rework and its overnight lanes
+
+The anchor commit (248 files, +8,052/-490) shipped the items rework systems, progression and build tuning, weapon keystone forks, and voice and chat comms. It exported illustrated RGBA icons for 12 keystone forks, 512 px boss busts, and a fix for fork draft card spacing. It also added a fifth playable hero, Orin the Rune-Tinker, with a rigged GLB, textures, mouth-swap face marks, a hand cursor, a 3D portrait and the roster and UI wiring. Ten new SFX cues were wired through `ui_sounds.gd` and `audio_events.gd`, and I repaired the Gorge and Crags beds and tamed the low end of the Crags music. A custom Resurrection Shrine landmark arrived with UV-delimited LOD1 and LOD2 meshes for the Chest, Gate and shrine.
+
+After that came the lanes, each named after the subsystem it owned:
+
+- `landmarks-lods`: wired the UV-delimited LOD0, LOD1 and LOD2 sets and polished chests, gates and travel pads.
+- `heroes-rigs`: calibrated gait for all five heroes, added Kestrel back detail and expressions, and credited the Mixamo sources.
+- `perf-horde`: horde readability, variants, boss emergence, and GPU guards.
+- `vfx-combat-feel`: Weapon Fork effects, 2x2 flipbooks, telegraphs and damage number clearance. This was the biggest lane at 25 files and +984/-213.
+- `world-meadow-flora`: meadow, flora and water draw calls cut by roughly 67 percent, plus polish on the Giant Tree, light shafts and dusk clouds.
+
+A second batch followed. The camera lane enforced 1.05 m slope and grass clearance and added a reduced-motion option. The UI lane polished the draft panel at 720p with 1.5x scaling, kept invite toasts away from the pad and camp, and added SOS crew markers. The audio lane is the one I want to spend a paragraph on.
+
+## Audio test failure and the SoundLab pass
+
+The audio lane fixed the VOIP allow-list in `audio_test.gd`, which had to be right before I could trust the audio suite after the new voice and chat comms landed. I then upgraded 23 SFX cues through SoundLab and regenerated `AUDITION.html`, the page I use to listen through every cue in one sitting. That commit touched 55 files, mostly regenerated assets.
+
+The integration commit at 06:50 fixed one real conflict between lanes: bot name tags in the 3D HeroRig now sync through `SeatNames.of`, so the new rigs and the stacked-label fix from earlier in the week agree on who sits where. Then I wrote down the verification: a perf freeze and the 2026-12-06_0637 builds. By 08:04 the playtest 0.2 notes, build readme and the 13-suite `cut_builds.sh` were current, and oak, pine and birch bark textures were upgraded through Asset Studio with gentle normal relief.
+
+## REA Command Center: diffs that were not there
+
+The REA Recovery Engine got seven commits, and the morning ones fixed a failure that quietly undermined the tool: the review screen showed zero hunks for work that had clearly happened.
+
+Before that, small UI bugs. The 3-second poll was wiping inputs, losing focus and bouncing scroll position, so typing into the page while a run was active was nearly impossible. The topbar Workspace and Notifications dropdowns closed immediately on click. Active workspace now persists across reloads.
+
+The diff bug was bigger. `collect_workspace_diff()` and `get_run_detail()` returned no hunks for newly created untracked text files, staged edits, committed worktree-branch edits and already-merged runs, falling back to a bare `git status` header. I fixed all four cases so each renders full unified diff hunks. The same commit closed a race: `list_runs()` and `get_run_detail()` could overwrite a just-completed or just-merged run's `run.json` back to `stopped` when polled mid-finish. Two behavior changes came with it. `preset-bug-sweep` and `preset-quick-fix` default to `auto_merge: True`, with manual review still opt-in, and a new `discard_run()` endpoint handles rejected runs including unlinking rejected untracked files.
+
+Twenty minutes later I added a one-click Merge All Worktrees rescue job. `BasesManager.merge_all_worktrees()` finds every unmerged recorded run, orphan `.worktrees/*` directory and unmerged `deepseek/*` branch and merges them oldest first, with AI-assisted three-way conflict resolution. Last, a streaming OpenAI-compatible bridge (`colab/dsh_bridge.py`, pure Python stdlib) forwards `/v1/*` to the active Colab llama-server tunnel with zero buffering. It re-reads rotating tunnel URLs and keys from Drive status, and its tests cover payload normalization, true incremental SSE streaming and hot tunnel rotation. That bridge became the core of a standalone DeepSeek Harness repo that evening: a 19-file kit with Colab G4 notebooks, DSH config, shared drives and Drive snapshots. A Qwen4 Turbo mode with multi-GPU profiles followed, and two small commits fixed Drive snapshot upload to use a single rclone copy.
+
+## PoE2 analyzer with three bases
+
+The PoE2 Build Engine commit was 62 files and +21,887/-10,143, and the most important line in it is conceptual: the analyzer now reports three bases in parallel. `game` is conservative, `game-optimistic` assumes guaranteed outcomes, and `reference` is the baseline. Each build gets attribution under all three, so a number like crit contribution from Nebuloch shows both a sustained blend of endurance charges and the guaranteed best case, and I can see how far apart they are.
+
+Underneath that sit rules checked against the binary. I extended `GameMechanicsConstantsDef` with 38 default-able combat constants, added 27 `exporter: "absent"` special-mod rules and 13 global stat mappings, and closed 46 needs-human gaps (43 implemented, 3 server-only and marked wontfix). An 11-vector Timeless Jewel parity suite checks TinyMT32 seed building. Charms got conservative sustained uptime for Spirit Possession, Charm Guard and Charm Onslaught only, leaving reactive charm modifiers alone. On the tooling side, a standalone `tools/analyze_build.mjs` CLI and an `AnalyzerPanel.tsx` tab expose it, and a separate commit added Colab OpenAI-compatible runner support for gap-loop agents.
+
+## Sentry fixes across Public and Staff
+
+On Austin's Elite, the Laravel 12 monorepo, I reconciled a batch of Sentry issues across the Public and Staff apps in one commit (17 files, +458/-74).
+
+1. **N+1 venue queries.** Neighborhood and event-type SEO landing pages now read the stored `seo_pages.venue_count` instead of counting per page.
+2. **Analytics singleton.** `SendMonthlyAnalytics` uses `AnalyticsService::getInstance()`, bound in `AppServiceProvider`.
+3. **SQLite boot.** PRAGMA boot statements are skipped when the database file does not exist.
+4. **Livewire noise.** A new `ValidateLivewireUpdatePayload` middleware rejects malformed `/livewire/update` payloads with a 400, `BaseForm` resists array probes and missing step keys, and checksum or lock rejections stop being reported as errors. Venue filter inputs are sanitized.
+5. **Staff sessions.** `SessionHelper::start()` and `configure()` guard against headers already sent in CLI and cron.
+
+A feature test (`SentryReconciliationTest.php`, 164 lines) and a headers-sent script for staff cover the fixes.
+
+## Also that day
+
+Plexa 0.1.39 shipped with a change that auto-watches Antigravity outputs and lets the folder browser accept hidden folders and pasted paths. Asset Studio gained UI parity for Icon Sets, SoundLab and Forge, UV-delimited LODs and Rigsmith stride scaling.

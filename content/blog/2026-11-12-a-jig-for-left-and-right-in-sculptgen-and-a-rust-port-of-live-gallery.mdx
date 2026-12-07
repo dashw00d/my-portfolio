@@ -1,0 +1,60 @@
+---
+title: "A Jig for Left and Right in sculptgen, and a Rust Port of Live Gallery"
+date: "2026-11-12"
+excerpt: "sculptgen's views were mirrored for subject versus viewer, so I built a jig to prove it. Also: quadgen's Windows build, Live Gallery in Rust, and fixed-URL vendor PDFs."
+tags: ["sculptgen", "quadgen", "Rust", "Laravel", "Testing", "Live Gallery"]
+author: "Ryan Dashwood"
+---
+A building came out of sculptgen with the same end twice. The painter had been asked for the other side of the cottage, and it received a reference image of the same side. That bug is what the whole day's first commit was about, and it turned out to be a naming problem hiding inside a geometry problem.
+
+Paint and Refine named their views from the subject's point of view. `left_low` showed what a person standing in front of the model would call the right. The angles LoRA, the image model's camera control, uses the viewer's left and right in its prompt words. Two conventions were talking to each other, and nobody had written either down.
+
+## One convention, enforced by a jig
+
+I picked the viewer's convention everywhere, because the LoRA's words are fixed and my code is not. The views were renamed (`right_side_low`, `left_side_low`, `right_side`, `left_side`, `head_right_quarter`, `head_left_quarter`, `back_right_quarter`, `back_left_quarter`), and Refine's left and right were swapped to match.
+
+The mirror bug was a second, separate fault. A mirrored body view flipped the render and the prompt words, but not the reference picture. The model was asked for one side and shown the other. The fix has three parts:
+
+- Buildings and props no longer mirror at all.
+- When a mirror is used, it flips the reference too, as the head views always did.
+- A stored view is reused only for the camera it was painted for.
+
+Arguing about handedness in prose is how you get it wrong twice, so I built a test object. `tests/jig.py` is a box whose faces carry their own axis label, a ring, a corner square and a ruler, with a nose on the front and a post at +X. Nothing about it's a character. If a perfect picture of the jig lands on the wrong face, the convention is broken, and it is obvious at a glance.
+
+`tests/test_orientation.py` then checks every recipe view name against its camera and against the LoRA's words. It also covers Paint's camera, Refine's turn and crop, Shape's frame change and the camera fit. The pleasant result was that Paint's cameras and projection needed no change. The bug lived in naming and mirroring, not in the projection math.
+
+## Refusing an image that isn't a front
+
+The second orientation fix was a guard. After the Shape close, `[front.fit]` fits the camera the image was drawn from to the mesh. Refine and Paint now refuse an image that isn't a front view. The motivating case is the three-quarter view Qwen draws for a building when it starts from a text idea, which poisons everything downstream if it is treated as a front.
+
+I calibrated the threshold on 13 stored runs, on the CPU. Every true front passes, the three-quarter cottage is refused, and the tilted barrels only warn. I wrote in the commit what I had not run: the mirrored character view with a flipped reference, and the fit inside a real Shape job on the card.
+
+## Handoff notes as a deliverable
+
+Just after midnight I wrote a long handoff document for sculptgen. It opens with where the work stopped on the previous night's multi-lane run and what is known on the four things I'd take up next: alignment, texture alignment, the solid fill and distortion. The stored cottage repainted cleanly from eight directions with corrected views, and the person didn't finish.
+
+Two stopped lanes left unfinished work, the solid repair and the runtime measurements. I saved both under `experiments/` with the source as a patch, so nothing depends on a lane's checkout surviving. The stored-runs test skips experiments whose source never landed. A later commit added the honest caveat: Shape and Refine had only been tested on tables and arithmetic, and neither TRELLIS.2 nor Hi3D had been run on a shape with a known answer. The handoff lists the jig runs to make, plus synthetic shapes worth building next (a registration plate, a known mismatch, a resolution wedge).
+
+In the afternoon the defaults moved. Buildings keep the repaired Shape mesh, with Refine preserving `closed.glb` and Paint fixed to native 1024/12 trellis-colour. Characters stay on projection-Qwen with unmirrored body views. The geometry worker's startup allowance became 24 GiB, and approved Shape checkpoints can fast-load. The cottage's structure, roof repair and dark underside stayed unaccepted. By evening both kinds moved to a paint chain: buildings start from native colour at half strength, add a sheet turned 45 degrees, remove the fitted light, then Klein detail and projection. One make of each stored front took about 260 s.
+
+## Quadgen: handoffs and a Windows build
+
+Quadgen was the quieter arc after the previous day's marathon. The overnight commits instrumented the Godot route with per-step timers and opt-in live hand-offs (the stump route measured 1.06x Warp), added a checked stage swap audit tool, and moved the decimate domain's relaxation onto the GPU. A `ROUTE15_PERTURB` option changes the rounding size of the input, so I can measure a path's own run-to-run spread before blaming a code change for a difference.
+
+The afternoon went to Windows. A GitHub runner now builds the portable bundle, runs its self-test, and exercises the GPU path on a software Vulkan driver (lavapipe). Round one built and passed the frozen self-test at 134 MB. Then the notices step missed CPython's `LICENSE.txt`, which sits at the top of the installation on Windows. The self-test's worker check now uses `spawn` where `forkserver` doesn't exist. The Windows binary runs in UTF-8 mode. On lavapipe, the bake's gather step falls back, as it does on Linux, so that job no longer demands zero fallbacks. I also wrote `docs/CLI.md` for someone who only has the binary.
+
+## Live Gallery in Rust
+
+Live Gallery began the day as one Python file with no dependencies, which is a lovely property until you want to ship it to someone without Python. In the afternoon I scaffolded a Rust crate with module interfaces and embedded the page assets, then filled in the watcher, app state, HTTP server and CLI.
+
+The contract was strict parity: the same flags, routes, JSON, live events, `state.json` and thumbnail cache keys as the Python script, checked side by side on the same folder. The page assets are embedded unchanged. A follow-up fixed the Windows details the Python version got for free: `USERPROFILE` when `HOME` is unset, native path separators (so thumbnail keys still match what `os.path.join` produced), folders typed with backslashes, and a case-insensitive nested-root check.
+
+Earlier, a smaller change made a copied folder appear as one update. Files still mid-copy are held until size and mtime stop changing, and a scrolled-down viewer gets a count of arrivals instead of a page jump.
+
+## Also that day: stable links for vendor PDFs
+
+In the Austin's Elite Laravel 12 monorepo, a vendor's marketing site linked to three brochure PDFs and showed a cover image of each. Every new brochure meant uploading to the site builder, getting a new URL, then editing and re-pasting three pages.
+
+The public app now serves each file at a fixed address, `/vendor-files/{vendor}/{file}.pdf`, with a first-page cover at `.jpg`. Vendors get a password page to replace files. The cover is drawn from the PDF in the browser with PDF.js, because the server has no PDF renderer, then saved server-side as an 800 px JPEG. A replacement is renamed into place, the old version is kept and can be restored, and cache headers force revalidation so a new upload shows at once. Vendor definitions live in `config/vendor-files.php` and the environment.
+
+I also documented why the pinned Stalwart web apps unpack outside `/tmp`: tmpfiles would delete them.

@@ -1,0 +1,56 @@
+---
+title: "Borderfell visual pass: olive moss, Meshy trees, a fog shroud and killing the blue"
+date: "2026-10-11"
+excerpt: "A 19-commit art day on Borderfell: radioactive moss became olive, fourteen Meshy trees replaced the first pass, and the fog of war learned to fade to black."
+tags: ["godot", "csharp", "shaders", "game-dev", "borderfell"]
+author: "Ryan Dashwood"
+---
+The first note of the day was a review comment on the rocks in Borderfell: the moss looked like radioactive waste. It was fair. The moss caps I had painted over the Meshy boulders were a saturated green that fought the grass around them, and every other fix I made on 2026-10-11 for the visual-polish branch came from the same kind of feedback. Measure what is on screen, compare it with the reference, move one thing, measure again.
+
+Borderfell is my PvP territory RTS in Godot with C# simulation code. Almost nothing I touched today was gameplay. It was shaders, Blender ingest scripts and the numbers that tell me whether a change actually landed.
+
+## Moss that stops glowing
+
+The rock pass took three commits. In the first I recoloured the moss into olive and sage, with a hue around 75 to 90 and a saturation near 0.4 in the albedo. It is dark and low in contrast, the tip only a little lighter and duller than the body. I added dried brown and ochre patches and grey lichen specks, then pushed any green left in the stone (Meshy bakes a moss fringe under the soft mask edge) back to stone grey. Sheen went to zero, so there's no glow, rim or emission on the moss at all.
+
+The part I trust is the measurement. In the final frame, after the post grade, the moss came out at hue 76, saturation 0.31 and value 0.37. The grass next to it sits at 78, 0.52 and 0.54. That gap is the point: moss should be close to the grass in hue but clearly duller and darker. I added an `EMB_MOSS_DEBUG=1` switch that paints the moss mask magenta, so a frame diff shows exactly which pixels the mask owns.
+
+The second commit gave the caps volume. Worley gaps were pressed down to the stone so the moss reads as clumps rather than a sheet, with a little trailing into cracks and clefts. The third added the cliff layer to the same family. Terrain strata moved to a lighter neutral-cool grey with crisper ledge normals, and the ledge tops got the boulders' moss. I also added a neutral-warm fill into the rock's shade so shaded cliff faces read as slate instead of navy. Moss saturation went up 12 percent after that, landing at hue 88 and saturation 0.34 in the frame.
+
+New pieces joined the set too: a clustered boulder, cliff block and ledge pieces, and a sea rock and sea stack for the coast. A `Have()` check falls back to the old meshes where a new one is missing, which let me land the assets before every placement list was updated.
+
+## Fourteen trees from a design sheet
+
+The bigger arc was trees. I had a design sheet image and pushed every tree on it through Meshy: 20 runs and 600 credits in the first round, with a RUNS.md recording each run and my verdict. That produced pines, young pines, birches, a new broadleaf kind and dead trees, in two new 2048 texture sets, `scenery_pines` and `scenery_broadleaves`. The first pass's conifer set was deleted, with its sources left in history.
+
+Meshy output isn't game-ready, and the ingest script carried most of the work. Meshy meshes contain non-manifold edge fans. When my LOD collapse hit those, it gave up and fell back to voxel hulls that bridged separate foliage clusters, which looks like crowns fusing at distance. Splitting the fans first lets the collapse reach the real triangle budgets. LODs also take LOD0's foliage by position, and the last LOD is drawn in vertex colour with its faces turned out of the crown.
+
+Shading was the other half. The crown foliage shader now lights in three hard toon bands, with an additive `EMB_FOLIAGE_BANDS` block giving the sheet's deeper, cooler hearts and yellow-green tips. My first version had a flipped crown weight, so the bands lit the wrong way round. The fix in the next commit gave each toon band its own light.
+
+The cost side matters on a map full of trees. I added a shadow-only LOD2 stand-in per tree kind. In the forest view, frame primitives dropped from 25.2 million to 11.8 million. Variants are picked by a position hash, so placement stays deterministic and no new random draws shift anything else.
+
+Round three added tier bands, bushes, a small broadleaf, and ground dressing at the trees' feet: grass, flowers and a stone, plus ferns. About 30 percent of trees get it by position hash, shadowless, drawn out to 180 metres. That round cost 12 Meshy runs and 360 credits. A last fix removed the spring blossom, which ran at a 2 metre noise scale with a hard cut and painted camouflage-like white patches across a third of the birches. It is now fine specks on sunlit outer leaves at 75 percent strength.
+
+## Much less blue
+
+Another review line was blunt: stop using so much blue. My grading had drifted cool everywhere, and the cumulative effect was a game where nothing felt neutral. I added `SkyController.Calm`, which keeps only 30 percent of a colour's blue above its red-green average. It runs on the moon, ambient, fog light, haze, the post grade's shadow, light and vignette tints, and every valley's colour script. The shade takes less of the sky's blue fill, the post grade lifts its blacks to neutral, and the units' sky rim became a pale near-neutral.
+
+The sky and water stay blue on purpose. Night moved most: the frame's blue excess went from +3.1 to -18.0. There's a `--blue=1` switch to bring back the old look for comparison, which I used for A/B captures.
+
+## The shroud takes three tries
+
+The fog of war went through the most churn. An earlier branch had an Astral Veil and a cloud sea, which I kept only as a reference commit labelled superseded. After review I went back to the original ink shroud as the base and tuned it minimally. Ink became a charcoal-navy, the land beneath was regraded toward muted slate, and its light was compressed so snow sinks like grass instead of glowing as a white shoreline. The tendrils got thinner and fainter and the motion half speed. Explored-but-unseen land is now a dark, desaturated version of itself, distinct from both land in sight and the unknown.
+
+I kept pieces of the later work: the quad on its own layer, a prop and entity dither-out, quality tiers (flow steps 4, 4 and 2, frontier taps 5, 3 and 1), and `FogOfWar.GradeShroud`, which undoes the post grade's per-valley S-curve so the ink reads the same in snow and on grass.
+
+The next commit made the shroud deepen with distance. A CPU depth field with 2 metre texels is rebuilt only when explored land changes, and eased from old to new. The fade runs to near black about 70 metres, or two regions, into the unknown, with no band or step. A misty start, no blue anywhere, and distant lightning every 8 to 25 seconds as a dim double-pulse that reveals nothing. It stands aside during the weather's own lightning and is off at Low quality. The dither became an R2 pattern that steps each frame under TAA, so it reads as a soft fade rather than hatching.
+
+## Also that day
+
+- Walls: palisade and stone wall kits got authored shields and cleaner details, with a Blender polish script, per-kit validation reports and a capture script. The kit files grew (the palisade went from about 3.7 MB to 5.6 MB) because the detail is now real geometry.
+- Camera: holding the right button and dragging more than 6 pixels turns the camera around the view centre at 0.34 degrees a pixel, with edge-pan held off and no order issued. A plain right-click still orders, now on release. A second commit made vertical drag tilt the camera, and `inputtest` checks that no order leaks from a drag.
+- Icons: a batch of new colour icons and updated game definitions landed.
+- Simulation: agent play with turn-based LLM play, a generated manual, an isolated evolve workflow, and GPU army races and tournaments, plus a frontier-tuning proposal doc describing tuning by what optimal play can reach. It is marked as a proposal and nothing in it is enabled.
+- The visual-polish branch merged into main as the visual pass.
+
+Open item: the moss and tree numbers are all from my own captures, so the next check is playing a full match at normal speed and seeing whether the new neutral palette still reads at a glance.

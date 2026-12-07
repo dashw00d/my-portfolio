@@ -1,0 +1,58 @@
+---
+title: "A Gear Seam Contract Between Asset Studio and a Godot Game"
+date: "2026-11-29"
+excerpt: "Asset Studio got an export panel with a named second yes, a gear-piece contract with a checker and fixtures, and a wrap route that fits armour to a skinned body."
+tags: ["Python", "Godot", "3D-pipeline", "contracts", "TypeScript"]
+author: "Ryan Dashwood"
+---
+Two repositories need to agree on what a piece of armour is, and neither one is allowed to guess. The game wants a folder per slot and look, with maps of a fixed size, sockets in the right place and skinned meshes that bind to the body's joints by name. Asset Studio has to produce exactly that, and a one-pixel mismatch only shows up when a helm floats off a warrior's head in the engine.
+
+The answer for the day was to stop describing the seam in prose and make it a contract with a checker. By the end of the night that contract was on its second version, and the studio had a real export panel in front of it.
+
+## Export that asks only what it must
+
+The export panel started the day. Under Assets, a rigged character gets an "Export to the game" drawer (also available as the `assets.export` panel). It shows the profile (engine, layout, target, stored in the `[export]` table of `studio.toml` with Undo), the unit's name and height, and the glow window with a picture of the mask and its share.
+
+Preview is the interesting part. It lists each file's verdict and size, problems, notes, files left alone and the Draft marker, and the list itself is the confirmation. Export then writes N files, but edited or foreign files need a yes that names them, and a draft needs its own yes. After writing, the panel shows each file's hash before and now, plus the result of the game's own `check_model`.
+
+One detail came from thinking about races. The export sends the conflicting paths that the named yes covered, so a file the game changed since the preview is refused as "changed" instead of being silently replaced. Characters' Ship step opens the same drawer by address (`?asset=...&export=1`), because modules aren't allowed to import each other.
+
+## A contract, a checker and a fixture
+
+The gear seam started as section 6 of `docs/ENGINE_ADAPTERS.md`. It states what the studio writes under `game/assets/gear3d/`: a folder per slot and look, `bodies.json` whole with its ledger entry, and the keep files. It also states the check a piece and `bodies.json` must pass, and the defaults for rules the design left open.
+
+Three artifacts came with it:
+
+1. The checker: `studio/export/gear.py` has `check_piece` (a folder or a stage in memory) and `check_bodies`, which can optionally measure against the game's own bodies. It reuses Rigsmith's region rule and its Placement as the socket matrix, pinned to three.js's own numbers, and it uses only the standard library.
+2. The game's half: `docs/m3/units3d-README-gear.md` is the section the game's agent pastes into its own README, in that README's style. Nothing is written into any game folder from here.
+3. A fixture both sides test against: A closed box helm on the head socket, two tiny skinned bodies with their `bodies.json`, an `expected.json` stating what a reader must find, and the script that builds them. I read it once through Godot 4.7.2's own glTF reader to confirm the counts and the region numbering survive.
+
+`tests/test_gear_contract.py` then breaks copies on purpose: a missing socket, over budget, maps missing or the wrong size, counts that differ from the game's body, a mirrored socket, hides past a body's regions. If a break doesn't fail, the checker is lying.
+
+The app side followed within minutes. On a finished model, "Use as gear piece" opens a drawer to pick the slot, one of the game's looks with its 2D picture beside it, and the body to fit on. The send has Cancel (a send that lands after it is taken off again) and Undo, and it opens Gear fit on the piece. In Characters, the Gear step gains a section for pieces sent from Assets: the socket is the body's recorded one, else measured by a rule that takes the head-weighted runs' box and scales it against the warrior's 0.4055.
+
+## Version 2 of the seam
+
+By 05:29 the first contract was already too small. Version 2 (documented as section 5.3 of `docs/M3_GEAR.md`, which every other unit builds against) splits the base body into ten parts and makes armour looks out of skinned slot pieces. `check_look` validates those pieces against the body's joints by name and its bind poses, plus budgets, hides naming the body's parts, the female shape wherever the body's shape moves what a piece hides, the 1024 atlas, icons and keep files.
+
+I also added a project picture asset kind: concept pictures live under `<project>/pictures/`, scanned for dimensions and SHA-256 in `studio/scan_pictures.py`, and linked to model runs by content hash in both directions, including older keyed-front hashes. A knowledge base of 21 reference docs for the pipeline landed with a README and glossary.
+
+## Wrapping armour onto a body
+
+The long middle of the day, from 09:00 to the evening, was modelling work on how a garment gets onto a skinned body. The first attempt was a carved-shell route: pieces cut by a slot mask on the base frame, legs whole with the feet slot, clean band ends and a CPU proof picture. It was marked WIP and stopped there.
+
+The route that replaced it's the wrap. The body is cut along the slot mask's lines, leaving a rim that stands 1.5 mm over the skin with the mask a texel short of it. The bare body is read off the sculpt by the mask cut's colour window, because the concept is drawn over the character painted one flat colour. The gear's paint spreads over the rim.
+
+Painting got three real fixes. The sculpt painter takes each texel from its one best view, none beside a step in depth, and surface no picture sees borrows colour from seen surface of the same material nearby. `shell_weights` runs 40 smoothing iterations for a shell under 10k triangles (the 5k sculpt's) and 10 otherwise, and a separate fix handled pieces on fewer than four joints. A gear-or-skin vote from the sheet's views covers surface the front picture doesn't show.
+
+The day ended with a known-answer check (`known_answer.py build`, a per-set placement check for a whole-route build) and `solo_head.sh` for a head item at head scale. I also deleted the GPU box and wrote down in the handoff what came back to the desktop and what didn't. I'll come back to that cleanup, because the repaint route behind these scripts was retired the next day.
+
+## Rules, trimmed
+
+A separate commit touched four repositories. I ripped restrictive rules out of agent instruction files in Sound Lab, Borderfell and the PoE2 Build Engine, keeping descriptions and facts. In Asset Studio the rules file now keeps only my own words, with the GPU, machine and UI lines I never said removed.
+
+## Also that day
+
+- Hands and fitting: an outfit is fitted to the base body by bone (limbs turned onto the body's bones, torso and helm by the arm line's height, hands by the wrist), and a traced mitten hand with a per-hand grip landed in clip sets. That merge is recorded as merged unreviewed and untested at the day's consolidation, which is exactly why the next day began with cleanup.
+- Sound pilot: 53 game sounds adopted in one click.
+- Picture editing: a prompt and a seed make one new picture on the machine's own image model.

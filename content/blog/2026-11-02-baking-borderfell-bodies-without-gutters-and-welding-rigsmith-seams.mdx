@@ -1,0 +1,66 @@
+---
+title: "Baking Borderfell bodies without gutters and welding RigSmith seams"
+date: "2026-11-02"
+excerpt: "Dark seams, blotchy normal maps and cracked necks all traced back to the same thing: vertices and texels that looked identical but were treated as strangers."
+tags: ["borderfell", "rigsmith", "blender", "texture-baking", "skinning", "quad-studio"]
+author: "Ryan Dashwood"
+---
+The base body for Borderfell had dark spots under the nose and chin, a hard-edged blotch on the back of the shirt, and light and dark triangles under the jaw. In RigSmith the same body cracked open at the neck in every animation clip. These looked like four separate bugs. Most of them were one idea showing up in different places: two things that are the same point or the same colour in my head, but that the pipeline treats as unrelated.
+
+Most of the day went to the first group, the v6 bake in Borderfell, and then to the RigSmith skinning problem that fell out of it.
+
+## Gutters: the black between islands
+
+A UV atlas packs islands onto a texture with empty space between them. That empty space is baked as black, or as whatever the renderer's clear colour was. At full resolution nobody samples it. At smaller mip levels the texture is averaged down, the black bleeds into the edges of each island, and the surface gets dark spots wherever an island is small or close to its neighbour. The nose underside and the chin were the worst.
+
+The fix is a push-pull fill, and I wrote it as `tools/blender/emb_gutter.py`. Every texel outside an island, and every texel the bake missed, takes its value from the nearest real texel. After that, mip averaging only blends island colour with island colour.
+
+Two details mattered:
+
+- Normal maps are filled as vectors, not as colours, so the fill doesn't invent directions that point nowhere.
+- The same pass runs on base colour and on the ORM map, so all three textures stay consistent.
+
+Then I did the less glamorous part. `tools/rigsmith/fill_gutters.py` runs the fill over the finished whole models: each one's RigSmith source, its model and rigged files, and its game body. It touches every texel outside the UV islands of materials that use an image, plus every pure-black texel inside them. All 23 models got it, with backups under a work directory so I could compare before and after. The meshes are untouched, so painted skin weights survive. The decimate-and-bake script now fills its colour, metallic-roughness, normal and AO bakes the same way, so new models come out clean.
+
+## Rays that start inside the surface
+
+The blotch on the shirt's back was a different failure. The low-poly body is mirrored, but the high-poly from Tripo is not. On one side of the lower back the high poly sits 22 mm outside the low. At the rim of the ear it is 16 mm. My bake used a uniform 12 mm cage extrusion, so on those spots the rays began inside the high surface and baked a hard-edged dark patch into both the normal and AO maps.
+
+The obvious fix is a bigger uniform extrusion. That breaks elsewhere, because a long uniform reach lets rays from the torso hit the arm. So the cage became per-vertex: each low-poly vertex is pushed out by the furthest the high poly reaches outside the low around it, plus 4 mm. The numbers came out at 10 mm at the median and 31 mm at most. Rays start outside everywhere, and the long reach only exists where the geometry needs it.
+
+I also changed what the bake reads from. The designer had fused the parts in Tripo into one closed surface, 150k triangles once the FBX's normal splits are welded exactly. The old parts mesh had overlapping shells, and AO rays were seeing it 2 to 3 mm off the fused surface and shadowing it in shards. Now the parts mesh still labels regions, but the maps come from the fused surface, with the parts mesh hidden from the render while baking.
+
+## The v6 atlas and the small stuff
+
+The v6 build also moved to one UV atlas that follows Tripo's own islands. The earlier FBX had a continuous wrap with no island splits, while the new quad1k export carries a packed layout. Island borders become seams before the cuts, the cuts and the right-to-left mirror carry them, and the body is unwrapped along them into one atlas at even texel density with no overlaps. The four materials share one texture set and remain the regions a character is painted by.
+
+That commit also fixed a silent bug. `import_low` was dropping the `uv_seam` attribute, which Blender 5 keeps there, so every seam it had read was discarded without a word.
+
+Smaller v6 items:
+
+- Edges under 1.5 mm left by the planar cuts are merged. Four sub-mm2 slivers on the head cut were the light and dark triangles under the jaw.
+- AO is remapped to 0.35 through 1, so deep holes stop baking black over the low poly's broad faces.
+- Over deep cavities and the nostrils, which are holes in the high poly that the low nose can't have, the maps take a blurred copy through a soft mask. The nose stays round with no crumpled patch.
+- `normalise_body.py` now exports tangents.
+
+That last one links to RigSmith.
+
+## RigSmith: tangents and seams that crack
+
+Without exported tangents, RigSmith shaded normal maps in a frame three.js improvises per pixel instead of the one the bake used. The GLB exporter had the same flaw: it dropped the TANGENT a normal map was baked against, plus custom attributes such as a body's build masks. Both are kept now.
+
+The bigger problem was skin. GlTF splits a vertex wherever its UVs or material change, so one point on the body becomes two or more vertices. The pose optimizer and the painting treated those copies as separate vertices, so their weights drifted apart. On Emberhold's base body the head and neck border had two copies of one point at 0.59 and 0.87 Head weight. Posed, the surface opened along the seam, a crack in every clip.
+
+`weldSeams` now gives vertices at the same rest position, across all skinned primitives, their averaged weights, keeping the four strongest and normalising. It runs on every published rig and again after painting is written. Tests cover a painted copy pulling its twin in another primitive, and a non-GLB file being left alone.
+
+My first version was wrong in a way I should have predicted. The painter joined a point's copies within one mesh, but three.js makes each material its own mesh. A seam along a material border was two unrelated points. A stroke on one side left the other behind, which was a step in the live view and a crack in a pose. Worse, the save-time weld then averaged the painted copy with its untouched twin and halved the stroke. So the painter now links points at the same rest position across parts: setting one sets the others, in the same undo step. On the server, where a seam's copies were just painted, the painted weights are kept whole.
+
+One more related bug: `close_small_holes` welded every open edge at 0.2% of the height in one pass. On import, glTF seam splits look like open edges, so it merged a clean mesh's own vertices a few millimetres apart and capped the leftovers with faces that exist in none of the source files. Exact duplicates are welded first, and only edges still open after that get the wide slit weld.
+
+## Also that day
+
+- RigSmith finger level three: a new level between two and full, with Thumb and Index chains and one Middle chain standing for middle, ring and pinky. It suits a hand modelled as thumb, index and a fused block. I also added a `shot` command that renders one frame of a character in headless Chrome, as the viewer draws it.
+- RigSmith Skin step: it now keeps whatever is playing or paused, and an "Its animations" section plays each of the character's slots, so weights can be judged in the clips the character actually uses.
+- Borderfell gear library: 30 outfits and 156 pieces for the shared base body, generated through `gen_gear.py`. `gear_cut.py` got stricter about where an island splits, so a helmet comes off chest armour but a beard on the chest stays hair.
+- Austin's Elite: a staff member fired or moved had their shift cancelled in place, and the event roster hid those rows, but Event Logs still listed them. Event Logs now follows the roster's rule for live events.
+- Quad Studio: split out of the old QuadWild repo as a clean standalone app, then given an integer-grid core as the default, and a character preset late that night.

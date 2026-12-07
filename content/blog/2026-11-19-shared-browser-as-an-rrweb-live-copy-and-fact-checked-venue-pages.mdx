@@ -1,0 +1,75 @@
+---
+title: "Shared Browser as an rrweb Live Copy, Venue Pages That Fact-Check Their Own Copy, and a README Sweep"
+date: "2026-11-19"
+excerpt: "159 commits: Comms swapped JPEG screencasts for an rrweb live copy, Public got a fact-checked venue pipeline, and ten repos finally got real READMEs."
+tags: ["Laravel", "Go", "SEO", "Rust", "Austin's Elite", "Open Source"]
+author: "Ryan Dashwood"
+---
+JPEG frames of a web page are a bad way to share a web page. They blur when the viewer's window differs from the host's, they cost bandwidth on every tick, and scrolling lags because each scroll has to round-trip through a screenshot. At 1:14 AM I replaced them in the Comms shared browser with something that sends the page itself.
+
+That was the first of 159 commits across 14 repos. Austin's Elite took 115 of them (a Laravel 12 monorepo with a Go Comms service and a public marketing site), and the rest were a documentation sweep across my open source projects plus a few real fixes.
+
+## The shared browser becomes a live copy
+
+The new approach runs rrweb's recorder inside every page of the shared Chrome, hidden from the site. It sends one snapshot, then each DOM change, scroll, and input. The widget rebuilds that in a sandboxed frame with scripts disabled. The result is sharp at any size, scrolls the instant the viewer does, and the real page follows. Clicks and typing still go to the real Chrome, so the copy is for looking and the browser is for acting.
+
+Pictures didn't disappear, because some pages can't be copied faithfully. The rules I settled on:
+
+- Whoever drives can switch a site that looks wrong to pictures ("Show as picture") for everyone. Comms remembers it per site in a `browser_sites` table until someone switches it back.
+- A page that is mostly video or canvas falls back to pictures by itself.
+- A page that is still loading shows pictures until its copy arrives.
+- No pictures are sent while the copy is on screen, and someone joining late gets the whole copy at once.
+
+I vendored rrweb 2.2.2 (MIT): the recorder under `internal/browser/rrweb` and the replayer under `web/widget/vendor`. That explains most of the 16,640 inserted lines. The tests that matter run the recorder in a real Chrome, the picture switch over the stream, and the real widget in a second Chrome, checking the copy is shown, local scroll works, and the real page follows.
+
+Follow-ups in the same hour showed typing and the focused field in the copy, smoothed scrolling, and added a spinner for page loads. Then interview guests got the ability to watch and control shared websites, which is the case that made the whole thing worth building.
+
+## Calls, alerts, and review fixes
+
+The rest of the early morning was Comms polish and review feedback from a large pull request, in two rounds:
+
+- Meet now, plus a Schedule a meeting screen that fits on one phone screen with aligned Date and Starts columns and a clear transcript switch.
+- Alerts for crew and urgent alerts for everyone, with a bell shown on trust through a reload and checked afterward. Needs attention stopped raising false "new" alerts across pages.
+- One rule for who runs a call and who can set one up: only the office, and leads for their own events, can end a call for everyone.
+- Crew Stream posts became hard to miss, can be edited, and posts the office only oversees go quiet.
+
+Comms also went live on the production domain that night. I recorded ports, processes, and routes in the go-live notes, and made the run-from-release script give started programs the app user's home folder, since a transcriber without a home directory can't find its model cache.
+
+## Venue pages that check their own facts
+
+The long middle of the day (roughly 11:28 to 16:03) was the Public venue pipeline, built as parallel lanes that merged one after another. The goal is venue pages that earn search traffic without inventing anything.
+
+**Facts first.** `VenueFacts` is a single reader for every number shown or written about a venue. Staff emits a `venue.totals.updated` event from a nightly sweep, Public stores the totals, and the contract has schemas, examples, and a check. Event types whose counts exceed the venue's own event count are dropped, which is a blunt but effective sanity rule.
+
+**Identity.** A venue resolver with rules R0 to R4, alias links, and a decision log merges duplicate venues automatically. When rules tie, an AI judge breaks it behind a token gate, and the matcher got fixes from a golden-label run (unit tokens, street keys, place veto). I removed the admin approval queue once automatic linking held up in the tests.
+
+**Indexability.** `VenueIndexability` decides which pages search engines may see, the sitemap uses it, and later a page in the public listing was made always indexable. A venue exactly at an area's center stays out of the Hill Country list, and Hill Country stops listing venues inside Austin.
+
+**Copy.** The writer is built around a deterministic fact checker (931 lines with unit tests), not around trust in the model. It has stemmed word matching, quoted-neighborhood rules, and a rule that connectors don't bind a count to an event type. A research feature may only appear when the research notes mention it. The command runs a pooled model call with a fixed number of calls in flight, and `--reasoning=off` passes the provider's reasoning switch. Two policy commits matter most: the writer only fills pages with no copy, and older copy stays showable until an explicit rewrite replaces it.
+
+**Measurement.** Search Console data is pulled per page into tables with a read-only admin page, and a booked event now marks its lead as booked with `booked_at` and a value band.
+
+## Deleting what Public no longer needs
+
+The same lane work made room for a purge. I removed stray root files, archived docs, `yarn.lock`, and an unused legacy database connection (about 4,900 lines), then the Docker and Coolify deploy files, 16 dead artisan commands and broken seeders, the old ad admin screens and orphan views (about 5,100 lines), and 10 Composer packages plus 2 npm packages. `/admin` now requires the Admin role, and impersonation, broadcasting, and dev force-login routes are gone. A `public:retire-legacy-data` command handles dead tables, users, and junk venues, with a dry run by default.
+
+## A README sweep with real fixes in it
+
+Around 9 AM I gave a pile of repos proper READMEs with real screenshots and quick starts: Sound Lab, Live Gallery, Lantern (with a screenshot regeneration script), RigSmith, SpeechEdit, orchestrator-next (with diagrams and a dashboard capture), and a profile README. Several got MIT or Apache 2.0 licenses. The arclab README is deliberately honest about the 3x Arc A770 setup and says plainly that I don't recommend buying Intel GPUs for LLM inference.
+
+Documentation pass also surfaced bugs:
+
+- Orchestrator-next: operator notes appended during a wave were overwritten by a stale in-memory copy of workflow state, so the dispatcher now merges notes from disk before every save. `CLIAdapter` tracked one active process, so Ctrl+C orphaned the other parallel roles. It now tracks a lock-protected set. The event feed replayed or skipped events once the 500-event window slid, so it now anchors on the last event shown.
+- SpeechEdit: Electron's postinstall can exit 0 partway through extraction on some Node versions, so a new `ensure-electron.mjs` re-runs it under Bun. Deleting words also left stale auto caption cards, now rebuilt from surviving words.
+- Sound Lab: a blank `/app/` page on projects with no music.
+- RigSmith: level arms traced in landmark detection.
+
+I also stripped bare commit hashes from 108 posts on this site and rewrote the arclab Qwen3 post.
+
+## Jimmy, quadgen, and sculptgen
+
+Jimmy is a new local voice gateway in Rust: a 60-file workspace for speech-to-text and text-to-speech with Whistle and Phonon models, CI across platforms, Apache 2.0, and tag-driven releases. The 0.1.1 bump existed only because the release workflow requires the tag to match the crate version.
+
+The real fix was in wake handling. With wake replies off, a bare "hey jimmy" ended its turn at the 600 ms endpoint with an empty final transcript. People pause after the wake phrase, so the command arrived as a new utterance without a wake phrase and was dropped. Now a woken turn stays open for up to 3 seconds of silence, and the wake phrase matches anywhere in an utterance. That evening I added playback buffering across synthesis stalls.
+
+Quadgen got model-specific defaults, crease guidance, and portable CPU and GPU quality routing (118 files). Sculptgen got a views LoRA experiment: outline IoU on 16 held-out objects rose from 0.610 to 0.688 to 0.752 across checkpoints, with colour error down from 0.130 to 0.112, though loss was flat from step 7100. Spiked swords and an end-on guitar cell remain wrong.

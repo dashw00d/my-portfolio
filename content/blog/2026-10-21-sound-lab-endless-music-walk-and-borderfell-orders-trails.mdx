@@ -1,0 +1,83 @@
+---
+title: "Sound Lab's endless music walk, a React rewrite in one day, and Borderfell's orders trails"
+date: "2026-10-21"
+excerpt: "Sound Lab learned to splice shipped songs into an endless walk and moved to React, while Borderfell got tools to show why soldiers ignore orders."
+tags: ["godot", "csharp", "react", "typescript", "game-audio", "python"]
+author: "Ryan Dashwood"
+---
+Two projects ate the day: Borderfell took 269 commits and Sound Lab took 63. The Sound Lab half was one idea pushed through three layers in a single sitting. Music that plays well as a loop sounds dead in a game unless the player can move between songs without a seam, and my old vanilla JS pages couldn't carry that logic anymore. So the Mixer became a proper engine, the engine moved into a TypeScript app, and by evening the result was syncing into the game's source folder. The Borderfell half was quieter and nastier: soldiers that don't do what they were told, and no way to see why.
+
+## Songs, parts and a walk that learns taste
+
+The morning Sound Lab commit added a Songs page and a Mixer page in one go, about 4,300 added lines across 16 files. Every shipped track now exists as two states, mellow and intense, on the Music page's transport. Cues are dragged onto the timeline and stored in `votes.json`. Siblings from one seed are kept in step bar for bar, so the game can switch family at the same bar or play them as a medley.
+
+The Mixer builds sets of 4-bar parts from any songs and plays them as a walk of runs. A song enters at a part, plays on for a "Stay" count of bars, then leaves at a phrase end. Where it lands next is chosen by a taste model that rates candidate parts by my odds of liking the join. If nothing rates well, it goes through a glue bed instead. On top of that sit sibling swaps, Demucs stems, SA3 fills inpainted at loop points, level matching, beat-long crossovers at song changes, back and skip, and votes on transitions, fills and glues.
+
+The new commands that feed it are the real substance:
+
+- `music trims` measures per-bar and per-beat loudness, cues, families, tuning, the phrase grid and onsets.
+- `glues` freezes pads of each family's own bar.
+- `stems` runs Demucs.
+- `fills` uses SA3 inpainting at loop points.
+- `retune` brings songs to a common pitch with rubberband.
+- `joins [--fit]` collects my transition votes and fits a model of my taste.
+
+`engine.generate` also gained inpainting, and the server now busts caches with versioned script URLs, because stale JS had been silently running old Mixer code during testing.
+
+## Fixing tuning that was measured three times too big
+
+The midday commit is mostly fixes for things I had been trusting. The tuning detector measured 3x too big and wrapped at 17 cents. The cause was a bin count error: 36 bins per octave were being read as semitones. It now uses 12 bins and lands within 2 cents on test tones. Ffmpeg's rubberband barely shifted pitch at all, so retuning and tempo moved to Pedalboard's R3 engine through `dsp.stretch`. The consequence was dramatic. The library sits at +2 cents and only 4 of 98 songs needed retuning, where the broken detector had flagged 42, most of them already in tune.
+
+Other fixes in the same pass:
+
+- Guessed loops are now picked by likeness and loudness, looking at the seam step, dips and near-silent stretches. Six-bar loops are allowed, and a guess stays unless it is uneven.
+- Stem variations are level-matched to the full mix. Sparse stems had been sitting up to 6.5 dB under it.
+- Fills that click at a seam are skipped.
+
+The Mixer also gained a blind lane. It gives 1 to 5 stars per block and a thumb per transition, saved to `data/streams.json`, with one block per song visit. Back replays the tape exactly, with the same chunks, gains and crossfades. New takes are scored by how nice they play and how unique they are, using CLAP embeddings and bar fingerprints, so the library stops filling up with near duplicates. `music trial`, `music grow` and `music families` came with it.
+
+## Moving the whole app to React in an afternoon
+
+At 12:51 a new app appeared: Vite, React 19 and TypeScript in `web-app/`, built into an ignored folder and served by the Python server at `/app/`. The old pages stay at `/` until each is replaced, and `npm run dev` proxies the API to a running `soundlab serve`. I chose a side-by-side migration over a flag day because the old pages are how I was rating music that same afternoon.
+
+The first page was the Families graph, built on React Flow. Every song is a dot placed by likeness and coloured by family. I drag from one dot to another to say they match, click a link to mark it a near duplicate, bad match or none, and click a song to hear it. The votes use the same keys as the old Families page, so nothing already recorded was lost.
+
+Twenty-five minutes later the Mixer was ported: the engine in modules under `web-app/src/mixer` (the judge, the part matrix, buffers and curves, the walk, the scheduler, the listening session, training, review), and the page as components. I tested it headless against a throwaway copy of the data, covering a starter set, play, stars, mellow and intense, skip, back, a grid join, and a training vote.
+
+Then came the decision that made the rewrite worth it. The Mixer engine became the app's single player, created once and kept across pages, with its bar at the foot of every screen. Playing anywhere now sounds exactly as the game plays it, and it keeps going when the page changes. It also gained queues, so the Families graph can choose songs into the player and vote on what it hears.
+
+## Syncing and shipping into the game
+
+The last Sound Lab arc of the evening was about the boundary with the game. `soundlab sync` writes one folder inside the game's source, `soundlab/` by default, and nothing outside it. It holds:
+
+- `soundlab.json` with the grid, the playback rules as the Mixer's settings stand, each song's files and trims, and the graph the walk walks.
+- `walk.js` and `walk.d.ts`, built from the Mixer's own `scenewalk.ts` by the web build and committed, so a sync needs no Node.
+- A README on plugging it into any engine, plus `soundlab.schema.json` and a `music/` folder of mellow and intense audio.
+
+It's a dry run without `--apply`, and it writes only what differs. My first idea was `--link`, which points at audio the game already ships instead of copying it: 6 MB against 155 MB for Emberhold. Fifteen minutes later I removed it.
+
+The replacement was `soundlab ship`. When I'm happy with a big batch, it moves those songs into the game's `music/` folder, records them in `data/shipped.json`, and keeps a local copy by default so the next batch stays separate and local. Without the local copy the lab plays shipped songs from the game's folder. Sync now writes only texts, and the manifest walks only songs whose audio is actually present. That's a stricter contract than the link mode gave, and it means the game can never reference audio it doesn't have.
+
+## Borderfell: finding out whether units did what they were told
+
+The Borderfell commit I'd single out landed at 05:54. `eye trails --orders` follows every move, attack and stop a command gave a soldier, plus every move the sim gave one on its own, such as a group's fall-back or a spent rider. It follows each to its end: accepted, first metre, each diversion and why, and finally whether it was reached, ended short, turned to fight, was overridden by the sim, had its commit dropped, or the target died. The output is one arrow per order, red over a diverted path, and lint for a fight on a move or a move never started.
+
+`--why` goes one level deeper. It gives each soldier a timeline of target, order, stance, intent, formation and group changes, with the reason in the sim's own word. That comes from `Sim.Why`, a tooling-only delegate that is null by default, never saved, never hashed and never read by play. It is called right after the roughly 20 places in `UnitSystem` where a unit picks a target by itself. The constraint I cared about is stated in the commit: paths are identical with or without the flags. A debugging aid that perturbs determinism is worse than none.
+
+With that in hand, a long run of behaviour fixes followed, each found by a trail:
+
+- A blade at a ramp's head strikes a foe just below its lip.
+- Idle soldiers hunting enemy villagers aren't called back by their post's leash.
+- A regrouping warband's walk home stays a retreat.
+- A direct move pressed against foes ends in a fight.
+- A held shield wall steps out of its own side's way.
+- Terrain march pace and formation numbers moved into data (`units.terrain_pace`, `data/systems.json`) instead of literals in Core.
+
+The late evening moved to the Brain, the AI's decision layer. Each decider is now named before it reads, riders and raids became their own decider in `Brain.Raids.cs`, and the military budget holds the hold's need from its start and only raises it, since read afresh each think it had swung 16, 11, 3, 6.
+
+## Also that day
+
+- Ore outcrops for iron, silver and stone were scripted and baked in Blender (`tools/blender/emb_ores.py`), and the war map's ores became small icons with hover tooltips.
+- A Codex review on the trails PR led to killing blows being credited and the razing blow counted.
+- I merged the ai-decisions branch, which draws the AI's decisions as a heat picture with `eye trails --decisions`.
+- Narrow-way traffic rules, unknown-place walking and balance cases for riders, storm and rain went in as small fixes.

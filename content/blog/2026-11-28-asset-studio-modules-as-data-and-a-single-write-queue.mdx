@@ -1,0 +1,59 @@
+---
+title: "Asset Studio in One Day: Modules as Data and a Single Write Queue"
+date: "2026-11-28"
+excerpt: "402 commits turned Asset Studio into a modular shell where screens are data, and a Timeline write queue replaced racing optimistic saves."
+tags: ["TypeScript", "architecture", "undo-systems", "tooling", "3D-pipeline"]
+author: "Ryan Dashwood"
+---
+Four hundred and two commits landed in Asset Studio in a single day, and about a quarter of them were merges. That's what happens when a port is split into numbered units, each unit gets its own branch, and the branches all converge on main within a few hours. The interesting question was never whether the pieces would compile. It was whether the shell they plug into could take that many screens without turning into a pile of special cases.
+
+So the first real piece of the day was the runtime, and the second was a bug class I had to kill at the root: writes racing each other in the Timeline.
+
+## Screens as data
+
+Asset Studio is one studio over sculptgen, Rigsmith and SoundLab, with every model, character and sound belonging to a project. The new front end needed a small core that every screen builds on. `apps/studio/src/core` now exposes `defineModule`, `definePanel` and `defineLayout`. A module's routes, sub-navigation, panels and commands are plain data, and `src/modules/index.ts` is the one list. The router, the top bar, the left rail, the sub-navigation and the command palette are all generated from it (`core/registry.ts`, `core/routes.tsx`).
+
+A few decisions shaped the rest:
+
+- Frame regions: Left, center, right, bottom and bar. Several panels in one region become tabs. Splitters, collapse state, a visible reopen strip and the open tab are remembered per layout id.
+- Project scope: Everything under `/p/:project` runs under one owner that is remade on a switch. `useProject()` gives the id, the detail and manifest, the shell bound to it, and a `tool(name)` helper with url, fetch and events through the shell's proxy. Module state made with `defineState` is created once per project and disposed with it.
+- ToolGate: The start, starting, failed and retry states run before any screen that declares it needs a tool, so no screen reimplements a spinner.
+
+The old screens collapsed into six modules: projects, home and assets with placeholders, and models, characters and audio with one ToolFrame screen each. The left rail from the design mockup became a second chrome, switched by one stored setting.
+
+Then I added guard rails so the architecture couldn't rot quietly. `npm run lint:style` rejects raw colours against an allow-list that starts empty, and `npm run lint:modules` fails when one module imports another. Tests cover the registry, Frame (including moving a panel by editing only the layout), per-project state and both lints.
+
+## The write queue
+
+Undo in a timeline is easy until two edits are in flight. The audit findings behind this commit (labelled chr-M04b) showed callers sending whole lists built from the optimistic document. If one write was still pending, the next one carried stale data and could overwrite it. Cancel cascaded across unrelated writes. An Undo offer could point at a batch that a newer write had already changed.
+
+`timeline/state/writes.ts` is now the one mechanism. A write is tracked under every slot it changes, and a slot has one unresolved write at a time. A write queued behind others is sent as its intent, rebuilt from the settled document with the timing of the click, so playing another clip in between changes nothing about it. Cancel no longer cascades: each write keeps its own Cancel and its own Undo.
+
+The batch Undo rule is the subtle one. An Undo for a slot, which is shared across a batch, is retired the moment anything is accepted for one of its slots. It is offered again only when all of those slots are quiet and none has had a newer write land. For "measure, then write" operations I added `Timeline.prepare(c, slots)`: accepted at the click, cancellable through the measuring, and stale when a later edit of its clips is accepted.
+
+Callers had to change too. Key edits (move, nudge, stretch, to frame, paste, duplicate, delete), retime, mute, hand bars, marker retiming, the gear strips and inspector, the adjustment stack and the clip strip's plans now send intents instead of lists. `slot-undo.ts` is gone. The tests are written so that each one fails on the previous implementation, including a queued move kept across a change of clip and an edit accepted while Auto measures making it stale.
+
+## Unit branches and the confirm rule
+
+The middle of the day was the port itself. Units covered the shell server (config, tool instances, projects, assets, send on, audio jobs and an API), the Rigsmith transport and manifests, the Characters workspace with its Skin step and weight paint session, and the audio Mixer. Most of the fix commits after that were about undo and cancel semantics: undoing Incoming acceptance by its journal sequence, keeping the draft stroke undo, fencing Gear fit cancellation, and preserving Balance and Tuning edits during Undo and project changes.
+
+A port rule from the evening is worth keeping. Confirm dialogs now appear only before something destructive that can't be got back, and Cancel acts at once. That replaced a looser rule about asking where the server can't undo, and the Models main path lost its confirms. Delete preset got an Undo instead.
+
+I also wrote the handoff document: where the work stands, how to run it and what is left, with port plans, briefs and swarm scripts brought into the repo. By evening its status line read shell 157 tests, front end 995 and kit 31, all green on main.
+
+## Engine adapters and audio jobs
+
+Two late commits moved work out of the command line. The export design (`docs/ENGINE_ADAPTERS.md`) landed with a first Godot adapter for Gear to Glory's units. It has an `[export]` profile in `studio.toml`, a ledger of what the studio wrote with an overwrite guard (new, same, update, edited, foreign), and a dry run. A conflict refuses the whole unit without `--overwrite`. Rigsmith's unit export keeps the vertices but rewrites normals and tangents, so the adapter puts the bake's back, and the maps come out byte for byte what the game's own pipeline makes.
+
+```text
+./studio.sh export PROJECT ASSET [--dry-run | --to DIR]
+```
+
+Audio gained buttons where a command used to be printed: more takes, promote a pick, measure the mix, and a "Prepare music" job that runs trims, glues, stems, fills, retune and joins in SoundLab's order through `studio/chain.py`. The first failing step ends it. New sounds also take a kind (one-shot or loop), channels and an optional category.
+
+## Also that day
+
+- Plexa: six commits, mostly a port. I fixed Linux Wayland windowing, terminal input and clipboard handling, then ported the preview and file viewer, Git and PR controls (stage, commit, push, a PR popover with checks and merge), worktree intelligence with merge-tree simulation and overlap detection, a file tree, and a studio 3D viewer with six shading modes. The last commit added on-disk file revision history with stored previews, the biggest diff of the day.
+- Sculptgen: the detail-paint-first chain became mandatory (Ref, Shape, Detail Paint, Detail Sculpt, Paint, Finalize) with an automatic `OUT/chain.jpg` proof sheet. Native any-view multi-pass refine replaced an external merge script, with a CPU-streamed Z-cut merge at 960 cubed using about 7 GiB of VRAM. The app got a multi-view selector, a Linux and Windows GUI launcher, and a prebuilt bundle so users skip Node.
+- Jimmy: SIP calling through rvoip, with a loopback test harness and README docs.
+- PoE2 Build Engine: whole-build search and discovery workflows, comparing full skill, tree, kit and gear builds.

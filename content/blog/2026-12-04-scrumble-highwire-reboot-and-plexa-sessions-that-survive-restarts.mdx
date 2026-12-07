@@ -1,0 +1,63 @@
+---
+title: "Rebooting Scrumble as a Highwire canyon in one day while Plexa learns to keep every session"
+date: "2026-12-04"
+excerpt: "Scrumble went from archived spiral to a 1,408 m canyon with grapples in one day, while Plexa stopped dropping sessions on restart."
+tags: ["Godot", "Game Dev", "Plexa", "Laravel", "SQLite"]
+author: "Ryan Dashwood"
+---
+At 09:30 I deleted 13,193 lines from Scrumble in a single commit. By 19:32 the same repo had a 1,408 m canyon, grapple hooks, four heroes and a Counter-Strike style bunny hop. Fifty-seven commits landed across five projects that Friday, and the Scrumble reboot was the loudest one.
+
+## Archiving the spiral and starting the Highwire
+
+Just after midnight I was still tuning the old design. The first commits of the day were pace work on the M3 spiral: the "Read" became a fixed 75 second window for looking around, with no Pigment pickup and no Pot banking until it ends. Before, it ended at the first banking, somewhere between 10 and 35 seconds in. Pigment clusters stopped lying around at the start. A fifth of them sit there, and the rest surface one at a time through the first 3 min 20 s of the Scramble, with the act carrying 180% of the quota in clusters of roughly 42 Pigment each.
+
+I also fixed the bots. A FightBot that was chased now kites toward piles that are farther from the crowd than it is, and scores a pile by the Pigment inside the 3x3 block of 3 m squares around it. The overlapping name tags, three teammates' labels stacked on one spot, got lifted a line apart on screen.
+
+Then I stopped tuning it. Phase 0 was a pure archive: 114 files, zero additions, 13,193 deletions, clearing the slate on a `reboot/tightrope-v1` branch. Phase 1 followed within 40 minutes with a playable Highwire Stage vertical slice (143 files, +8,790/-14,807).
+
+The pace of that day came from keeping the phases small and numbered. Each one ended with something runnable, so every later commit had a working build to push against.
+
+## Phases 1.5 to 1.8: making the canyon big and keeping it fair
+
+Phase 1.5 is where the scale arrived: a 576 m canyon world, super-linear scaling, true shrines, a Boss Gate, and 2048 GPU-animated hordes. Animating a horde that size on the GPU is what makes a number like that reachable at all.
+
+Phase 1.6 fixed a bug I had expected: nav ping-pong in the canyon. Enemies on a canyon floor with steep rims kept flipping between two equally good headings and vibrating in place. The fix touched `src/sim/spread_nav.gd` and `src/sim/horde/flow_field.gd`, and horde logic took the larger share of the diff. In the same commit I overhauled leveling. The numbers in `build_catalog.gd` tell the story:
+
+```text
+RARITY_WEIGHTS  [64.0, 22.0, 9.5, 3.5, 1.0] -> [60.0, 24.0, 10.5, 4.2, 1.3]
+RARITY_MULT     [1.0, 1.35, 1.8, 2.4, 3.4]  -> [1.0, 1.30, 1.65, 2.15, 2.85]
+MAX_WEAPON_LV   10 -> 40
+```
+
+Rarer drops became a bit more common while the multiplier curve flattened, so a lucky Legendary stopped breaking a run. Weapon level cap went from 10 to 40, which gives a draft many more meaningful steps. The FightBot's offer picker also got smarter: instead of always taking the first card it now scores by rarity times ten, plus a bonus when the card is a new weapon.
+
+Phase 1.7 added the economy pass: greed Tomes and Relics, 3-Stage Boss Portals, Endless Overtime and a RunResults leaderboard. Phase 1.8 doubled the canyon to 1,408 m, enforced at least 130 m between landmarks, moved wire codecs to 5 cm precision, and added a world-space tiling and strata shader so terrain texture stops swimming as the world grows.
+
+## Borderfell ground and the phases after
+
+Phase 2.0 prep imported ground, rock and wilderness props from Borderfell (56 files). Phase 2.0 then turned those into sunlit wilds with sharp cliffs, six levels, 40 ramps and open valleys. A follow-up smoothed things with rolling hills across terraces and undulating cliff rims, because the first pass looked like a staircase.
+
+Phase 2.1 made the map scale dynamically with the (players, stage) pair and densified chests, shrines and pots, with daylight beacons for orientation. Phase 2.2 fixed multiplayer draft: a cursor, right-mouse look, an upgradable emergency glide and cliff climbing.
+
+Phase 3.0 was the biggest in file count: 54 files, +4,356/-702. Three biomes with shrines, co-op grapple, pings and combos, new enemies with telegraphs and sound effects, four heroes, a meta shop, and a 143x net delta. The final commit of the day added air-crouch slide boosts and CS 1.6 style air-strafe bhop movement, purely because the canyon begged for it.
+
+## Plexa: restarts stop eating sessions
+
+Plexa had a quieter day but a more important one for users. Four fixes shared one theme: your terminals should survive things going wrong.
+
+- **24 versus 64.** Settings kept at most 24 open sessions while the limit allowed 64, and a server taking over ends every held session the list does not name. A restart, update or crash recovery with more than 24 sessions ended the rest, agents mid-task included. The cut is gone.
+- **WSL shutdown.** `wsl --shutdown` kills a distro's shells one by one before its server, and the server's last save dropped each one already gone. Only 6 or 20 of 24 came back. A session that was running and ended with no exit status of its own is now treated as lost rather than ended, so it reopens. One the person closed still stays closed.
+- **Thousands of file writes.** Every revision captured woke the server to settle every view, even with no history on screen. During a build that held replies up to 0.9 s on Windows. Only a history being shown is told now.
+- **Server retries.** A window whose server vanished retried once, and if that failed it said Reconnecting forever. It now keeps trying while the server stays gone.
+
+Then three releases, 0.1.27, 0.1.28 and 0.1.29, went out. In between I worked on typing prediction. The local echo logic only showed typing before its echo once one key of a run had come back as guessed, and every Enter or paste started a new run, so each message's first word waited a round trip of 180 ms or more through the relay. Now a prompt where typing was borne out (a shell, Claude Code's input box) is remembered, and the next run there shows from the first key. Blank lines never qualify and password prompts never bear anything out. A second commit let backspace and arrow keys act at once over text typed earlier at a known prompt.
+
+## Austin's Elite: cold history and faster staff screens
+
+For Austin's Elite, a Laravel 12 monorepo, the main change was a zstd-backed SQLite history archive in the staff app. Old inactive or deleted clients, events and staff move into `archive.sqlite.zst`, with services for schema, store, reader, archiver and restorer under `app/Services/Archive/`. Archived rows get their own index and detail views for clients, events and staff, and a restore path brings them back. A migration added hot query indexes for the screens that matter. Follow-ups handled event files through `file_event_id`, normalized the shared archive path with realpath, guarded active rehires, and fell back gracefully on missing staff photos.
+
+Later came pay raises syncing onto upcoming unworked shifts, a calendar day-schedule shortcut with a rebuilt assignments report, Unpoly navigation caching with hover preloading, Daily Brief client links, a unified `/lookup` dossier, and a search change that ranks by exact ID, then exact name, then prefix, then substring while ignoring city and state noise. QuickBooks invoices and payments now reconcile onto events automatically.
+
+## Also that day
+
+The REA Recovery Engine got thirteen commits, mostly a Colab runtime kit for a Qwen worker: Drive remote control, 96 GB VRAM tuning, OOM guards for smaller GPUs, Drive VM snapshots, and Ghidra memory auto-scaling up to 16G with a prebuilt project path. I also fixed a false auth failure triggered by numeric 401 text. The Asset Studio repo took two big commits around the Forge route plan, grey-box tooling and experiment B, and the Plexa site got its release plumbing.

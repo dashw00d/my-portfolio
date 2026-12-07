@@ -1,0 +1,62 @@
+---
+title: "Deleting Dead Code in Borderfell and Making Gear Flow Resumable"
+date: "2026-11-30"
+excerpt: "111 Borderfell commits removed 28 uncalled public members, Asset Studio turned a gear flow into resumable stages, and Plexa learned to follow agents' writes anywhere."
+tags: ["C#", "Godot", "refactoring", "Rust", "developer-tools"]
+author: "Ryan Dashwood"
+---
+Twenty-eight public members, deleted in one commit, and the game plays exactly the same. That's the test I wanted a cleanup to pass: grep finds no caller in the game, the tools or the data, and the deterministic golden doesn't move. The Borderfell rules core had been accumulating methods that nothing called, and the longer they stayed, the more they looked like live behavior to anyone reading the code.
+
+The day had three shapes: a late-night Borderfell sweep, a morning of turning Asset Studio's gear experiments into something repeatable, and a Plexa feature about where agents actually write files.
+
+## The Borderfell sweep
+
+Borderfell is the PvP territory RTS in Godot and C#, and the simulation lives in `sim_cs/Emberhold.Sim` (the folders still say Emberhold, the player sees Borderfell). The final cleanup commit removed members such as `LogisticsSystem.HasRoad`, `NavMesh.CopseOfPlant` with the plant-to-copse table only it read, `NightDirector.StirOn`, `ShipSystem.SailSecs`, `Sim.TickOrder`, `SimUnit.IsVillager` and `WorldMap.SymmetryCheck` with its two helpers. `Tile.WhyDark` and `Tile.WhyCut` were never even set.
+
+The data file needed a matching edit. `map.start_path_stretch_max` in `data/systems.json` belonged to the deleted map check, so it went too. Comments that named the dead members were rewritten to point at the live code, and the tick-order row in `docs/CODEMAP.md` stopped listing `TickOrder()`.
+
+One removal carried a trap. There were two near-identical bulwark helpers, and only `OathSystem.BulwarkMult` is the one fights use. Deleting `UnitSystem.NearBulwark` was safe only because I confirmed that.
+
+Earlier in the evening the same discipline showed up as many small fixes, each a place where one subsystem read state it shouldn't have:
+
+- A seat that says Loaded again once loaded now changes nothing. Each repeat had made the next frame a keyframe of the whole view, so a client resending it every tick took about 13 times the bandwidth.
+- A rival's region card and the 3D front no longer read the holder's own counts. "Under attack" now appears only on the player's and allies' regions, or to eyes that see everything.
+- The Brain weighs its field, a breach and its towers on the rival soldiers it can see, not those hidden from it.
+- The AI trains a longship only at a dock whose store can pay.
+- A clan that falls or yields loses its watchmen with the rest of its people, so no ghost villager is left standing under a roof.
+- The unit card's damage updates while open for wear, the night, a Blood Moon, a skald's song, an ambush and a rank won.
+
+The golden also had to be re-taken. The branch's AI commits had moved the minds of all four matches from minute 1, with maps and `DetMath` unchanged, so the digest changed for a known reason. I note that reason in the commit instead of regenerating the file.
+
+## One command for the gear flow
+
+Last night's wrap work was a pile of scripts. The first move of the day was removing the retired repaint route: `set_pieces.sh`, `recolour_skin.py`, `paint_sculpt_from_views.py`, `modelling/paint_views.py` and the two experiment runners went, 955 lines in total against 14 added. The route survives on a branch named for the 29th. In `wrap.py` the face rule and head fit became opt-in, with `--no-face-rule` kept as a no-op.
+
+The acceptance check for a deletion this size has to be stronger than "tests pass." After it, grep finds no caller, the plate's triangle and fault counts are unchanged, a second run skips every stage, and the known answer rebuilt through the changed wrap scores 1.0, 1.0, 1.0 with 0 cm error. `studio gear build` now hashes each stage's code into its inputs, so editing a stage's script invalidates it correctly.
+
+Then came `studio piece NAME`. It takes one piece from a front concept to the hollowed `final.npz` through named stages: `compose_masked`, `mv_views prepare`, the dress view batches (and the back pass), assemble, the gates, the sculptgen shape, `piece.py`, refine, paint, finalize and `finish_piece.py`. A stage is skipped when its outputs exist and its last recorded run didn't fail. Once a stage runs, every later stage runs.
+
+```text
+--from / --to / --only / --force
+--status / --dry-run / --show-config
+```
+
+State goes to per-stage logs, `piece.log`, `steps.tsv` and `state.json` under `FLOW/piece/NAME`. Paths come from config instead of being hard-coded. Follow-up commits made Ctrl-C get recorded so the next run restarts at that stage, and a piece made without the sides pass is no longer redrawn and re-sculpted. Each view is also cut to the piece by its own mask now, solid through refine and paint, with the body subtracted last.
+
+I also copied the flow's research into the repo under `docs/research/gear-flow` for readers who only see the repo: twenty Qwen-Image LoRA ideas, six model cards, 44 review pictures and 74 notes from outside the tree, with `refresh.sh` to copy them again. A second write-up records what each of Duet's pull requests measured when tried on the desktop, including why an angles LoRA's own eval score can't be trusted.
+
+## Following sessions to wherever they write
+
+Plexa's Feed only watched the project's folders and one guessed Claude temp folder, which was the wrong place on Linux. Anything an agent wrote to `/tmp`, `/var/tmp` or any other folder never showed up.
+
+The fix is evidence-driven. Attribution (`crates/attribution`, with `src/awareness.rs` keeping it in step with projects and sessions) reads the agents' own logs: Claude's transcript and its subagents', including Write, Edit and Bash commands, and Codex's rollout. Commands are read for what they write: redirections, output flags, `mkdir`, `cp` and `mv` destinations. A session that writes outside every watched folder is followed there, watching for changes since the session started, or only the single file when its folder is `/tmp`, the home folder or too large to walk.
+
+The engine gained `WatchOptions::changes_since`, which drops files whose inode change time predates the session. Feed tiles name the session that made a file, and the Scratch chip became Outside.
+
+Later that morning, an "Everything" layout joined tiled and focused. Every session is a card with its conversation read live from its own records, subagents unfolding to their own conversations, and pictures inline. Conversations load on a worker of the view's own and only for what is unfolded. Pictures are shrunk off the UI thread into a cache of 96, so nothing in the view touches the disk while drawing.
+
+## Also that day
+
+- Austin's Elite: the Laravel 12 staff app's My spots page now groups spots by day, shows each event once, opens the next 7 days, folds later months into one row each, and has an All, Approved or Applied filter plus a Next up card. This week's pay shows phone and email chips with copy buttons.
+- TrainHub: an initial toolkit for hub setup, SSH pod and Colab Blackwell runners, a parallel CLI and MCP configs. Its `push-dataset` command gained multi-socket parallel transfer with `--jobs 8` by default, a rolling ETA and clean SIGTERM handling.
+- Plexa site: two small edits.

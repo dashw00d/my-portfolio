@@ -1,0 +1,81 @@
+---
+title: "Making Venue Scout trait discovery resumable, bounded and cheaper"
+date: "2026-09-19"
+excerpt: "A long Venue Scout day spent turning one-off trait discovery runs into receipts, budgets and held-out evaluations that survive interruption."
+tags: ["venue-scout", "python", "laravel", "llm", "data-pipelines"]
+author: "Ryan Dashwood"
+---
+The trait discovery worker for Venue Scout had been stopped the day before with 198 completed image records, and the first real question on September 19 was whether I could trust anything it had produced. A worker that dies mid-run and leaves you guessing about what was paid for, what was parsed and what was dropped isn't a pipeline. It's a pile of files. Most of the day went into turning that pile into something I could stop, resume and audit, across 53 commits on a single branch.
+
+## Giving extraction a kernel
+
+The day started with a structural change. Venue data ingestion had lived inside a Laravel console command, `BackfillSatelliteTraitsCommand`, which kept growing. I pulled the collection side out into a Python `extract` package with lanes for aerial imagery, galleries, text and listings. Each lane writes a JSON dump, and a new `ExtractIngestCommand` plus an `ExtractDumpIngestor` service on the Laravel side reads those dumps into observations and entities.
+
+That boundary is the point. Python does the messy collection and model calls, then hands over a file. Laravel owns the database and the review rules. The old command dropped from 259 deleted lines of logic to a thin shim, and the new ingest path shipped with fixture dumps and a lock test so two ingests can't overlap. The same boundary came back later in the day when I needed to repair venue locations: the fix goes through `extract:ingest` instead of writing rows from a script.
+
+The CLI is deliberately plain:
+
+```bash
+python -m extract run --lane image-benchmark \
+  --source-run data/extract/bonsai-visual-scout-20260919 \
+  --run-dir data/extract/image-efficiency-benchmark-20260919 \
+  --limit 8 --workers 8 --no-ingest
+```
+
+Every lane takes a source run, a run directory and an explicit switch for whether it may touch the database. `--no-ingest` became my default for anything experimental.
+
+## Measuring images before paying for them
+
+Sending full-size originals to a vision model is expensive, and I had no numbers on what resizing cost in answer quality. So I built an image benchmark lane. It takes the same eight images and runs them through the original, then 768, 1024 and 1536 pixel profiles, plus a 1024 pixel profile with concise answers. Requests, exact inputs, raw answers, errors, usage and timings are all saved.
+
+The normalization rules are strict because they feed provenance:
+
+- Aspect ratio is preserved and nothing is ever upscaled
+- EXIF orientation is corrected and transparency is flattened on white
+- Animations are refused
+- Smaller compliant JPEG and PNG originals are left untouched
+- The source hash, inference hash, dimensions, byte counts, settings and Pillow version are recorded
+
+Normalized files get their own content-addressed names, and the originals are never rewritten. Whether to keep originals long term is a separate decision I deliberately didn't make that day.
+
+The normalization code lives in a shared `infra-media` package outside the repo. Scout carries a small vendored wheel in `extract/vendor`, with a `requirements-image.txt`, so a clean checkout and CI don't depend on a neighboring directory existing. I added one install step to the framework workflow for it. The same commit added a verified lossless page compression lane, which only admits a compressed archive after reading it back and comparing.
+
+## Receipts that survive a crash
+
+The text side of discovery was where interruption hurt most. The text lane runs a small local model over cached page text in 7,000 character chunks with 700 characters of overlap, and keeps exact quotes, denials and conditions for every proposed trait.
+
+Two bugs showed up in the first long runs. First, a truncated response at the 4,096 token limit was being treated as a permanent failure. I changed it so a truncated response earns exactly one retry with room to finish, while successful receipts are never replayed. The shared cache keys on the exact input and model identity, so a restart skips everything already done.
+
+Second, prioritization was quietly biasing results. Jobs were interleaved by host and page, which meant the policy sections in a second Austin chunk waited behind the first chunk of every national page. The model was seeing a lot of introductory marketing copy and not much about deposits or noise rules. The fix was a stable sort:
+
+```python
+inv['jobs'] = sorted(inv['jobs'], key=priority)
+```
+
+Austin postal identity gets priority zero, official sites one, everything else two, and the stable sort keeps the host interleaving inside each group. Complete a group, deeper sections included, before expanding to the next. Identity hints only affect ordering. They never authorize attributing a trait to a venue.
+
+## Budgets, held-out data and a cheap student
+
+By afternoon the work shifted from discovery to teacher labels: asking a paid model specific trait questions about venue states, then keeping every answer with its native lineage. Spending needed a hard ceiling, so the dispatcher got durable budget reservations, and collection was scoped to Austin.
+
+A recovery plan built from definitions salvaged from earlier failed jobs added 2,931 decisions and skipped 4,679 pairs that were already retained. Collection totals reached 14,481 unique decisions, 1,103 question definitions and 556 successful native batches, for $0.20640543 spent against a shared budget with $24.79359457 left. A coverage file records zero duplicate state and question pairs, and a full audit verified all 14,481 cached answers against their lineage with zero issues. The 3,248 abstentions stay in the dataset, because a model that says "can't tell" is information a classifier should learn from.
+
+I then froze evaluation groups across exports and near-duplicate text so a held-out score means something, set up train-only baselines with minority outcome metrics, and trained a bounded CPU student on the teacher labels. The honest summary is that it's a baseline. The point of building it that day was to have a number to beat, not to claim a replacement.
+
+## Pulling the product back into focus
+
+Late morning I rewrote the README and split architecture notes out of it. The old one read like a feature list. The new one states that Scout is a proprietary product built on evidence-backed venue traits and explainable venue to provider fit, and that Austin and the Hill Country are a proving ground for how much of collection, identity resolution, review and upkeep can be automated. Nationwide automation is the hypothesis being tested, not something I claim to have done.
+
+That framing paid off in the evening. After several commits exploring a calibrated local replacement for the paid model, I parked that research and focused the docs on the Austin MVP. Local retrieval had replaced global vocabulary prompts and a held-out packet selector had been trained, but the replacement path was a detour from shipping.
+
+## Also that day
+
+- Moondream 3.1 was recorded as the planned visual discovery model, replacing ad hoc choices.
+- Promotion of venue candidates now requires an explicit physical state, so an undecided state can't become a fact by default.
+- Vocabulary outputs are validated and recovered automatically, and merges that change a qualifier are flagged for review.
+- Late commits routed page replay through the retained paid-model cache and budget, so replays don't pay twice.
+- Separately, two commits on a client static site added a font and updated brochure assets. I'll leave the details out.
+
+## What I took from it
+
+The pattern across all 53 commits is the same: make every expensive step idempotent, key it on exact inputs, and write down what happened. None of it is glamorous, but a run I can kill at any moment and resume without paying twice is worth more to me than a faster run I have to babysit.

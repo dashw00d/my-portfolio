@@ -1,0 +1,70 @@
+---
+title: "Borderfell Gets Walls and Longships While Workshop Learns Which Commits It Owns"
+date: "2026-10-07"
+excerpt: "Palisades on region borders, crewed longships on a neutral market sea, and a git commit rule set that finally stops one action from swallowing another's files."
+tags: ["Godot", "C#", "Game Dev", "Python", "AI Agents", "Git"]
+author: "Ryan Dashwood"
+---
+A territory RTS where land is the bet needs a way to say "this edge is mine and you can't walk through it." Borderfell had regions, hearths and night raids, but nothing physical between two clans except fog. Wednesday was the day I gave the map borders you can build on and water you can sail across, and both had to slot into a simulation that already replays deterministically and saves to a versioned format.
+
+The same day, a second project forced a very different kind of correctness problem on me. Workshop, the series-writing app, had a pile of actions that all commit to git, and they kept stepping on each other's files. It turned into roughly eighty commits of lock and ownership rules.
+
+## Walls as buildings on region edges
+
+The first design decision was that a wall isn't terrain. It's a building owned by the sim (a `WallSystem`), standing on the border between two regions, one line deep. That keeps pathfinding honest. Finished walls block other teams in A* and in every steering check, while allies pass at the gate. Routes go around a wall when a way around exists, and attack-movers hit the wall only when they can't.
+
+Placement rules came from wanting land to stay expensive:
+
+- Walls stand only on frontier edges of expansions, never in the Hearth's region.
+- Claiming the far side takes a wall down for half its price.
+- A lost or broken wall leaves rubble that anyone may rebuild on at half cost.
+- Stone opens on night 3 and never on a rune stone's region.
+
+Breaking them needed a counter-game. Melee breaks palisades (six warriors in about 47 seconds), and archers set them alight at dusk and night. Stone is different: only ranked soldiers and champions breach it, with multipliers by rank from x1 to x4 and x5 for a champion. Three heroes and a champion take a base wall down in about 68 seconds. Melee never strikes across a wall, and walls can be repaired, but not within 10 seconds of a blow, so you can't out-heal a siege by spamming the button.
+
+The sim contract went into `docs/aoe_style.md` before the view, UI and AI work started, because three more pieces of code were about to depend on it. The save format moved to v3 and replays to v40. That version bump isn't decoration. Older saves are never offered, which is cheaper than writing migration code for a game that has no players yet.
+
+## Making the AI wall under fog
+
+An AI that builds walls with perfect knowledge would undo the fog-fair work from earlier in the morning, where chieftains were changed to know only what their eyes show them. So wall behavior got the same treatment. Rival AIs palisade the expansion borders that face rival land or seen incursions, from surplus only, and by personality (Bear and Stag wall the most). The most threatened border turns to stone from night 3 with a watchtower behind it.
+
+On attack they cost routes by the walls they have actually seen, prefer open borders and encirclement, send only veterans and the champion at stone, and give up on a breach that makes no headway. Wall memory is fog-fair and saved with the rest of the AI state. The "give up" clause matters most. An earlier version of the war logic marched and recalled in a loop, so I made the AI hold a war until clearly outmatched instead.
+
+## Longships and a market nobody can own
+
+Ships were the larger piece, about 1,600 lines in a new `ship_system.gd`. Map generation now gathers lakes into bodies of five or more hexes and puts a neutral market on the largest one, which no clan can claim. A dock takes a slot on the water and trains longships. A Harbor upgrade adds crew room, ally trade, and a harbor grip link: a clan's own Harbors on one body of water keep its overseas land connected, unless a rival ship blockades or the harbor falls.
+
+The rules I cared about were the ones that create risk:
+
+- Longships sail only their own water and are crewed by villagers (1 to 6, or 8 at a Harbor). The crew drowns with the ship, along with cargo and passengers.
+- Trade is exchange, not income. You give X and get Y, the clan's 150 reserve stays back, and the credit lands only on docking.
+- Market prices drift with what is sold and bought, then settle back over a few minutes.
+- Teammates trade between Harbors by offer and accept at the agreed rate, with no margin.
+- Ships run Trade or Patrol on their own, go Manual on any order, and resume after 20 seconds idle.
+
+Ships also fight each other, archers shoot from deck and shore, and a longship carries six soldiers to land on any low shore. Saves went to v4 and replays to v41. The view and UI landed the same morning: a Walls group in the build menu (Palisade on V, Stone Wall on C, locked until night 3), a border preview that turns green or red with its reason and price, a wall card with Repair, Demolish for half back and Cancel for all back, and a market panel for ships.
+
+I should be honest about the numbers. By the end of that slice the commit message says they're hand-set starting values, not playtested or swept. Balance tuning is explicitly on hold from the PvP pass, where Normal-level sweeps showed first contact at 7.2 minutes against a 4.7 minute target.
+
+## Workshop: one action, one set of files
+
+The Workshop baseline arrived as a copy of an older repo, then an abstraction pass touched 50 files. After that came a review that found a class of bug I find more interesting than any feature: commits that contain the wrong files.
+
+Workshop auto-commits every action (apply, undo, distill, lock) so the user gets an undo button backed by git. The trouble is concurrency. If two actions overlap and one commits everything in the tree, it carries the other's files along, and then undo reverts the wrong thing.
+
+The fix went through many small commits, and the rule set that came out is simple to state:
+
+1. Every action commit is path-scoped. A project-lock holder commits only the paths it owns.
+2. History is committed on its own, and undo never reverts a history-only commit.
+3. Taste updates hold `taste.lock`, so two at once never lose one, and a busy lock never fails the apply or revert that triggered a distill.
+4. Reads never write. An older repo's `.gitignore` upgrade happens only inside commit.
+5. Generate snapshots first, so a change made before it never marks its apply as stale.
+6. A failed action's saved work is committed under its name, marked as partial.
+
+Rule 4 is the least obvious one: a read that writes leaves a dirty tree for the next action to pick up by accident. Rule 1 cost the most code (11 files in one commit), but it's the one that makes the other five checkable.
+
+## Also that day
+
+Borderfell closed the night with the first slice of an economy rework: four roughly three-minute seasons, weather rolled per day with a day-ahead forecast, and a food budget where a villager costs 2.4 per minute, a soldier 3.6 and a champion 6. The commit puts the break-even point at about 40 percent on food. Sickness pulls villagers off work and a healer's hut cures it. Saves went to v6 and replays to v44, with 877 tests and 78 net tests passing.
+
+I also added a movie mode to the dev tooling, `tools/dev/record.sh`, which runs the game offscreen under Godot's movie maker and encodes an MP4 with a camera tour over staged walls and ships scenes. The clips live outside Git, and a doc records their hashes and the commands that reproduce them. Niche Factory got a pair of commits defining canonical site patterns and a page hierarchy document.

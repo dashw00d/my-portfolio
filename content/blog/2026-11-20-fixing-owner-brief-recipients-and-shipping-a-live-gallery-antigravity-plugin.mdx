@@ -1,0 +1,86 @@
+---
+title: "Fixing Owner Brief Recipients and Shipping a Live Gallery Antigravity Plugin"
+date: "2026-11-20"
+excerpt: "A nightly brief sent dollar figures to the wrong inbox, so I split it in two. Live Gallery also became an Antigravity 2.0 plugin, and Lantern learned about worktrees."
+tags: ["Laravel", "Email Automation", "Antigravity", "Rust", "Dev Tools"]
+author: "Ryan Dashwood"
+---
+The 6 pm owner brief went to the wrong audience. It copied an address that belonged to a shared logistics mailbox, not to the general manager, and it carried the money section with it. Dollar figures reached people who had no reason to see them. That was the first thing I fixed on Friday, at 6 in the morning, in Austin's Elite.
+
+The rest of the day was a long tail of phone-layout work in the same Laravel 12 monorepo, plus three other projects that all got real changes: Live Gallery, Lantern and a quick pass on Borderfell.
+
+## One brief becomes two
+
+The original design had a single automation kind, `owner_brief`, with one prompt, one recipient list and one set of facts. The facts included everything the brief could see: money owed, payroll, marketing and sales mail. That's fine for the owner. It is wrong for a general manager who only needs to know who is working and what is breaking.
+
+I split it into two automations:
+
+- Owner_brief: the full brief with money included. It goes to the owner, with one assistant on copy.
+- Staff_brief: a new built-in automation with its own prompt, its own sections and its own footer. It goes to the logistics address.
+
+The staff brief isn't just the owner brief with a paragraph deleted. Deleting a paragraph relies on the model to leave things out, and I didn't want that. Instead, `DayFacts` builds a second fact set that never reads the accounting system, payroll, money owed, marketing or the sales inbox. It reads the staff mailbox only, takes interview transcripts only from Comms, and runs a scrub that replaces any dollar figure still hiding in the facts. If the data never enters the prompt, the model can't repeat it.
+
+## Locking down what the brief can read
+
+The old brief read mail through one login. I tightened that so it reads exactly two mailboxes, sales and staff, and nothing else. A test now fails if any request touches another account. This is the kind of guarantee I want enforced by a test, since nobody will remember it in three months.
+
+There was a second bug underneath. The previous night's run had logged "couldn't be read" for a mailbox and left no trace of why. Both mailboxes were read in one block, so one failure dropped the other. `MailFacts` now reads each mailbox on its own, a failing one no longer takes the second down, and the error is logged with the cause.
+
+A related change landed seven minutes later. The owner doesn't use Email Queue, then Automations, so nobody could edit the briefs. I gave the support admin (the account stored as `system.admin_support_user_id`) the same rights as the owner on both briefs: recipients, time, on or off, copies, and their emails in the queue. Nobody else gets that, and never while impersonating someone. A helper, `OwnerBriefAccess::isBrief`, replaced three hard-coded comparisons against the string `owner_brief` in the controller, so the staff brief inherits the same hiding rules without a second copy of the logic.
+
+## Fired staff and phone layouts
+
+The afternoon was smaller fixes, each one found by using the app on a phone.
+
+**Fired and inactive staff** were showing up in the All staff search and in the active staff queries. I filtered them out of both. Easy to write, annoying to miss.
+
+**The Mobile desktop layout** had been available to every phone. It exists because the owner wants the whole month calendar on her phone, zoomed out. Staff and new hires have no use for it, and it let them land on a page that wasn't built for their screens. I restricted it to admins, and any stale `ae_layout` cookie on a non-admin phone now resets itself to Fit to phone. An impersonating admin previews Fit to phone without wiping their own device cookie, which took a specific branch to get right.
+
+**A lead-less applicant page** crashed when the lead had a null `status_label`. The page assumed a lead always existed. Now it renders without one.
+
+Then came a run of mobile top bar changes:
+
+1. My spots and Check in moved into the top bar, and the solo shift label got clearer copy: an independent shift with no lead on site, usually booked for staff cleared for solo work.
+2. A clickable AE logo now links back to the Calendar.
+3. The Alerts control became a compact 36px circle in every state, so the yellow off-bell and the blue paused-moon fit beside the logo, page title, My spots, Check in and avatar.
+
+The last item was the fiddly one. `topbar.css` needed about 80 changed lines to line the pills up under a 767px breakpoint, and the alerts widget needed a `title` attribute for the icon-only state.
+
+## A full calendar mode for admin phones
+
+The biggest AE change of the day replaced the two-way layout switch with three modes for admin phones. The new one is a Full calendar layout. Mobile desktop zooms out a whole desktop page, which is hard to read. Full calendar shows only the calendar, and adds a pan scrubber and a month overview.
+
+The pan logic lives in a new `FullCalendarPan.js` of about 160 lines, backed by roughly 250 lines of CSS in `calendar.css`. I added a display-settings test and updated `display-settings.md`, since that document is how I remember why the cookie behaves the way it does.
+
+## Live Gallery becomes an Antigravity plugin
+
+At 3 in the morning I added an `atg/` folder to Live Gallery, a small Python tool that watches folders and shows new images and 3D models. The folder holds a plugin manifest, hooks, a skill, and a sidecar whose `server.py` is nearly 3,000 lines. The sidecar mounts inside the side pane of Antigravity 2.0.
+
+An hour later the plugin grew up, in one commit that added about 6,400 lines:
+
+- A/B compare: pin one card, click another. Images get a split slider or side-by-side with synced zoom and pan. 3D models get two viewports with synced cameras.
+- Redline annotation: draw on an image or on the current 3D angle, save it to the conversation's artifact directory, and send it straight into chat.
+- Mesh inspection: a Topo mode marks non-quad faces and extraordinary poles on `.ply` and `.obj` files, and a Back mode paints back-facing triangles red to expose flipped normals.
+- Revisions: overwritten files get snapshotted, up to 20 per item, with a scrubber and a one-click compare of the first version against the latest.
+- Hot reload: `main.mjs` watches `server.py` and swaps only the Python backend, so I stop restarting the sidecar every edit.
+
+One bug showed up right away. Deleted files vanished from the grid, which defeats the point of a gallery that records what agents did. The fix keeps a deleted item visible as REMOVED, rendered from its last snapshot through a new `latest_revision_path`. I also widened the snapshot window from 120 seconds to an hour and prefixed every UI CSS variable with `--lg-`, because the UI shares a pane with someone else's styles.
+
+## Lantern learns worktrees
+
+Lantern, my Rust dev server manager, got four commits. The first added 16 built-in templates (Angular, Astro, Docusaurus, Hugo, SvelteKit, Streamlit and others) plus about 360 lines in `detect.rs`, so the Add a tool dialog can recognize a project and suggest a run command. A template is tiny:
+
+```yaml
+name: angular
+type: proxy
+run:
+  cmd: "npx ng serve --host ${HOST} --port ${PORT}"
+routing:
+  websocket: true
+```
+
+The second commit fixed git handling in the daemon and the registry, and added a Branches and worktrees modal to the control center. The third fixed a registry bug. The last documented the desktop window and removed references to the old native GUI. I also retook all the README screenshots, because a stale screenshot is a lie.
+
+## Also that day
+
+- Borderfell: a "neon fixes" commit touched 78 files with small edits across `data/` JSON, UI cards and the API layer. Mostly consistency work, nothing architectural.

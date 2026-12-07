@@ -1,0 +1,60 @@
+---
+title: "Venue identity conflicts, a payroll calendar rewrite and an in-app headache inbox"
+date: "2026-09-21"
+excerpt: "Reconciling venue addresses without publishing wrong pages, folding payroll into the Staff calendar, and giving staff a place to report headaches."
+tags: ["laravel", "payroll", "seo", "ux", "python"]
+author: "Ryan Dashwood"
+---
+A venue named after its street number is a nasty test case for any address parser. On September 21 I spent the late morning chasing exactly that: a run of nine small commits about whether "1 Acre" is a quantity, "5th Street" is an address and a venue called by a number is either. By the end of the day I had 35 commits across three projects, 32 of them in the Austin's Elite monorepo. I'll keep client details at the architecture level.
+
+## Venue identity: facts from Staff, pages from the public site
+
+The morning's first real change was a 26 file commit about Staff venue event counts, reviewed page linking and lifecycle drift. The Staff app (Laravel 12) holds the operational truth about a venue: how many events it has had, whether it has been merged with a duplicate, whether it was deleted. The public site holds editorial pages for those venues. The two had drifted. A page could link to the wrong record, or a count could ignore an alias that had been merged away.
+
+The rule I settled on is that Staff facts are canonical and pages follow. That produced a chain of changes within about an hour:
+
+- Identity corrections and duplicate merges became guarded operations that require an exact identity review, and CI now runs a venue regression suite
+- Merged aliases are included in canonical usage counts, so merging two records doesn't halve the numbers
+- Linking an existing editorial page applies the canonical Staff facts instead of the page's own copy
+- Historical address conflicts are held for review instead of being auto-linked, and publishing is blocked while a conflict is open
+
+Blocking premature publishing was the important part. A wrong link costs more than a missing one, because search engines remember the URL. The conflict status now shows the same way in every view, so nobody sees "clean" in one list and "needs review" in another.
+
+I also added a Codex review pass to this work. The reviewer caught that a bootstrap path didn't handle a missing venue or a deletion fact, and I fixed that in a follow-up.
+
+## The address-shaped slug problem
+
+Then the long tail started. Automatic linking looks at slugs and venue names for address evidence, and numeric names fooled it in both directions.
+
+Over roughly an hour I made seven narrow fixes. All address-shaped slugs stay in review. Unchanged draft addresses stay out of conflict review, otherwise reviewers get flagged for nothing. Street-address evidence is preserved inside numeric venue names, then a residual check excludes numeric titles. Quantity descriptions such as "2 acres" aren't address phrases, which needed a second commit to handle modifiers, and a third to keep real street names that happen to contain quantity words.
+
+Each commit was two to four files. That pattern is typical for heuristics: a big idea, then a long queue of counterexamples. I could have written one clever regular expression. I chose small commits with a test each, so every counterexample is documented and a later change can't quietly regress one. The cost is a noisy log. I accept that.
+
+## Payroll moves into the calendar
+
+At 12:19 a 198 file commit landed with 6,734 additions and 14,025 deletions. The deletions are the interesting number. The payroll work from the previous day had grown into a standalone area, and I folded it into the calendars staff already used. A `PayrollCalendarController` handles the payroll month view, `AdminPayTrackerController` now redirects to the overview, and `EventLogController` calculates earnings through the shared payroll logic instead of its own arithmetic.
+
+I also added a payroll demo command, static analysis config through a separate phpstan file, and boundary check scripts in `composer.json`, so the payroll code is checked against rules about what it may depend on. Static analysis for one directory is cheaper than stopping a bug in review.
+
+The afternoon follow-up, 60 files, added a hiring calendar with week and month views and sent the payroll paperwork view toward hiring. In the late evening I added a staff lock to the adjustment store so two admins can't record adjustments for the same person at once, and made the payroll snapshot query skip idle staff. The migrations widen some snapshot columns for larger datasets. Locking a row for the duration of a transaction is a small piece of code with a large effect on correctness.
+
+## A place for headaches
+
+The most human change of the day was a small feature I called headache reporting. Staff kept telling me about bugs in chat, and chat is where reports go to die. So I built a form inside the app for bugs, confusion and ideas, with its own inbox.
+
+The pieces were a `HeadacheController`, a `SiteHeadache` model and migration, and a `SiteHeadacheIntake` service that sanitizes the page the report came from, validates the kind, and issues a token. The form works signed out too, using the auth layout, so someone who can't log in can still report that. Review access is a config setting, and an integration test checks access control. Later in the day I made the service queue an email copy of each report, so nothing depends on someone remembering to open the inbox.
+
+The first version was 20 files and 590 lines. The wording took two more passes, because "report a problem" produced fewer reports than a prompt that tells people what is useful.
+
+## Also that day
+
+- Polish: A 72 file commit and a later 36 file one tightened the Staff UI: a shared list-search filter component, a workspace polish stylesheet, a page intro and section heading component, and a backlog doc of UI cleanups. Special-day signal bars and consistent cell heights fixed the month calendar.
+- Permissions: Cache clearing is now restricted to a configured list of user IDs, and the sidebar was rebuilt around a shared partial with Staff Help links.
+- Staff search: An `AdminUser` scope called `whereIdentityContains` matches first name, last name, email and username, so the event staff picker finds people however they're typed.
+- Event editor: Admins can toggle between steps and single page modes, stored as a column in the workspace preferences.
+- Southern Star: One morning commit restored the voice, farm access and customer workflows on a client preview site. It's an Astro static rebuild, and the preview is a demonstration, not a production cutover.
+- A new trading experiment: At 23:52 I created AI-easy-trade, a Python service called Surf Trader. The README sets the contract: the AI picks the trade and its plan, and the service owns sizing, execution, recovery and an honest record. Two Alembic migrations, a broker abstraction with a fake broker and a shadow mode, and a CI workflow came with the first commit. One line in the environment file sums up the attitude: missing cost rates mean unknown cost, not zero.
+
+## What I took from it
+
+Heuristics deserve small commits and long test lists, and canonical data should have exactly one owner. The venue work taught me that again. Nothing is as slow to fix as a page that was published on a guess.

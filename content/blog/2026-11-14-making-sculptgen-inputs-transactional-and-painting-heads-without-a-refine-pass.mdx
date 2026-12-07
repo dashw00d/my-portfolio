@@ -1,0 +1,72 @@
+---
+title: "Making sculptgen inputs transactional and painting heads without a Refine pass"
+date: "2026-11-14"
+excerpt: "sculptgen now imports a job's inputs as one rollback-safe transaction, cuts a paint-only head region from the final mesh, and frees a 2 GB distance field after each cut."
+tags: ["sculptgen", "Python", "3D Pipeline", "Transactions", "Generative Art"]
+author: "Ryan Dashwood"
+---
+A cancelled job should never eat the files a user handed it. That was the bug I couldn't leave alone on Saturday: sculptgen's Art phase treated everything inside `art/` as its own output, so `--force`, cleanup and cancel could delete a sheet the user had supplied by hand. Three smaller pieces of work followed from the same theme of knowing exactly what the pipeline owns.
+
+## Whose files are these?
+
+Sculptgen is my private 3D generation pipeline, and each job lives in an output folder with a `run.json` that records what happened. Art draws a front reference, sometimes a back, sometimes a six-view sheet. Users can also supply those pictures with `--image`, `--back` and `--sheet DIR`. The trouble is that the supplied sheet is copied to `art/sheet/` and a supplied back goes to `art/back.png`, which are the same places Art writes when it draws them itself.
+
+Cleanup couldn't tell the difference. A cancel, or a `--force` redo, wiped the folder and took the user's input with it. The old docs even admitted that a late refusal "can still leave `run.json` updated with the kind and the input images copied before it", which is a polite way of saying the state could be half applied.
+
+## Declaring what Art makes
+
+The first half of the fix is ownership. `phases/art.py` now declares the paths Art draws itself via a `makes` list:
+
+- `art/front.png`
+- `art/back.png`, only when `[art] views` includes `"back"`
+- `art/sheet/`, only when `[art] sheet` is true
+
+Everything else under `art/` is a supplied input, recorded in `run.json` under `inputs`, and cleanup leaves it alone. `record.Run.begin` and a new `Run.kept_inputs` do the bookkeeping.
+
+That raised an obvious conflict: what if a job runs Art and also supplies a picture Art would draw? Two writers, one path. I chose to refuse it before any work starts rather than pick a winner silently. A job with `--back` and `"back"` in the Art views, or `--sheet` with `[art] sheet = true`, now fails fast with a clear message. The one deliberate exception is a `--force` redo of Art after an earlier `--image` or a sheet's front. That replaces the supplied front with Art's drawing and drops the matching `inputs` record, because asking for a forced redo is an explicit request to regenerate.
+
+## One transaction for image, back and sheet
+
+The second half is atomicity. `record.Run.import_inputs` now brings in a job's image, back and sheet as a single transaction:
+
+1. Validate and hash every file.
+2. Stage the copies under `OUT/.inputs-txn/`.
+3. Check the cancel event.
+4. Commit with a journal, replacing the files in `art/` and saving `run.json` with the new `inputs` records (`source`, `sha256` or `views`, `path`, `at`).
+
+A missing file, a bad sheet folder, a failed copy or a cancel anywhere before or during the commit leaves the old inputs and `run.json` byte for byte as they were. If the process dies mid-commit, the journal lets the next job on that folder roll the commit back. I like this shape because the failure story is boring. There's no "mostly imported" state to reason about.
+
+One related edge: a queued `serve` job that is cancelled while it waits now stops immediately with `job_failed`, `cancelled: true` and `phase: null`. It copies nothing and never writes `run.json`. Layout and record keys didn't change, so existing run folders still load. `tests/test_inputs.py` covers the paths above with 264 new lines, and `docs/API.md` and `docs/CLI.md` gained an "Inputs" section and a "Supplied inputs and Art" section so the behaviour is written down.
+
+## A head sheet without a head pass
+
+The other thread was Paint. A day earlier I had made Refine a single whole look by default, which means `refine/head/` is never produced. The paint chain used that head chunk to make a separate head sheet, so fresh characters silently lost their head sheet and fell back to the softer whole-look face.
+
+The fix lives in `phases/paint.py` as `head_region`. When `[paint.chain] head` is on and Refine made no head chunk, Paint builds its own:
+
+1. Run the `[regions.head]` detector (`geo.head_box`) on `refine/refined.glb`.
+2. Apply the same cut Refine's head pass uses (`geo.cut` with `merge=False` and `mesh_out`).
+3. Write `paint/head/head.glb` and `paint/head/crop.png`.
+
+No Hi3D look runs and the mesh isn't changed. The chunk exists only so the head sheet's six views can be rendered and then projected back onto the unchanged mesh. `run.json` records `paint.head_region` with the `source` (`refine` or `paint_crop`), the box, the detector's report, the cut's numbers, and `geometry_refined`, which is true only for Refine's own chunk. If Refine did make a head chunk, nothing changes. Other kinds of asset get no head region at all unless Refine produced one. The commit also touched `worker/paint_chain.py`, `flagship.toml`, and three docs, with a 161-line `tests/test_paint_head_region.py`. I haven't run it on a GPU yet, and the commit says so.
+
+## Dropping a 2 GB field
+
+Review of that cut turned up a memory problem. A resident geo worker caches the signed distance field of the parent mesh by key. A paint-only head cut builds the whole refined mesh's field, which can reach about 2 GB at `merge_res` 1024, and then nothing ever uses it again because no merge follows.
+
+The fix is two lines in `worker/geo.py`:
+
+```python
+pkey = args['parent_key']; made_here = pkey not in self.fields
+...
+if not args.get('merge', True) and made_here:
+    self.fields.pop(pkey, None)
+```
+
+The `made_here` check matters. If another call put that field in the cache, I must not evict it from under them, so only the call that built it cleans it up, and only when no merge will consume it.
+
+## Depth-only Shape handoff
+
+The evening commit was documentation, but a lot of it. I recorded the depth-only Shape direction after freezing the TRELLIS.2 multi-view generator thread. The key finding: four exact depth maps plus outlines reproduce the bench cabin and a T-pose person to a mean 3D depth error of .003 to .007, so the representation isn't the limit and per-view depth estimation is. Best today is a MoGe-2 carve at `smooth=11 shape=1`, scoring .064 on the cabin and .025 on the person against the stored TRELLIS default's .091 and .038.
+
+I also logged a side finding. The default cottage comes out about 17% narrower than its sheet, because the four-view blend gives a width to height ratio of 1.00 against the sheet's 1.20. The commit adds the angled-depth experiment scripts, a licence note that the DA3 GIANT, LARGE and NESTED weights are non-commercial, and a 411-line `docs/HANDOFF.md` so the next session starts from numbers instead of memory.

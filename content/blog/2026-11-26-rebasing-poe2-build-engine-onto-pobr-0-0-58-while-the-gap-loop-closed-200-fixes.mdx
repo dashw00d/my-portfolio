@@ -1,0 +1,70 @@
+---
+title: "Rebasing PoE2 Build Engine onto pobr 0.0.58 While the Gap Loop Closed 200 Engine Fixes"
+date: "2026-11-26"
+excerpt: "A 51,897-line engine patch became five ordered ones on pobr v0.0.58, the gap loop shipped 200 commits, and quadgen got offline license keys."
+tags: ["Rust", "Game Tools", "Build Engine", "Python", "Licensing"]
+author: "Ryan Dashwood"
+---
+One patch file with 51,897 lines isn't a patch. It's a fork wearing a disguise. That was the state of `engine/patches/pobr-engine.patch` in PoE2 Build Engine on Thursday morning, and rebasing onto a newer pobr release meant either understanding it or throwing it away. I did the first by splitting it into five ordered patches, and then the engine's gap loop spent the rest of the day proving the new base worked.
+
+The day had 218 commits. 200 were PoE2 Build Engine, 15 were sculptgen, and 3 were quadgen.
+
+## Why the rebase was the real work
+
+PoE2 Build Engine calculates Path of Exile 2 builds with a native engine built on PoBR's Rust port of the calculation. The upstream project lives in `vendor/pobr` as a submodule, and my own changes ride on top as a patch. The submodule was pinned at v0.0.37 with game data 0.5.5.4.2. The target was v0.0.58, which loads game data 0.5.5.8.
+
+Three kinds of work went into the rebase commit:
+
+- Forward-porting: My resident API, engine policies and gap-loop fixes all had to apply on the new base. Some hunks no longer applied because upstream had landed the same idea: performance indexing, `OffHandIsEmpty` and `UsingOneHandedWeapon`, `expand_actor_misc_buffs`. I dropped those rather than carry duplicates.
+- Making data version-independent: Every hunk that patched files under the versioned `data/0.5.5.4.2/` tree moved into bundled overlays in `pobr-data` and `pobr-gamedata`. After the commit, zero files under `data/<version>/` are patched, so the next data bump shouldn't touch the patch set at all.
+- Fixing the order of special mods: `data/overlay-common/special_mods.json` now lists the modelled gap-loop entries before upstream v0.0.58's no-op catch-alls. Order matters because a catch-all that matches first silently swallows a modifier I had already modelled.
+
+I also updated `tools/engine_manage.mjs` and `tools/gap_lab.mjs` for the v0.0.58 data preparation, Rust 1.100 toolchain selection and incremental patch layering, and `docs/engine.md` now says `npm run engine:setup` runs the submodule, data pack, patches and release build.
+
+## Splitting one patch into five
+
+The monolith became five disjoint, ordered patches in `engine/patches/`, with a README explaining the ordering:
+
+| Patch | Concern | Lines |
+|---|---|---|
+| `01-resident-api.patch` | The resident API | 361 |
+| `02-data-overlays.patch` | Data overlays | 4,170 |
+| `03-tree-and-jewels.patch` | Passive tree and jewels | 273 |
+| `04-core-engine.patch` | Core calculation changes | 14,042 |
+| `05-build-orchestrator.patch` | Build orchestration | 9,697 |
+
+Together they total 28,543 lines against the old 51,897. The drop isn't lost work. It's the upstreamed hunks and the versioned-data hunks that no longer need to exist as patches. The net diff of the commit was 28,773 insertions and 52,029 deletions across 13 files, which is the unusual kind of day where deleting was the achievement.
+
+Disjoint matters more than short. When a patch touches one concern, a conflict on the next upstream bump points at one file group instead of at a 52,000-line blob, and I can reason about each layer on its own.
+
+## What the gap loop is
+
+The rest of the PoE2 commits came from the gap loop, which is how the engine learns the game's rules. A gap is a modifier or stat the engine either doesn't read or rejects, found while calculating real builds. Commit messages carry titles like "unread-modifier" gaps with a count of the builds they appeared in, so a gap that blocks 4 builds outranks one that blocks 1.
+
+Each gap goes through research and then implementation. The commit bodies say it plainly: researched with cursor, implemented with codex. Research writes down the rule with its sources, such as the stat description entries and mod IDs it was read from. Implementation turns the rule into engine code with regression tests.
+
+Blind immunity is a good example from that afternoon. `cannot_be_blinded` is a yes/no flag with no magnitude. Any one source is enough, further copies don't stack, and it doesn't add to the chance to avoid Blind. The fix made immunity register even when Blind is disabled, clear the Blinded condition, remove the Accuracy and Evasion penalties and display as a boolean. Tests cover duplicate sources, Full Life and Precision conditions, and separate enemy immunity.
+
+The same pattern covered companion support gems (Loyalty and Romira's applying 30 percent less maximum Life to minions, with Wild Protector quality multiplying into it) and Warcry recovery, where Urgent Call and a Berserking helmet suffix stack to recover 7 percent of maximum Life and 2 percent of maximum Mana per completed Warcry.
+
+## Going from patch to patch all day
+
+Gap commits arrived about every twenty to forty minutes. Several were big because each fix lands as a diff to one patch file: one touched 8,904 lines added and 7,449 removed in a single file, which is what a large patch-of-a-patch diff looks like.
+
+Two merges bracketed the afternoon. One brought in the graceful handling of unknown game content for 1.0 preparation, and a later merge landed 28 more verified engine fixes. I also added a backend to the loop for the Antigravity agent with model ladders, so research and drafting can run on a ladder of models, and a PoE2 patch-day watcher with a scheduling runbook so new data gets noticed without me.
+
+The last commit of the day dealt with a real constraint. Announced 1.0 skills and supports aren't in the 0.5.5.8 files, so research marked them not implementable and the draft pass dumped them in needs-human. That was wrong: the research is useful pre-work. `--research-only` now takes every open preview gap, and a preview gap whose research needs release data stays researched but parked, with `draftingReady` false and a `waitingFor` marker, until 1.0 ships. 39 preview gaps were parked that way.
+
+## Quadgen: offline license keys
+
+Quadgen's license system is Ed25519 and fully offline. A new `quadgen/licensing.py` (about 300 lines) and its Rust twin `rust/quadgen-core/src/licensing.rs` (about 360) verify signed keys with no network call. `packaging/keygen.py` generates them, `.gitignore` gained `*.key` and `signing_key.json` so the signing material can't be committed by accident, and the Blender add-on's engine, ops, props and UI changed so a license can be entered where users work. `tests/test_licensing.py` has 172 lines, and the CLI exposes the same flow in Python and Rust.
+
+Offline matters here because the tool runs inside Blender on people's own machines. The cost is that a leaked key can't be revoked remotely, which is a tradeoff I accepted for a small tool.
+
+A separate quadgen commit made the Godot route about 2.4 times faster using ideas from sculptgen's optimisation lane: direct per-corner vertex colours, compact normals in load, source views ray-cast once per count search and a proximity-only GPU mesh in bake.
+
+## Sculptgen: lanes that lost
+
+Sculptgen is private, so the shape of the work is what matters. An optimisation lane cut the cold load of the Hunyuan Turbo direct loader from 32 seconds to 2.6 with byte-identical meshes, made the GPU lock wait in the kernel queue instead of polling (real workers had been starved), and made six-view projection faster. Then I put the Shape default back to Full, because Turbo lost on all three flagship assets when I compared them by eye. Lane 2, UltraTex pinned weights, didn't land at all. It slowed the projection step by four to five times.
+
+Later came a min-cut stitch for chunk borders that cut doubled surface at chunk borders from roughly 0.8 to 1.7 percent down to about 0.05 percent, and a Solid and three.js GUI backed by a stdlib bridge to `sculptgen serve`. A product repo got its installer, and a series of doctor fixes stopped a default install from failing on optional models.

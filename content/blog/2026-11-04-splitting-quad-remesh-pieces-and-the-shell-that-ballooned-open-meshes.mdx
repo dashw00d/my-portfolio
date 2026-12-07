@@ -1,0 +1,46 @@
+---
+title: "Solving remesh pieces separately, then catching a voxel shell that ballooned open meshes"
+date: "2026-11-04"
+excerpt: "Quad Studio learned to remesh multi-part models one piece at a time, and a default I trusted turned out to be inflating every thin part."
+tags: ["quad-studio", "remeshing", "python", "gpu", "laravel", "reporting"]
+author: "Ryan Dashwood"
+---
+Twelve game models went through Quad Studio in one evening, and three of them died with the same unhelpful message: "base isn't connected." The smithy had three pieces, the barracks had two, and the quad core assumed one watertight lump. That error set the tone for most of the day, because every fix exposed the next assumption hiding underneath it.
+
+## Solving each piece on its own
+
+The core used to take the decimated base mesh and solve a single global problem. A model built from separate parts, like a building with a detached roof and chimney, has no single connected surface to solve. The fix was structural rather than clever: find the connected components, solve each one independently, then merge the results.
+
+The part that needed thought was the budget. If a model gets 20k quads total, the pieces can't each get an equal slice, or a tiny chimney ends up denser than the main wall. I split the budget by area, measured in quad units, so density stays consistent across the whole model. A follow-up commit later in the day also dropped pieces under four quads, since a fragment that small can't hold a loop and only produces noise.
+
+## Doublets and the triangulation that rejected everything
+
+The second problem showed up downstream, in the tool that triangulates the quads for a game engine. It rejected all of my quads. The cause was doublets: valence-2 vertices where two quads fold onto each other. Across the 12 models there were between 9 and 112 per model at 20 to 40k quads, and the Berserker run had 26.
+
+One doublet is enough to break a triangulation. Any diagonal you pick yields duplicate faces and a nonmanifold edge. I added `tools/core/doublets.py`, which merges each folded pair after the repair step, and bumped the core to version 14. It came with a 44-line test file, because this is the kind of bug that returns quietly when someone touches repair later.
+
+## Memory limits and a slow fallback
+
+The third wall was memory. The sparse direct solver's factor was capped at 8 GB on the GPU, since 12 GB collided with other GPU jobs and caused Warp allocation failures. A base that exceeds the cap now falls back to diagonal conjugate gradient on the GPU. The CPU direct route wasn't an option because it blew past the 12 GB RAM cap.
+
+The tradeoff is speed. The fallback is slow enough that the house at 20k was still iterating after ten minutes. The commit message says plainly that house, smithy and shrine still didn't finish, and I'd rather record that than pretend the fallback solved it. A later commit capped the memory used by rounding repair, after those same three models were killed at 12 GB, and they finished, though at 16 to 27 percent irregular quads with repair incomplete. Berserker came in at 3.2 percent irregular and the watchtower at 5.3.
+
+## A base twice as big as promised
+
+While measuring, I found that the base mesh was about 2.4 times its triangle target on every model. The huscarl produced 296k triangles for a target of 120k. Roughly 1.7 times of that came from the edge cap itself: decimation converges at 207k regardless of tolerance or round count, because collapses that would create an over-cap edge are refused. The rest came from the adaptive scale.
+
+So "3 triangles per quad" was really about 7.5. I recalibrated the base to 6 triangles per quad, 12 for detailed. I also moved crease handling to the front: volume vertices near quad-scale creases now snap onto the crease before decimation, and the decimator keeps them there. On the test piece, crease error dropped from 0.47 of an edge to 0.02.
+
+## The shell default that ballooned everything
+
+Late in the evening I changed one default and it mattered more than the rest. `volume.shell` defaulted to `selective`, which wrapped a one-voxel skin around every open piece and every part thinner than two voxels. That was meant to help capes and leaves survive. In practice, open-part models ballooned piece by piece, and closed models grew lumps on thin edges, like the Berserker's belt flaps.
+
+The default is now `none`, with a new `sheets` mode that skins only single-layer sheets, kept as an option. I wrote the consequence into the commit: everything built on earlier volumes needs redoing. That's the cost of a bad default, because every render and comparison made on top of it is suspect.
+
+That fits with the earlier commit that day, where I compared against decimating the source directly. For Meshy game assets, plain source decimation beat the quad chain on shape by 4 to 11 points across 8 models. The chain's UVs packed better, though. The new `uvtri.py` merges xatlas's fine charts while they stay flat and produced 3 to 5 times fewer charts and half the seam length, at 92 to 99 percent of xatlas's texel density.
+
+## Also that day
+
+Three commits went to the Austin's Elite Laravel 12 monorepo, all on the staff reports. The check-ins and assignments reports follow events, not pay, but were locked to pay periods. They now take a From and To range, open on today, and have a Today button. The date arrows had been stepping two days on a single-day range; they now step by the range's own length.
+
+The assignments report then took two rounds. First I made it match the event page by hiding turned-down requests, and cleared the reports cache on staffing changes, since results were cached for five minutes and a stale row could outlive the action that removed it. Fifteen minutes later I reversed the hiding, because the office needs that history. Every row is now labeled for what happened, current rows come first, and history rows take no actions.

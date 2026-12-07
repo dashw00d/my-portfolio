@@ -1,0 +1,49 @@
+---
+title: "Filing 1099s and signed policies on staff profiles, plus a payday filter that earned its keep"
+date: "2026-10-02"
+excerpt: "Admins kept hunting for completed tax and policy paperwork, so I gave each staff profile a private filing cabinet and made payday searchable."
+tags: ["Laravel", "PHP", "Blade", "Refactoring", "UX"]
+author: "Ryan Dashwood"
+---
+Completed paperwork has a habit of living in email threads. Someone returns a signed policy, someone else needs a 1099 at tax time, and the answer to "where is it" is a search through an inbox. On October 2 I gave Austin's Elite's Laravel 12 staff app a place for it: a filed paperwork section on each staff profile, backed by private storage. Along the way I changed my mind about where the code should live, which turned out to be the most instructive part.
+
+## What the filing cabinet does
+
+The scope is deliberately narrow: two document types, 1099 forms and signed policies, both as PDFs. An admin opens a staff profile and sees what is filed, adds a document, replaces it, or removes it. That's the whole feature.
+
+Underneath, a `FiledPaperwork` service owns filing and retrieval, and a migration adds two tables, one for the current filed documents and one for history. The history table is the part I wouldn't skip. Paperwork is the sort of record someone asks about months later ("wasn't there a different version?"), and overwriting a row throws that answer away.
+
+Files are private. Downloads go through a controller that checks both that the document exists and that the caller is allowed to see it, so there's no guessable public URL. Upload validation lives in the existing `UploadHelper`: file type and size are checked before anything touches disk. Deleting a private paperwork file went through `FileUploadController`, so removal and the database row stay in step.
+
+## Moving it twice in one morning
+
+My first pass put the filing and removal actions on `StaffWorkflowController`, since that controller already handled adjacent staff flows. Within an hour the second commit, adding upload and management, made the cost visible: the workflow controller was gaining permission checks that had nothing to do with workflows.
+
+So the third commit moved the behaviour. `filePaperwork` and `removePaperwork` came out of the workflow controller, and a single `saveFiledPaperwork` method went into `UserController`, where profile edits already live and where the permission model already applies. The service gained a `clear` method for removal. Routes shrank, views were simplified to one upload interface, and the net diff was 93 lines added and 123 removed. That ratio is the thing I look for in a refactor: less code and one fewer place to look.
+
+The lesson is small but repeatable. The first home I pick for a feature is a guess based on what the code looks like. The second is based on what the feature turned out to need, and it is usually cheaper to take it a few minutes later than a few weeks later.
+
+## Payday: finding a person among many
+
+The payday week view lists earnings and anomalies for everyone, which is fine at ten people and tedious at sixty. A morning of small commits made it searchable.
+
+First, a `person-filter-attrs` partial that emits the data attributes the row filter reads, included from both the anomaly and earnings rows so they can't disagree about what a person's searchable fields are. Then a search box and filter buttons on the week view. Then an activity dropdown, built on a new "shifts in the last three months" column in the direct deposit sheet, which buckets staff into quiet, light, steady and regular. The earlier commit that added the column also added a training status and the anomaly and activity views, with the sheet's test file extended to cover it.
+
+The last two commits were tidy-ups: the hand-written inputs and selects were replaced with the shared form components under `resources/views/components/form`, and I added a line to the repo's AGENTS.md telling future tooling to use those components for field inputs. That instruction exists because the previous commit showed how easily raw HTML creeps back in.
+
+The reason for the shared partial is a boring one. Two row types that each hand-build their own filter attributes will eventually disagree, and then a person appears in one list and vanishes from the other under the same search. One partial means one definition of what a person's searchable fields are, and the controller's `payShow` method only has to understand a single set of criteria.
+
+## An office pay bonus
+
+Later that evening came a pay field: `office_pay_bonus` on the admin user model, added to base pay for office hours. It touched 29 files, because pay is read in many places: validation rules, services, repositories, the user form and views. A migration adds the column and populates existing records so current staff don't silently drop to zero. Tests cover the calculation, since a wrong pay number is the sort of bug people notice on a Friday.
+
+I also kept the documentation moving with the code. The staff workflow review doc gained a note on filed paperwork, and the payday admin hours report doc was updated for the new columns. Docs that lag a day behind a feature are the ones nobody trusts a week later.
+
+## Housekeeping that saves an afternoon
+
+Both the API and mobile apps in the monorepo got `.gitignore` files that ignore everything except the docs and README, so local experiments can't sneak onto the rebuild branch before the apps are ready. It's a one-minute change that prevents a very annoying review.
+
+## Also that day
+
+- Niche Factory had 17 commits, mostly infrastructure: browser R&D scripts with readiness checks, a planner cockpit for the assistant, Temporal orchestration for workflows, site strategy and build management, and component experiment planning, where a component comparison plan has to name its pages, affected blocks and audience assignments before it validates. Late at night the local runner got tighter job-claiming logic and clearer schema errors.
+- Game Farm got a large housekeeping commit: tooling caches and Blender autosave files ignored, generated lightmaps and baked scenes kept out of Fog Relays, new tests for the camera input and art pipeline, and two research notes on procedural battlefield generation.

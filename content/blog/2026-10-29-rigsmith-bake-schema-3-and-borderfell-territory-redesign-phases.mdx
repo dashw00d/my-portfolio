@@ -1,0 +1,58 @@
+---
+title: "RigSmith bakes schema 3 animation events and Borderfell gets its territory redesign phases"
+date: "2026-10-29"
+excerpt: "A byte-for-byte equivalent bake, footstep and swing events that reach the game, and four territory redesign phases landing in one evening."
+tags: ["godot", "csharp", "rigsmith", "game-dev", "animation"]
+author: "Ryan Dashwood"
+---
+The risky part of changing a bake format is that every character you already shipped depends on it. RigSmith's bake step turns a clip slot into the data the exporter writes out, and I wanted that data to carry a time map and animation events. Meanwhile Borderfell still had hand-placed sounds in code. The goal for the day was to move both forward without a single exported animation changing shape.
+
+Most of the volume was Borderfell, about 280 commits against 64 in RigSmith. The RigSmith change is the one the rest hung on, so I'll start there.
+
+## Schema 3 and the time map
+
+Before this change, a slot's timing was spread across several passes. Markers and holds, then speed, then the blow fit and pace, each adjusting the clip in turn. Events such as "the hit lands here" had no clean place to live, because their position depended on which pass you asked.
+
+Schema 3 resolves the slot's time map once. Markers and holds are laid into the source clip first, then speed, the blow fit and pace run through the same calls as before. Everything stored against the source is then mapped to where the clip actually plays it. Hands, ground, keys (with eases, so a hold span stops the clip's own motion on the bone) and gear tracks run as they always did. `BakedSlot` now carries the time map, the keys as played and the events.
+
+The part I cared about was proof. I froze the old bake beside the new one in `tests/equivalence/bake_v2.ts`, roughly 494 lines kept only as a reference, and wrote an equivalence test against it. Every slot of the six characters bakes exactly as schema 2 baked it. The five units export byte for byte the same GLBs, and each one now gets a `.events.json` file beside it holding the migrated hits, plus a schema 3 build record. `tools/migrate.ts --check` also maps every moved key and window back to where it played, so a drifting event shows up as a failing check instead of a vague feeling that a swing looks late.
+
+The commit touched 27 files, about 1,345 insertions and 274 deletions, and a good share of the insertions were that frozen reference and its test. Keeping a dead implementation around feels wasteful. I think it's the cheapest way to say "nothing changed" with evidence.
+
+## Events reach the game
+
+With events in the export, Borderfell had to read them. `UnitEvents` loads each unit's events file once, and if there is none, the unit behaves as before. `UnitView.Events` fires them as the `AnimationPlayer`'s clip and the attack layer's strike pass each timestamp. Loops wrap, a clip played again fires again, and speed scale is honoured as played. A ridden horse's events travel with its clip.
+
+Sound is where this could have gone wrong, because a battle with fifty soldiers all firing footsteps is noise. Events go through `UnitSounds`, which gathers them per frame, takes the nearest to the view first, and caps the output:
+
+- At most 2 of one sound and 6 in all per 0.1 s
+- A step (foot or hoof) gets 1 of its sound and 2 in all
+- On screen and out of the fog only
+
+The hit's time fits the attack's speed, with 0.45 as the fallback. A clip that hides its own gear retires the old sunder javelin hack. The attack and death variants are picked at random. `GameAudio` now skips its code-driven sound for any unit whose attack events already sound, and for riders whose walk events carry hoof beats.
+
+Then I authored the sounds in RigSmith itself. Walk and run clips get `step.L` and `step.R` on the heel strikes, each ankle's plant, using the lower of foot and toe so a toe dip as the heel lifts doesn't trigger a false step. The horse gets its four hoof plants. Melee attacks get a swing whoosh where the weapon hand speeds up and the blow at the measured hit, and ranged attacks get a release at the loose. The war skald's drum fires just after the measured hit, and a fall plays where the body lands. The hit is pinned to exactly the source moment the fit measured, which is why the clips and their GLBs stayed byte-identical.
+
+I also added a `steps` category to the mix with one priority and four voices, so marching never takes a blow's playback slot. Not every unit shipped: the scout, the bearguard, the longbowman and the volva were being edited that same day, so their events wait for their next export.
+
+## The territory redesign, in order
+
+The evening was a run of phases from `docs/territory_redesign.md`. The theme is that land is the bet, and each phase removes a way to ignore that.
+
+**The levy.** The designer's note was "hiring levies should be done at the hearth". The Great Hearth's card now has a "Raise a levy" tile. One click sends one villager, chosen by `Sim.RecruitOrder`: idle and well first, builders last, then nearest the door. It costs 8 wood, paid back if the villager never arrives. The levy order gains a count form, while the units form stays for the AIs and the replay path. I skipped shift-click multiples because the other trainers have no such convention.
+
+**Growth by land.** Each house and the Great Hearth grows a person on its own timer of 180 seconds, scaled by the region's growth value. Meadow and home are 1.5, lake 1.25, forest, coast and spring 1, marsh 0.75, rocky and sacred 0.5, and a lode and the heart never grow. A birth needs a free bed and 20 food in the house's store, which the birth takes.
+
+**Claims are walks.** A claim is no longer an instant flag. A claimer walks the mesh to the region's edge and marks it, and the building follows. This sounds small, but it touches the planner's land acts, the rollout policy and the lode corridor, because the forecast the AI plans with has to believe the same walk.
+
+**The sea.** No pay at the dock, ships cost 2 wood a minute to run crewed or not, and crews fish banks for 1.5 food a minute, with far banks at 1.5 times that. Sea trade and ally offers are gone entirely, including the GPU model's trade round. A storm can wash up a wreck worth 40 silver and a 0.25 relic chance. I flagged the wreck as an open item because the GPU model has no positions within a region.
+
+## The choices pass
+
+The last big commit of the night removed things. Clan percentage mods are gone, so each clan keeps its headline rule and one other. The Renown perks and the twelve smithy worker-job forgings are gone, since Renown is now a victory track. Lores become four exclusive pairs, one pair per tier, such as Longhouses against Landnam, and `final_lores` drops from 8 to 4. The GPU model's mod keys went from 45 to 22 core places.
+
+I didn't bump `Replay.Version` per the brief, and I noted that the rules and units docs want regenerating. That's the kind of loose end I'd rather write down than hide.
+
+## Also that day
+
+A good part of the early morning was self-play work: the GPU twin, the attacker's price from the builds' own hands, and a price on a lost person charged to both sides, each with a handoff note. There was also a showcase script that drives every building and unit through a real match with a camera tour, and a game API building verb that puts finished buildings down at once.

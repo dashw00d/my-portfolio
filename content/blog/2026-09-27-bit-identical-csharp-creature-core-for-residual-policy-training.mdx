@@ -1,0 +1,70 @@
+---
+title: "Porting Necromancer's creature physics to C# without changing a single byte"
+date: "2026-09-27"
+excerpt: "A learned residual policy needed faster ticks, so I moved the creature servo to C# and made every hash match the GDScript build."
+tags: ["godot", "csharp", "reinforcement-learning", "gdscript", "game-dev"]
+author: "Ryan Dashwood"
+---
+A neural policy that trains on physics it can't reproduce is worthless. That was the tension in Necromancer on Sunday. I wanted a small learned correction sitting on top of the procedural walking controller, and I wanted to train it against thousands of creatures per second. GDScript couldn't keep up with that. Rewriting the hot path in C# was the obvious fix, and also the obvious way to quietly change how the creatures move.
+
+The day had 102 commits across five projects. Necromancer took 44 of them, Borderfell 35. This post is about the residual policy and the C# port, with the rest at the end.
+
+## The residual idea: a policy that can't hurt you at zero
+
+The procedural controller in `scripts/locomotion.gd` already walks. I didn't want to throw it away and learn locomotion from scratch. So the policy is a bounded residual:
+
+```text
+goal_i = shadow_i + alpha * clip(delta_i, -D, D)
+```
+
+`shadow_i` is exactly what the servo would have commanded without any policy. `delta_i` comes from one small MLP shared by every joint of every creature. `alpha` scales the correction, and `D` bounds it.
+
+That shape buys a property I care about a lot: at `alpha` zero, the physics is identical to having no hook at all. I verified that rather than assuming it. The check ran a dog on the procedural and CPG fast path, a human skeleton and five zoo creatures for 600 frames, and compared trajectories against the commit before the hook. Byte-identical. The hook only adds a servo branch when a policy is attached, and the new scripts load lazily so object ids in unrelated scenes don't shift.
+
+The first commit of the arc landed the whole pipeline in one go:
+
+- A residual hook on `creature.gd` with attach, observe and load functions, plus a `break_joint` call for the game's fracture path.
+- `scripts/residual/obs.gd`, which packs a fixed-shape observation: a morphology block of 48 by 36, a dynamics block of 48 by 24, a root vector of 32, and masks for joints that don't exist. Packing costs 46 microseconds per creature per tick.
+- `scripts/residual/reward.gd`, where every reward term and weight lives in one file so tuning never means grepping.
+- A headless worker that spawns random zoo creatures and fixed blueprints, issues commands, shoves them and removes limbs, then exchanges state with the trainer in lock-step over shared memory at 0.75 ms per tick (or over TCP).
+- A `gpu_training/residual/` directory with a vectorised environment, a Flax policy and value network, PPO with a zero warm start, behaviour cloning, checkpoint and resume, and an npz export that the GDScript side can load for eval.
+
+The zero warm start matters. Because the last layer begins at zero, the first rollouts are the shadow controller, and learning starts from "walks fine" instead of "falls over".
+
+A follow-up commit added the yardstick: creature splits for train and held-out sets, an eval harness, and a limb-loss benchmark. I also made training randomise the assist dial, with half the episodes at low assist, so the policy doesn't learn to lean on a crutch the game won't always provide.
+
+## Why GDScript became the bottleneck
+
+At 0.75 ms per exchange the transport was fine. The per-creature cost was not. Stepping the servo, foot impacts, bone stress sampling and locomotion planning for a crowd, one creature at a time through the script interpreter, set the ceiling on samples per second. PPO is hungry. The GPU would sit waiting on a physics loop written in an interpreted language.
+
+So the evening commit converted the project to a .NET project, with `Necromancer.csproj` and a solution file targeting the Godot .NET SDK. The plain build still runs everything in GDScript, which matters because I don't want the game to require Mono to run at all.
+
+## What bit-identical costs
+
+The C# lives in `scripts/core/`, split by job:
+
+- `CreatureCore.cs` mirrors the physics tick: stress sampling, foot impacts, servo and motor writes, the fall check, tint.
+- `LocoCore.cs` is the biggest at 1,353 lines. It carries the per-tick planning: stepping, IK, pulls, assist, recovery, steering, crawl, head and tail.
+- `ObsCore.cs` reimplements the observation packer and reward scorer.
+- `Crowd.cs` steps every registered creature in one call per physics frame, and the worker's exchange loop writes observations straight into the shared-memory file.
+- `GdMath.cs` mirrors Godot's C++ maths operation for operation.
+
+That last file is the unglamorous one that makes the rest possible. Godot's `real_t` arithmetic, its normalisation and its basis maths all have specific float and double behaviour, and "close enough" produces trajectories that drift apart within a few hundred ticks. The project file switches off fast-math and FMA contraction for the same reason. A fused multiply-add is more accurate and also different, and different is exactly what I can't afford.
+
+I kept the cold stuff in GDScript: spawning, body-plan analysis, morphology and fractures. Fractures run behind sync fences, so the C# core never reads a skeleton that GDScript is halfway through editing. Random episode events call back into GDScript in the same order as before, which keeps the global RNG stream aligned.
+
+## Proving it
+
+Two checks carry the claim. `tools/residual_check.gd` in identity mode hashes physics and observations for hook off, hook on at alpha zero, and hook on at alpha 0.3, and the hashes match the plain build. Then `worker_parity.py` runs 64 slots for 700 ticks with resets, shoves and limb loss, and compares every byte of what comes back. Every byte matched.
+
+Parity is a snapshot, not a promise. The next day I changed a reward term and had to touch both languages, and later a locomotion change left the C# core stale enough that `core_eligible()` had to refuse creatures until they were re-ported. Two implementations of one thing is a standing tax. I accept it because the alternative was slow training, but I'd rather say plainly that it costs me.
+
+A smaller commit that evening added natural-movement reward terms with stats tracking in the C# core, and switched the launcher to the .NET build. Late at night I turned limb loss and natural fractures off by default in training, with a note to add them back after a solid run. A policy still learning to stand doesn't need its legs removed.
+
+## Also that day
+
+- Borderfell: rebuilt the units as chunky figurines with rounded heads, simple faces, helmets and hoods, and a 12-bone skeleton so elbows and knees bend in walks, attacks and deaths. Model files grew by 15 to 70 KB each. More interesting was a tooltip bug: the HUD's hand-built tooltip got replaced by `ai_tooltips` from my Godot resource pack, and the Hearth panel's train buttons, which are rebuilt constantly, exposed a freed-control problem. A reference to a freed `Control` compares equal to null, so a tooltip whose button had vanished stayed on screen for good. The fix was to track state by instance id only.
+- Godot_resources: shipped `ai_tooltips` with a frame-by-frame test (113 checks by afternoon), a showcase scene that reads each plugin's `pack.json`, and a large commit adding networking plugins and vendored addons. I also wrote down the local 3D asset pipeline, ComfyUI to Blender to a rigged GLB.
+- Necromancer, non-physics: a lot of scene work, including the overworld, the town of Barrowton, a crypt, a wood and the ashen battlefield, all moved onto one shared game clock.
+- Fiction Codec: closed several durability probes, read-only storage among them, and fixed a React max-update-depth loop that hit during typing.
+- Austin's Elite: fixed double counting in the Public analytics and dropped some feature switches now that the work is simply on.

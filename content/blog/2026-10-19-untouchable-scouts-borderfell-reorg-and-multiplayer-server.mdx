@@ -1,0 +1,61 @@
+---
+title: "Untouchable scouts, a Borderfell reorg, and a server-authoritative multiplayer stack"
+date: "2026-10-19"
+excerpt: "126 commits on Borderfell: scouts that can't be hurt or starved, a 6,713-line Main.cs cut to 1,240, ambush pockets, shut lakes and a dedicated multiplayer server."
+tags: ["Godot", "C#", "Game Dev", "AI", "Multiplayer", "Refactoring"]
+author: "Ryan Dashwood"
+---
+A farm-only wolf clan on seed 14 starved at 6:34 in a match that never had a chance. The AI knew nothing about the soil around its Hearth until 1:17, claims stop 30 seconds before the first dusk, and after that the stores got eaten by foragers standing around waiting. That one trace set the tone for Monday on Borderfell, my PvP territory RTS in Godot and C#. The day came to 126 commits, nearly all of them on one repo, and they fell into three arcs: how scouts work, a long overdue reorganisation of the game and UI code, and the first end-to-end multiplayer server.
+
+## Scouts that cannot be hurt, and cost nothing to keep
+
+The old scout was a villager with extra routines: border walks, "tells", re-training when one died. It also ate. On a one-food start that upkeep was part of what starved the wolf clan, and the retraining logic made the AI spend its early minutes on scouts instead of land.
+
+I rewrote the scout to my own spec. A new `UnitDef.Untouchable` flag means no blow, hunger or sickness harms it, no foe takes it as a target (`UnitSystem.Spared`), and its damage is 0. It costs 10 wood to make and has upkeep 0. A scout stands `LookBack` in from the middle of a border with the next unknown region and looks across, never into the unknown. It goes to the Hearth's six neighbours first, nearest first, then works on toward the rivals. The night hiding stays as it was.
+
+The AI side got much smaller. It makes one scout at the start, two on the rush line, and sets them out by itself. With two, the first is called home once every rival Hearth has been seen. `Autoplayer.Cmd` now drops scouts from any other order, and `Autoplayer.Scout.cs` lost about 130 lines. A follow-up the same morning made the scouts two fixed acts (one command at the start, one trigger when every Hearth is found) and let any unit sent to the Hearth or a house become a villager there. The right-click now sends any unit home, with a test for a warrior, a scout and an archer each turning back into a villager.
+
+The numbers justified it. Seed 14 wolf went from starving at 6:34 to 19 people and 5 regions at 10:00, because its soil is known at 1:00 now. The rush clan's two scouts find the rival Hearth at 6:46 and one goes home. Two AI tests that had been red, `AiTakesTheFoodTheMapGives` and `Rivals`, passed. I changed play on purpose, so `Replay.Version` went to 154 and the baseline (defs, tables, golden hashes, failing-test list) was re-taken in the same commit.
+
+What made this fast was tooling rather than cleverness. I added `eye trails --clan=N`, which draws one clan alone: its scouts in green, its unexplored land dark, and the minute each region became known, with a tiny 3x5 font for the labels. I also changed the opening log so every minute states why the clan claims no land. That log line is what exposed the 1:17 soil discovery. My rule for the day went into `AGENTS.md` as well: judge behaviour by its trails, not by whether a test happens to stay green.
+
+## Phase 5: splitting the giants
+
+Phase 5 of the reorg landed in one morning stretch. It was dull work with a clear measure of success.
+
+- `Main.cs` went from 6,713 lines to 1,240. The screenshot mode, scene staging, tool modes and in-game tests moved into `game/dev/` as partial class `Main` files (the first move touched 27 files, +5,646/-5,560).
+- The look-dev and capture switches moved to `game/dev/` too, as `LookDev` and the sky controller's look-dev part.
+- 24 `Main.Args` switches that nothing used were deleted.
+- `SelectionPanel.cs` fell from 4,850 lines to 732 plus seven partial files, one per card kind. `Hud`'s event router moved to `Hud.Events.cs`.
+- Unreferenced UI members and dead mirrors in `UiKit` went, about 270 lines.
+- The UI now asks the sim instead of keeping its own copy: a train button's block reason comes from `Sim.CheckTrain`, and the How to Play numbers come from the rules.
+- The retired fast model (`Emberhold.Train/Fast`, 4.1k lines and its commands) and `Emberhold.Run`, the GDScript port's trace compare, were removed.
+
+The docs followed in Phase 5.7. `CODEMAP` rows were updated, and `RULES.md` was regenerated; only its "Read in" column changed, no value did, which also let `check.sh` get past the rules-doc step again. I like that last detail because it proves the moves were mechanical.
+
+## One strength estimator, and a faster world
+
+Alongside the file moves I did the second step of Phase 4b. The first step, a `WarPosture` of Grow, Muster, Push, Hold and FallBack read once per think, changed no decision. Step two pulled the Lanchester estimator out of `Autoplayer` into `Ai/Strength.cs` with one ratio, `Strength.Ratio(ours, theirs)`. Every AI odds check is now a threshold on that ratio. Defend sends until `odds.defend_send` (4.0), Keep falls back under `odds.keep` (1.0), and Muster holds a ramp's top under `odds.defend`, moved from 1.5 to 2.25 because the ratio is squared. The share of army that counts as a main army went from 0.5 to 0.25 for the same reason. I measured the seven lab cases (identical play) and two 30-match censuses (within noise).
+
+The play-changing batch was re-baselined together at `Replay.Version` 156: every living unit 1.3x faster (regions are 1.3x wider, so this restores the old travel times), wider ramps, a nav margin, fish at 2,500 to 3,000 per ground instead of 1,865 times richness, and flank lanes. Faster bodies broke things: the push-off between bodies needed a `PushCap` to keep its measure, and seven movement tests changed. The nav mesh got a real fix after trails showed ways grazing ramp-cut walls. Lazy Theta* now asks for `Margin`, a cell short of it costs `TightCost` 3, and ways keep 0.21 to 0.66 m instead of running 0.0 to 0.1 m past the body. The suite ended at 11 known failures, five of them newly fixed, none new.
+
+## Ambush as a pocket, lakes as walls
+
+In the afternoon I rebuilt the ambush. `GroupSystem.Ambush.cs` builds a pocket around the foe's way across a line: spears as the anvil, other blades in cover 8 to 14 m off the way, bows in cover with a shot into it (higher first), and riders waiting 30 m out front as bait. Blows are held until it springs, and it springs when the foe's middle is past the line. Each hidden unit strikes `AmbushMult` harder for `spring_time`, and a fight started concealed counts as a first strike. Over 30 seeds in the lab, pocket B won 47% against 13% for a standing control, and the cliff variant won 3 to 10%. The tuning pass doubled the spring for 10 seconds and gave archers 4 m extra reach per tier of high ground.
+
+Water got the same treatment. Units kept trying to cross lakes at the streams' ends and got stuck, so lakes now run a border's whole length and that border is shut (`LakeEdges`, `RampBetween` false). A bridge is two bays wide (`BridgeHalf` 3.2), and wading is much harsher: `ford_pace` 0.6 to 0.4, `ford_blow` 0.75 to 0.5. Seeds 1, 3 and 7 all shut all six lakes. Replay went to 165 and the save format to 34, so an old save's map differs. `eye trails` now has a crossings section and finds weirdness on its own, writing `OUT.lint.txt` and a JSON with violet rings on the picture.
+
+## Multiplayer, end to end
+
+The biggest single drop was `Emberhold.Server`: `serve`, `bots` for headless load-test players, and `verify`, which replays a server match and reports Matched, Diverged at tick N, or Incomplete. A `ViewFilter` fogs regions server-side (all where seen, only the holder where explored, nothing unexplored), so a client never receives what it may not see. First loopback runs cost about 2 ms per room tick and 8 to 9 KiB/s per player.
+
+An hour later came lobby chat, clan and team pick, rematch, crash-proof rejoin (reconnect by token every 2 s for 60 s while the AI plays the clan), a post-match reveal with every unit's trail, watchers 20 s behind live, and an F3 network card. The `Net/` tests (11, about 8 s) cover two players over UDP, takeover, rematch and a tampered replay being caught.
+
+## Also that day
+
+- Fishing: a fisher's hut is only built where its grounds hold fish (`FishAt`), which fixed a hunt-alone start hungry for 6 minutes.
+- Ships: an ally deal is no longer called off under a ship carrying its goods, and a ship lying to at a berth stays put (`BerthNear`).
+- `Snapshot.Restore` now says a save is on a map the generator no longer makes, instead of throwing an index error.
+- A Fog toggle (F9) in the demo viewer, and a `docs/multiplayer.md` that replaced the netcode docs.
+- Bridge clean-up to a single `bridge.glb`, a Tripo-made stream bridge model, and a doc on composing a scene for film.
+- Late evening: the mechanics video edit, the title card, and the line "Claim the valley. Survive the winter."

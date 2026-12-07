@@ -1,0 +1,58 @@
+---
+title: "Lead Reports Tied to Event Positions and a Venue Scout Reboot"
+date: "2026-09-16"
+excerpt: "Lead reports stopped drifting once they pointed at event positions, while Venue Scout got scrubbed, re-pointed at a scrape fleet, and fed real Austin data."
+tags: ["Laravel", "Data Pipelines", "Filament", "Machine Learning", "Web Scraping"]
+author: "Ryan Dashwood"
+---
+A lead report in the Austin's Elite Staff app answers one question: did the person in charge of a shift file the paperwork for it? The old model attached reports to events and users loosely, so the moment a manager moved someone to a different position or reassigned a lead, the report either pointed at nothing or counted as done when it wasn't. I spent the middle of the day fixing that, and the rest of it bringing a half-renamed project, Venue Scout, back to a state I could trust.
+
+## Anchoring lead reports to positions
+
+The core change landed as a single migration that links lead reports to event positions, plus a rewrite of `CloseoutService`. A report now belongs to a position on an event, not to an event plus whoever happened to be listed as lead. That sounds like a small relational tweak, but it touched 31 files: the report filter, the event create, update and clone requests, the `EventPosition` model, and the Blade views for closeout and reports.
+
+I also moved review out of the workflow index and into Reports. Reviewing a lead report is an audit task, so it belongs next to the other report filters instead of in a workflow screen that was mostly about doing work. The index view lost about 42 lines in the move, which is the kind of deletion I like seeing.
+
+The follow-up mattered more than the first pass. A position-anchored model is only correct if it stays correct when positions change. The next commit added a `LeadReportStatus` enum and reconciliation logic, so that when a position is removed, reassigned, or a different person picks it up, the report state is recalculated instead of orphaned. Without that, the anchoring would have just moved the drift somewhere less visible.
+
+Two smaller commits rounded out the thread:
+
+- Unfinished lead reports now surface after saved hours and across pay periods, so a report that slips past a payroll boundary still nags.
+- Completed reports show a confirmation, and the screen distinguishes events that still have reports outstanding from ones that are finished.
+
+The tradeoff is that reconciliation now runs on writes that used to be cheap. Position edits trigger a recalculation. I accepted that because event editing is a low-volume admin action, and the alternative was a nightly job that would leave reports wrong for hours.
+
+## Making the sandbox prepare itself
+
+One commit I almost skipped writing about changed how the Staff app starts in development. Previously, getting the workflow screens to show realistic data meant remembering a seed step. I made the normal dev sandbox prepare the Staff workflows automatically, touched the CI workflow and a few local-review docs, and later added a guided local demo seed (237 lines) so that a fresh checkout shows a believable event, crew, and report state without any manual setup.
+
+This pays off in review. When I can open the sandbox and immediately see an unfinished lead report, I find the edge cases the unit tests never imagined.
+
+## Mail Sentry cleanup and staff documents
+
+On the Mail side I closed out the remaining weekly Sentry failures. The commit was large, 21 files and 635 insertions, but most of that was test coverage and a follow-up document. The fixes were about recovery paths: stale chunk loads after a deploy, realtime connections that needed to recover, push errors, and a thread list hook that misbehaved. The realtime recovery test alone is 123 lines. A recurring error in Sentry usually means a recovery path was never written, so I wrote the paths and then pinned them with tests.
+
+For Staff, shared guides are now available in My Documents. A new `SharedStaffDocuments` service reads shared files and an import script publishes them, with its own test. A later commit made My Documents PDFs open in the existing document viewer, instead of navigating away to a raw file. I also recorded the published New Hire Packet version 2 and refreshed the training chapters after the latest video edit, plus I fixed notification links so they land on event details at the canonical host and retired the unused incentive reminder emails.
+
+## Venue Scout: scrub, schema, and a new ingest source
+
+Venue Scout began life from another codebase, and it still carried that history. The first commit of the evening session removed secrets that had been committed into a deploy script, deleted the old product bible and the leftover domain-intel client surface, rewrote the README, and added a `REBOOT.md` with a scrub checklist. I didn't rewrite history. The honest position is that anything once committed is exposed, so the real fix is rotating those credentials outside git, and I wrote that into the checklist rather than pretending a clean commit solved it.
+
+After the scrub, I moved fast through thin vertical slices:
+
+1. A schema for providers and `venue_provider_fits`.
+2. An ingest CLI, then an Austin seed with a staffing provider node.
+3. The first five amenity hub pages with remapped SEO.
+4. A first version of fit scoring and a providers-that-fit panel on each venue page.
+5. A demo packet for the Austin wedge.
+
+The smoke test of that demo packet failed in a useful way. City and amenity hub queries were reading the wrong coordinate columns, and the SEO helper treated an explicit null as a getter instead of a setter because it relied on `func_num_args`. I fixed both and added a seeder with roughly ten Austin venues, hub amenity edges, and a catering provider. I kept the minimum fit score where it was and made the seed data clear the bar honestly, rather than lowering the threshold until the demo looked good.
+
+A review pass then caught that reseeding could reopen merged or rejected candidates and overwrite reviewed fit edges. I changed the ingestor to preserve those workflow fields, and aligned the Filament resources with the v4 schema and action namespaces.
+
+The last big piece retargeted candidate ingestion. The old upstream data source was gone, so I added `venues:ingest-fleet` with `--file`, `--url` and `--dry-run` options, backed by a `FleetEntityClient` that refuses the dead hosts outright. The old ingest command is deprecated and the harvest command is quarantined. Tests run against a fixture with zero network access.
+
+## Also that day
+
+- Fiction Codec: I opened a bounded ModernBERT micro-experiment area with about 95 files of seed data and strategy docs, then recorded scale results. Seven domains finished at 500 or more seeds with no collapses, and the best head, quote speech, reached F1 0.842, later 0.883 after deeper training. I stopped sarcasm and banter heads whose scores fell (0.466 to 0.365, and 0.455 to 0.332), because more data was making them worse. Six heads cleared the 900-seed bar by evening.
+- Vultr: The content validator flagged venue pages as bot challenges because a vendor bundle mentioned the bare word captcha, which tripped the two-indicator gate and emptied pruned HTML during schema discovery. I dropped the bare token, kept the specific ones such as recaptcha and hcaptcha, and added 87 lines of unit tests. I also fixed the fleet deploy SSH identity selection.

@@ -1,0 +1,73 @@
+---
+title: "Borderfell cover rules, stream fords and a Tripo rock pass in one day"
+date: "2026-10-17"
+excerpt: "Ninety-eight commits taught Borderfell's sim to hide soldiers in thickets, wade fords on purpose and share one stone look, then I built a demo kit to film it."
+tags: ["godot", "csharp", "game-dev", "rts", "simulation", "tooling"]
+author: "Ryan Dashwood"
+---
+Borderfell had a cover rule that was too blunt to be interesting. If a soldier stood anywhere in a forest, the whole forest hid them. That made woods a binary switch instead of ground you have to read, and it gave a PvP territory RTS very little to bet on. On Saturday I replaced it with something that depends on what is actually standing around the unit, and the rest of the 98 commits that day orbited that change.
+
+## Replacing the forest-wide rule with thickets
+
+The new rule lives in `WorldMap.CoverAt`. A soldier or scout is in cover when 6 standing plants are within 4 m. A forest's dense stands still qualify, which works out to about 35% of its ground, but now open ground can qualify too: I added brush, patches of 12 shrubs beside each crossing of a map layout's lanes and flanks. On maps without a layout, a share of open borders gets the same treatment.
+
+Shrubs are plants placed after a region's trees, so woodcutters fell them and buildings clear them. I like that interaction because the economy erodes the map's hiding places without any special-case code.
+
+Hiding itself is computed in `Sim.UpdateCover` on each grid rebuild. A unit in cover is hidden unless a fire lights it at night, or it struck or was struck within 3 seconds. A rival team sees it with a unit within 5 m (8 m for the Serpent clan's stalk out of cover), a scout or seer within 10 m, a unit in the same brush, or a manned watchtower in its region. Everything that cares about visibility, meaning foes, towers, the numbers rule, the AI and the view, asks one function, `Sim.HiddenFrom`. Having a single question to ask was the main design constraint, because a second visibility path is how replays drift out of sync.
+
+The view side drew shrubs as bushes, veiled hidden soldiers, and marked each of mine in cover with a leaf (dim while seen) or an amber eye when a soldier was left out of its group's cover. The selection panel and war map cards got counts, and the API's state reports each clan's units in cover and hidden. That commit touched 24 files, +626/-74, bumped the replay version to 134 and the snapshot to 27, and the sim tests passed at 684.
+
+## Five more slices of cover
+
+The design doc `docs/cover_and_terrain.md` split the work into slices, and I landed them back to back over the next hour or so:
+
+- Birds and smoke, so flocks and fires interact with hidden units.
+- Mud and the forest's going, which changes how fast groups cross.
+- Tracks in the snow, so a hidden band leaves a trail you can read.
+- Rocks and the ruins' walls sheltering from arrows.
+- Streams and fords, the sixth slice.
+
+Streams were the one with a nasty side effect. The ford commit shows +6/-2455 across 56 files, because it landed right after a huge asset commit and the two interleaved in history. I'll come back to that. Behaviorally, the stream rule means a crossing is a decision. A group that wades is slower and more exposed, and later that evening a fix made a bridge's water get waded only on purpose, so the pathfinder stops cutting across a stream next to a perfectly good bridge.
+
+I also rewrote the docs to match what was built, added a Cover and Ground page to How to Play, made snow tracks readable and reworded the lab scenes. Doing that the same evening kept the text honest while the numbers were fresh.
+
+## The rock pass and one very large commit
+
+The visual half of the day was rocks. I added Tripo-generated rock sources and a generation tool (71 files, +648), and then the models and materials themselves. That second commit is the outlier in the day's stats: 307 files and about +808,000 lines, nearly all binary-adjacent asset data and import files. It is why the day's diff sum reads like a typo.
+
+Then came the part that actually took time, making them look right:
+
+1. One stone everywhere, so rocks and the terrain's cliffs share a single look and light. Rocks inside a cliff are the cliff.
+2. Detailed stone shading, with props kept clear of trees (15 files, +530/-126).
+3. Cell bombing with scale variety, corner edges, side moss with soil and warm shade.
+4. Polish for ivy as leaves, bigger stone patterns, softer crests and moss gaps.
+5. Strata joints only where there's no geometry, so the texture stops fighting real edges.
+6. Finer wear, textured dirt and cleaner baked masks, which touched 52 files for only +125/-103 since it was mostly regenerated masks.
+7. No triangle wedges on cliff faces.
+
+The ink outline also got fixed: no lines where things meet the ground, a little thicker, and rune stones on the shared stone. Late in the day, ramps got worn paths carved through cliffs with props kept clear (28 files, +831/-28).
+
+## Making the AI live on the new land
+
+New terrain rules are worthless if the scripted AI ignores them. The mechanics probe commit (20 files, +687/-24) ran whole matches of the scripted AI and probed the rules every tick: a hidden target taken, the spot reach, birds, charges from mud or water, tracks out of the snow. The `match-health` report now prints soldier time in cover, hidden, thickets, brush, wading, bridges, mud, ambushes, flocks, tracks and damage cut by rocks and fords.
+
+It found real bugs. Tracks were taken by the last tick's season at the year's turn. Groups waded beside a bridge instead of crossing it. After the fix, crossings by bridge went from 26 to 40 a match, and wading beside a bridge dropped from 38 to 10. Riders and engines now plan around a marsh, and the AI's hold at a ramp's top and its bows' overlook posts take shelter nearby, preferring a rock toward the foe. That commit moved replay to 139 and sim tests to 690.
+
+Later the AI learned to lie in ambush and read tells, and I had to make the lab's mirrored scenes fair, since a scene where one side starts on better ground proves nothing. Warriors now catch archers, and the fall-back became a group decision instead of each soldier's. Scouting also takes time now: 15 seconds a region per looker, with slower scouts that look smarter.
+
+## Demo kit
+
+Around 23:00 I switched to tooling, since I want to film this stuff without hand-driving the game. The kit came in four parts:
+
+- The Atlas, where anything is.
+- The Chronicle, who did what, when.
+- Sight and ShotCam, a camera that sees what blocks it (7 files, +846/-412).
+- `eye reel`, which finds, explains, stages and looks, with the features reel prepared.
+
+I closed with docs on using the kit and making the features reel. The point of Sight was practical: an automated camera that films a flank through a wall teaches nobody anything.
+
+## Also that day
+
+Before the cover work, the early hours were polish on the tactics lab and war map: no region card over a fight, every unit showing through what hides it in its clan's colour, edge blows gilding their striker, and all 16 lab scenes remeasured after the lab cleared the map's own barrows and dens. I trialled the 2v2 pool maps on 60 matches each and concluded the Highlands' lean to the second team was seat bias, not the map. The smoke runner capped games by free GPU memory after six at once ran a 16 GB card out, with 700+ failed Vulkan allocations.
+
+The AI teammate learned to call its chieftain for help with a danger ping, and to answer a gather ping as a defend one. Offscreen pings got an edge arrow you can click. Midday I lifted the colour grade to the style guide's targets after the designer asked, and applied their balance rulings: riders lose any straight fight, threat counts by numbers only, and Skirmish became every soldier's first stance while Defensive defends its post to the death. Two docs notes also landed: run the slow smoke check only after many core mechanical changes, and test lightly while the designer works, comprehensively while they sleep.

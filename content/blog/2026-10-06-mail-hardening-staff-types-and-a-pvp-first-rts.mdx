@@ -1,0 +1,50 @@
+---
+title: "Hardening a mail server's IMAP and access control, then rebuilding an RTS around PvP"
+date: "2026-10-06"
+excerpt: "A full-app review of the Mail product turned up access-control holes and IMAP quirks, while Borderfell dropped wave survival for a PvP-first design."
+tags: ["Laravel", "IMAP", "Security", "Godot", "Game Dev"]
+author: "Ryan Dashwood"
+---
+A full-app review of a mail product is humbling. On October 6 I walked through the Mail side of the Austin's Elite platform end to end and found things I'd have sworn were fine: members who could move a membership onto someone else's mailbox, scheduled mail that sent hours early, and an IMAP server that told Thunderbird the wrong thing about which messages existed. Eight commits that day, five of them for that platform and three for Borderfell, a Godot RTS.
+
+## Access control first
+
+The security findings came before everything else, because they were the ones that could hurt someone. The pattern was the same each time: a field the client was allowed to write that it should never have been able to touch.
+
+- Mailbox, thread and member relations are now frozen on update. Before, a member could move a membership onto another mailbox, and an admin could take over a personal mailbox.
+- Clients can no longer write the scheduled-send and delivery fields, which previously let anyone queue mail as a teammate.
+- Invite links are refused for accounts that are already active. That one was an admin owner takeover waiting to happen.
+- Login throttling is now atomic and also covers the `/setup` check. A throttle that reads a counter and then writes it can be raced by parallel requests, so the increment has to be one operation.
+
+None of these needed clever fixes. They needed a list of "who may write this field" that I had never actually written down.
+
+## Dates, scheduling and double sends
+
+The scheduling bug was my favorite kind of embarrassing. The backing store, PocketBase, keeps dates in its own string layout, and I was comparing stored dates against values in a different layout. String comparison across formats works until it doesn't, and here it meant scheduled email sent hours early and the Today and 7-day views missed today's mail. The fix compares in PocketBase's layout.
+
+Related fixes in the same area: scheduled jobs are now claimed with a conditional update so two workers can't both take one; the thumbnail worker no longer overwrites a message with a stale copy it read earlier; compose guards against double sends; display names with commas get quoted; and SMTP submission stops auto-retrying deliveries whose outcome is uncertain. That last one is a tradeoff. A retry might deliver mail that failed, but it might also deliver the same message twice, and for email I'd rather surface an uncertain delivery than duplicate it.
+
+## Making Thunderbird believe the server
+
+The IMAP work was the biggest commit by line count. A desktop client builds a model of a folder from UIDs and flags, and it trusts the server to keep that model consistent. Mine didn't. The fix was to track each session's own view of a folder:
+
+- UIDs ascend within a session.
+- Mail that leaves a folder (a move, an expunge, a web archive) produces an `EXPUNGE`.
+- New mail produces `EXISTS`, delivered through `NOOP` and `IDLE`.
+- Mail read elsewhere produces a `FLAGS` update.
+
+Folder semantics got corrected too. Inbox and Archive list received mail, Sent lists sent mail, and Drafts lists unsent drafts. `\Answered` is derived from replies, and only stored flags are advertised as permanent. Draft autosave used to move the customer conversation into Drafts, and after sending, into Trash. It no longer does, and expunging a draft deletes only that draft. The server also advertises `UIDPLUS`, answers header `Message-ID` searches, ANDs multi-term searches, and refuses `APPEND` or `SELECT` on unknown folders.
+
+On the Postmark side, the server now sends its own Message-ID and stores it, keeping Postmark's id in `provider_message_id` for bounces. Message-IDs match in either bracket form, scoped to the mailbox, which also fixed doubled brackets on output. Inbound payloads accept full size, headers match case-insensitively, auto-replies and non-failure bounce notices are ignored, and BCC survives on sent copies.
+
+## Staff types and the dev lab
+
+Two smaller Staff commits rounded out the platform work. Roles became five staff types: Admin, Warehouse, Lead, Staff and Provisional, set from one field that also sets the new-hire stage. The pay week now shows total and recent shifts per person, and flags people with three or fewer shifts who aren't marked Provisional as Unmarked, with a link to fix it. The dev lab also now runs every migration through the same `MigrationService` as production, so a new migration reaches the lab and CI without a hand-kept list. Server-based tests pass settings with `variables_order=EGPCS` so a local `.env` can't override them.
+
+## Also that day: Borderfell goes PvP-first
+
+Borderfell's Emberhold mode had been wave survival, and it was never going to be as interesting as playing against another clan. I rebuilt it so the dead are neutral lairs instead of nightly waves: a howe beside each home as the first expansion gate, a barrow between neighboring clans as a rush buffer, and a great barrow in the middle of the valley. Guards hold their region and regrow one per dawn, and nothing marches on a Hearth.
+
+Matches now end by burning Hearths, holding rune stones from night three, or leading at the Reckoning on the last dawn. Solo survival is gone, co-op faces AI clans, and the AI builds from Northgard-style opening orders and must scout before claiming. Balance work added a spear, archer and warrior counter triangle, a wood economy that can afford a warband, and faction retunes. I added `combat_lab.gd`, `war_trace.gd`, and `balance.sh` plus `round_robin.sh` for sweeps, and 422 tests pass. A final commit fixed the crew panel jumping under the mouse when groups emptied.
+
+The theme, again: write down who may do what, then test it where a human wouldn't think to look.

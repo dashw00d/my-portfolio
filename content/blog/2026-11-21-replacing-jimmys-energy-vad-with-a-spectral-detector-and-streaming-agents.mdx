@@ -1,0 +1,72 @@
+---
+title: "Replacing Jimmy's Energy VAD With a Spectral Detector and Streaming Agents"
+date: "2026-11-21"
+excerpt: "Jimmy's RMS voice detector missed 12 of 15 wakes at minus 50 dBFS and hung on steady noise, so I rebuilt it as a 6-band spectral VAD with streaming agent output."
+tags: ["Rust", "Voice", "Speech-to-Text", "Audio", "Jimmy"]
+author: "Ryan Dashwood"
+---
+Jimmy heard me fine when I shouted at the microphone and failed when I mumbled. At minus 50 dBFS it woke on 3 of 15 trials, and the commands that did get through had an 87% word error rate. With a steady hum at minus 40 dBFS in the background, it never woke at all: 0 of 15. I had written down those numbers the day before as a baseline, and on Saturday I spent most of the day making them embarrassing.
+
+Jimmy is my offline voice gateway in Rust: speech-to-text, text-to-speech and wake word, all on the device. One large commit carried the whole rebuild, about 2,000 lines added across 18 files, and one tiny commit in Plexa rode along.
+
+## Why the energy detector failed
+
+The old `EnergyVad` called a 20 ms frame speech when its RMS was above 100. That threshold is about minus 50.3 dBFS, so it's a fixed floor, and a fixed floor fails in both directions.
+
+**Quiet speech.** From minus 45 dBFS down, the quiet ends of words slip under the floor. Commands get cut short, and at minus 50 the detector barely sees the speaker.
+
+**Steady noise.** This one is nastier. The detector estimated the noise level only from frames it had already classified as non-speech. If noise sits above the floor from the first frame, every frame counts as speech, so the estimate never updates, and the floor never adapts. Jimmy then waits for half a second of quiet that never arrives. It latches forever.
+
+A second talker 20 dB below my voice also cost 11 of 15 wakes at the higher level. The detector had no notion of what counts as foreground.
+
+## The 6-band spectral VAD
+
+The replacement lives in a new `crates/jimmy-core/src/vad.rs`, about 670 lines of plain Rust with no new dependencies. The design has a few parts:
+
+- High-pass pre-filtering: Rumble and mains hum sit below the speech band. Stripping them first stops them from raising the floor.
+- Six frequency bands with minimum statistics: Each band tracks its own noise floor as the minimum energy seen over a sliding window, regardless of whether the frame was speech. That fixes the latch: noise gets re-estimated continuously, so a steady hum becomes the floor within a window instead of being treated as speech forever.
+- Click and bump rejection: A door slam or a desk thump is loud but broadband and brief. Speech has a spectral shape and lasts longer, so short broadband spikes don't open the gate.
+- A silence hallucination guard: The speech recognizer, given near-silence, invents phrases, and the classic one is a phantom "Thank you." The guard checks acoustic energy before trusting a transcript, so non-speech input gets dropped. Quiet real speech survives down to minus 50 dBFS.
+
+The tradeoff is that a minimum-statistics floor is only as good as its window. I took that over another hand-tuned constant, because a constant was exactly the thing that failed.
+
+## Endpointing and wake gating in jimmy-core
+
+The session logic in `lib.rs` (about 180 changed lines) got the other half of the fix. Better detection doesn't help if the endpointing logic still treats every loud moment alike. I added:
+
+1. Foreground surge breakout: a sudden rise above the tracked level counts as the speaker starting, even if the background was already busy.
+2. Peak-level endpoint gating: an utterance only ends relative to its own peak, not an absolute number.
+3. Speaker-level follow-up gating: a follow-up question only opens when the new speech matches the level of the person who asked.
+4. Single-turn follow-up consumption: one follow-up window serves one turn, so it can't be reused by accident.
+5. Progressive partial-interval backoff: when partial transcripts are expensive, the interval between them stretches.
+
+The new `tests/session.rs` cases, about 140 lines, cover the session behavior.
+
+## Resampling and the Whistle recognizer
+
+Mixed sample rates are a quiet source of audio bugs. I added streaming linear interpolation for upsampling to the `Resampler` in `resample.rs`, which keeps its position across chunks instead of restarting at every buffer boundary. In `jimmy-whistle`, I fixed `JIMMY_WHISTLE_THREADS` being clobbered by a default and reused scratch buffers instead of allocating per call.
+
+## Streaming agents and a server without busy loops
+
+In `jimmy talk`, replies from Codex (through `codex app-server --stdio`) and Claude (with `--output-format stream-json`) now arrive as token deltas, and each delta goes live to the text-to-speech path and the terminal at once. That change added about 700 lines to `talk.rs`, the largest single file in the commit.
+
+On the server side, the WebSocket workers used to busy-poll. I replaced them with a condvar-backed priority inbound queue. The result is zero idle CPU and no dropped frames when audio arrives in bursts. `jimmy serve` also gained `GET /health`, and I scoped subprotocol auth to `/v1/stream` so that the health check and the HTTP audio endpoints don't need a WebSocket token. The README line for `serve` now lists four endpoints instead of three.
+
+## The numbers after the rebuild
+
+I measured with `scripts/tests/device_rig.py`, which plays synthesized speech into a virtual microphone. After the change:
+
+| Speech level | Background | Wake detected | Command WER |
+| --- | --- | --- | --- |
+| -19.5 dBFS | steady noise at -40 dBFS | 6/6 | 8.3% |
+| -39.5 dBFS | steady noise at -60 dBFS | 6/6 | 8.3% |
+| -50 dBFS | none | 6/6 | 8.3% |
+
+The steady-noise case went from 0 of 15 to 6 of 6. The minus 50 case went from 3 of 15 to 6 of 6. The median time for the final transcript after speech ended stayed between 0.57 and 0.66 seconds in every row, so the gain didn't cost latency.
+
+Playback checks in `TEST_RESULTS.md` held too. With the default 2048-frame quantum there were zero cuts inside words, zero stretched pauses and zero device xruns, with the first sound at 410 ms. Stopping a reply took about 2 ms to emit `speak.end` and left 96 to 105 ms of sound after the stop. I also removed the "before" column and its placeholders from that file, since those rows described a build that no longer exists.
+
+## Also that day
+
+- Plexa: one line in `.gitignore` to keep a local `lantern.yaml` out of the repo, on the `chat-legacy` branch.
+- Web client: `speakStop()` and `resetAck` fixes, bumped to v0.1.1, with a new wire test of about 40 lines.

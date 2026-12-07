@@ -1,0 +1,48 @@
+---
+title: "Directory network contracts for Niche Factory, plus a 4v4 war slice in Godot"
+date: "2026-10-03"
+excerpt: "Niche Factory learned to host listings with deterministic hydration, while Bent Orders pivoted from a card duel to a real-time 4v4 war slice."
+tags: ["Niche Factory", "Next.js", "TypeScript", "Godot", "Game Dev", "Architecture"]
+author: "Ryan Dashwood"
+---
+A page generator that lets a model write about local businesses has an obvious failure mode: the model invents a phone number, a neighborhood, or a service that was never offered. Niche Factory already had source-backed PageSpecs to keep facts honest. What it lacked was a first-class concept for the things a directory actually lists. On October 3 I spent most of the evening, across roughly thirty commits, giving it one without loosening any of the existing guarantees.
+
+## Listings as a contract, not a content blob
+
+The core of the day is a new module, `src/core/directory.ts`. It defines a `DirectorySchema` and a separate `DIRECTORY_POLICY`, so directory limits never touch the main `POLICY` object. Listings belong to a project, carry a kind, places, offerings, capabilities and relationships, and every claim on them points at a fact with evidence.
+
+The part I care about most is hydration. The model-facing page schema only carries directory block drafts, meaning the choices the model made: which listings, in what arrangement. The frozen PageSpec carries hydrated data, and hydration overwrites whatever listing data the model produced. A model can say "show the three best matches here" but it can't decide what a listing's phone number is. That distinction also solved a size problem. The assistant schema has to stay inside `POLICY.maxInputBytes`, and embedding full listing data in it blew the budget. Splitting the draft shape from the frozen shape fixed that, and I also had to drop the strict wire-schema sharing threshold from 160 to 80 bytes to make everything fit.
+
+Matching is deterministic on purpose. Listings that are located in a place rank before listings that merely serve it, then ties break by name, then by id. Same inputs, same order, every time, which matters because page hashes depend on it.
+
+## Keeping old hashes byte-identical
+
+The scariest constraint was backward compatibility. Niche Factory freezes revisions and compares input hashes to decide whether a page is stale. If adding directories changed any existing hash, every saved site would look dirty.
+
+So every new field is optional: `Fact.entityId`, `Location.code`, an intent role, directory and routing v2 on `SiteConfig`. Absent fields serialize exactly as before. Entity facts never enter place intelligence or local fact hashes, and directory inputs only enter the hashes of directory-role pages. I checked that historical configs round-trip unchanged, and the base POLICY is untouched.
+
+Routing v2 drops the country segment and the directory intent suffix. Place and profile paths are generated deterministically and collisions are rejected outright rather than silently suffixed. New site node kinds (topic, place, index, profile, comparison) come from one shared `SITE_PAGE_KINDS` list, and migration 043 widens the `foundation_revisions_kind_check` constraint to accept them. The SEO layer got matching output: `CollectionPage` plus `ItemList` for directories, venue and business nodes that include only known fields, and `Article` for guide pages. That last one changed an existing test expectation in `tests/seo.test.ts`, and I noted it as an intentional contract change in the commit rather than quietly editing the test.
+
+## Operations for the assistant, with a leash
+
+The second wave added two assistant operations. `directory_update` runs in the evidence desk with optimistic concurrency through an `expectedDirectoryHash`. It accepts bounded upserts for entities, relationships and fields, plus an explicit `unlistEntityIds` list. It never deletes. A changed listing has to bump its version and keep its kind, identical records stay byte-identical, and every cited fact has to exist. Each proposal reports a `directoryImpact`: which planned pages and which saved site pages would see their input hashes change.
+
+`draft_profile_pages` composes profile pages from a built-in recipe (hero, entity profile, relations, approved form or call to action) with no model call at all, then runs QA and saves a normal draft.
+
+Then I added an `advanced` flag to assistant requests. Default mode strips experiment tools, allows a component definition only as a new version of an existing id, and keeps profile and place routes deterministic. Mode-less model requests are refused. The schema budget test asserts every stage stays more than 20 KB under `maxInputBytes` in both modes.
+
+## The organizer gets a Listings view
+
+A contract nobody can see is hard to trust, so the organizer got a Listings view in simple mode: search, kind, place and offering filters, rows showing evidence health and page status, and an inspector with a profile preview, connections and "appears on" pages. The inspector states plainly that a listing doesn't receive questions directly yet, because `listingRecipient` is deliberately unavailable in v1.
+
+Underneath it, `matchDirectoryGrid` evaluates many topic by place cells with the same rules and order as `matchDirectory`, and the exported `parentDirectoryKey` means the gates reuse the authoritative parent rule instead of a second copy. Page suggestions became a deterministic rule list with plain-language reasons. Nothing applies without inspection; "Prepare suggestion" only fills and submits the proposal request.
+
+## Also that day
+
+**Bent Orders.** The project had been a boardless card duel. I rebuilt its README, moved the old rules into `docs/LEGACY_CARD_DUEL.md`, and added a real-time 4v4 war slice with a `battlefield_generator/src/war.mjs` plan generator and a scenario fixture. By evening the slice had a first-battle scenario, a roadmap document and a 836-line `CRITICAL_LESSONS.md`, then a lieutenant command flow with plan voting, briefing routes, runner orders and per-sergeant card hands. The bot policy was reworked alongside, in `war_policy.gd`.
+
+**Austin's Elite.** I replaced the staff app's zoom modes with saved, viewport-specific text sizes. The old zoom toggle component was 648 lines of Blade and the viewport and transform tricks behind it are gone. Standard, Compact, Large and Extra large keep the natural responsive layout and the browser's pinch zoom, and old presets migrate to the nearest size. The net diff was 340 added and 756 removed lines, with a new Playwright spec covering it.
+
+**Game Farm and godot_resources.** A Godot battlefield compositor landed for generated plans, with terrain, entity and history previews. I also wrote up another batch of hard-won engine notes, including effect scheduling and accessibility timing, in the shared lessons file.
+
+The through-line was the same everywhere: narrow the thing the model or the player is allowed to decide, and make everything else boringly deterministic.

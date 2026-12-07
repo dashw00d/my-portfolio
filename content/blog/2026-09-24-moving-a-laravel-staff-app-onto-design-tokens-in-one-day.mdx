@@ -1,0 +1,86 @@
+---
+title: "Moving a Laravel Staff App onto Design Tokens in One Day, Plus Evidence-Based Roles"
+date: "2026-09-24"
+excerpt: "One day moved a Laravel 12 staff app onto generated design tokens with light and dark themes, and role labels stopped granting permissions."
+tags: ["Design Systems", "Laravel", "Tailwind", "Fiction Codec", "CSS"]
+author: "Ryan Dashwood"
+---
+A staff app that has grown for a year ends up with literal colors scattered through hundreds of views. Gray, slate, a purple gradient for banners, font sizes typed by hand. Adding a dark theme to that isn't a theme task. It's a search-and-replace across the whole front end, and the only safe way to do it is to make the replacement mechanical.
+
+That was the shape of 2026-09-24 in the Austin's Elite monorepo, the Laravel 12 platform where the Staff app lives. About thirty commits landed there, and roughly half of them were one staged migration to a design system. Fiction Codec got a smaller but sharper arc about what Stop should do after you press it. The client work stays at architecture level here.
+
+## Roles stopped meaning permissions
+
+Before the visual work, a modeling change set the tone. Role labels had been doing three jobs at once: describing a person, granting capability, and deciding who could see crew and stage access. A label like that is cheap to add and expensive to trust.
+
+The replacement derives things from evidence instead:
+
+- Messaging, user lists and the staff contact page now use evidence-based groups: new hires, established, occasional, leads, and proven or provisional per job.
+- Provisional means the new-hire period only. An established worker trying a new job is unproven, which is a different state with a different meaning.
+- Reviewed label rules credit the jobs people have actually worked through a cutoff date, so current leads and veterans count as proven for what they do.
+- Shifts carry Lead and Solo flags that add those requirements to the job, and lead reports ask whether each crew member could work alone. That last question stays a human call, because I don't want the system to decide it.
+- Admin-only event sections follow the event's assigned lead, not a role name.
+
+Two safety valves went in alongside it. A role ledger can be restored, and a reviewed, restorable step collapses the old staff roles into a single Staff role. Neither is clever, but a migration that can't be undone is a migration I'll postpone forever.
+
+A separate pass hid the machinery from the people using it: plain words, inferred jobs, one-step actions, and a plain status line on every request and in the Approve dialog. I also built a fictional jobs demo for the lab environment and fixed what it exposed, which is the cheapest way I know to find the assumptions a real data set hides.
+
+## The design system, one step at a time
+
+The visual work followed a numbered plan, and the numbering mattered. Each step had to leave the app working so I could stop at any commit.
+
+**Step 1 was tokens and base styles.** Colors, shadows, radius, control heights, type scale, layers and motion now come from a `tokens.json`, generated into `tokens.css` as RGB channels, with a dark block ready for a later theme setting. Tailwind reads role utilities, tones and primitives from those variables. A few details from that commit:
+
+- Unused admin colors are gone and purple is no longer remapped.
+- Body text is 15px in the text-primary role, with token links, one focus ring and reduced motion.
+- Nunito is self-hosted as two variable woff2 files instead of 16 TTFs.
+- Form defaults restate the forms plugin's colors with tokens so borders, placeholders and select chevrons stay valid.
+
+RGB channels instead of hex values are the key trick. They let Tailwind opacity utilities keep working against a variable, which is what makes a mechanical mapping possible at all.
+
+**Step 3 was status tones**, a single commit that touched 172 files but changed almost as many lines as it removed. That's what a good mapping commit looks like: big file count, small conceptual surface.
+
+**Step 4 was the components**, done in slices so each could be reviewed:
+
+- Buttons became pills with fixed control heights of 28, 36 and 44, bold weight and a primary glow. Extra small buttons fold into small, and the primary and success action links fold into the default link and a small success button.
+- The shell got a 232px sidebar with a pill for the current page. The old rail and deep-child state went away because breadcrumbs now show depth.
+- Notices, toasts and tags, then form fields and choice cards, then cards, facts and page intro.
+- Tables got a rounded shell, a sticky subtle header, tabular number columns, and a quiet group row with a 3px accent tick that turns to danger on conflicts. The purple gradient position banners became that group row.
+- State control, tabs and menus, then modals, sticky footer, empty states and the calendar.
+
+The modal slice shows the tradeoff well. Thirty-four shared action rows opt into a footer tray class so the footer pins to the bottom of long content. The sticky footer becomes a floating pill 16px above the viewport edge, which deleted the negative margins and a resting-state script that existed only to compensate for them.
+
+## Mapping instead of rewriting
+
+The tables commit is the one I'd point at if someone asked how to do this safely. Gray and slate utilities were remapped onto role tokens (text primary, secondary and muted; border subtle, default and control on inputs; background subtle, hover and surface), so existing views follow the theme without edits to every template. The always-dark media viewer keeps its fixed palette on purpose.
+
+One side effect showed up in tests. Toasts now announce as status regions, so the email simulator had to look for its inline status inside `main` instead of anywhere on the page. A mapping this wide will always surface a few assumptions like that, and I'd rather see them in one commit than discover them later.
+
+## Step 5: proving nothing was left
+
+A migration is only finished when you can prove it. Step 5 was a set of clean-up checks that touched 197 files, and the results read as a checklist:
+
+- Literal colors: none left in `resources/css` outside `tokens.css`. Component and view style blocks map Tailwind palette literals onto role tokens by property.
+- Palette classes: none left in views or app code. Brand, gray and slate utilities map onto theme-aware roles.
+- Type: every font-size literal snaps to the scale.
+- Themes and zoom: native controls get the surface and `color-scheme`, and the topbar and breadcrumbs keep fixed sizes at every text zoom, so 145 percent on a desktop no longer pushes the account menu off screen.
+- Keyboard: tabs move with arrow keys, Home and End, and the state menu returns focus to its trigger on Escape.
+
+After that, a light, dark and match-device theme setting went in, followed by a color logo on a transparent ground that works in both themes, and a modals polish pass late in the evening. Phone fixes ran alongside: toasts drop in under the topbar, footer actions stay reachable, and the topbar fits at 320px and 150 percent zoom.
+
+The theme switch itself was only 90 added lines. That's the payoff. Once nothing in the codebase says a literal color, a theme is a small file.
+
+## Also that day
+
+Fiction Codec had 18 commits, mostly ledger records, and one genuine bug hunt on the Stop control from the day before.
+
+A browser probe of memory-path Stop found two problems:
+
+1. After a Stop, Prepare and Extract looked live but did nothing. Creation is content-addressed, so `create()` returned the cancelled job, and `start()` refuses cancelled jobs by policy. The fix adds `retry=True` to `MemoryCreate`, carrying a server-derived attempt number counted from prior jobs on disk. The click creates a new job, ordinary creates stay content-addressed, and the cancelled record is never resurrected or edited. The label says "again".
+2. A cancelled row rendered both the landing copy and `job.error`, duplicating the "Stopped" line, and for a stopped source check it offered a Resume that couldn't work. The error is now suppressed for cancelled records.
+
+Tests went in red first: three API tests and seven node tests, bringing extraction-api to 367 of 367. I deployed that repair to production after confirming no jobs were active, then deployed a second fix: the discussion send guard now compares the cursor projection instead of the raw storypack, so it stops flagging false conflicts.
+
+## What I took from it
+
+Tokens first, mapping second, deleting third. Doing the steps in that order meant every commit shipped. And a label should describe something, never grant anything.

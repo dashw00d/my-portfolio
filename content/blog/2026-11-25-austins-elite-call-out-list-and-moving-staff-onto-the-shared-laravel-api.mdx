@@ -1,0 +1,56 @@
+---
+title: "Austin's Elite: A Call-Out List Ships While Staff Moves Onto the Shared Laravel API"
+date: "2026-11-25"
+excerpt: "A last-minute call-out list shipped on the Staff site, and 243 branch commits moved Staff web, Expo and a rollback-safe cutover onto one shared Laravel API."
+tags: ["Laravel", "PHP", "API Design", "Migration", "Austin's Elite"]
+author: "Ryan Dashwood"
+---
+Most days in the Austin's Elite monorepo have one story. Wednesday had two running at different speeds: a small, finished feature that landed on the default branch in the morning, and a very large pile of cutover work on a prep branch that produced 243 commits between mid-afternoon and the evening. The feature is what staff will see. The branch is what decides whether the Staff site can safely change what powers it.
+
+Only five commits reached the default branch. The other 243 sat on `ryan/api-mobile-prep`, and they're most of this post.
+
+## The call-out list, start to finish
+
+When a shift opens up on short notice, I want the people who said yes already collected in one place. The first milestone commit, 24 files and about 700 lines, gives staff a toggle on their own profile for last-minute call-out availability. A new Call-out list tab then collects everyone who opted in, with copy-phones, copy-emails and an email-blast action.
+
+Behind it sit a few decisions worth spelling out. A new `CALL_OUT` case on the `UserViewType` enum makes the list a first-class view with its own filter instead of a special query. A migration dated that day adds a `last_minute_callout_available` column. `UserRepository` grew about 90 lines so the list query lives in one place, and the blast reuses `CommunicationAudience`, so it goes through the same audience plumbing as every other message. A small `CopyList.js` helper handles the clipboard actions.
+
+That commit also fixed something that had been annoying everyone: the All staff list defaulted to newest first. It now defaults to a case-insensitive A to Z sort on name, with a characterization test in `test-staff-list-sorting.php` so the order stays put. Staff also accepts the wider set of resume formats the public site now sends.
+
+Seventeen minutes later a second commit added the part that makes the list useful: an opt-in popup. A staff member who has never been asked sees a prompt (`callout-optin-prompt.blade.php`, 79 lines) in the updated layout, and a second migration adds a `last_minute_callout_prompted_at` timestamp so nobody is asked twice. The All staff list also gained grouping by role, driven by about 150 lines in `StaffListViewData`. Both commits ship with tests in `apps/staff/tests/custom/`, and `tooling/checks/staff.sh` runs them.
+
+## The branch: one API under Staff web and Expo
+
+My bigger job that day was converting Staff so that the web site and the Expo mobile app both talk to one shared Laravel API in `apps/api` rather than each carrying its own idea of the data. The branch opens with a commit recording the conversion scope, then works outward one workflow at a time.
+
+Order mattered. Sign-in came first: I bound Staff web sign-in to Laravel and ported the Staff Guide. Then the shell rendered from Laravel identity and converted routes, and the credential forms and event import hit the shared API. Around 16:12 I could launch Staff web and Expo against one imported local API, the first time both clients could be exercised on the same data. After that, profile and roster reads moved to Laravel People and WorkSkills in a 63-file, 3,655-line commit, and the heavier domains followed: invitations and private hiring files, office communications on the shared Messaging API (33 files, over 5,000 lines), attendance, warehouse and crew console workflows, office mail history, and venue photos.
+
+Every port followed one pattern. The domain action goes into `apps/api/app/Domain/...`, the HTTP layer gets a versioned controller and resource, the OpenAPI spec under `apps/api/openapi` is updated, and then both clients are regenerated from it. That last step is why `apps/mobile/src/api/schema.ts` shows up with a 3,761-line diff in one milestone. It is generated, and regenerating it on every contract change is deliberate: the schema is the thing both clients are held to.
+
+## Contracts over convention
+
+Plenty of my commit titles say "regenerate the shared clients" or "check both clients and Staff route evidence against the registered contracts". That's a check, not a hope. The Staff web app has its own `staff-web-ports.json` mapping routes to their API equivalents, and `tooling/api/staff-cutover.mjs` verifies the mapping. When a route is ported, the evidence is recorded, and a commit titled "Record browser parity evidence and keep the swap gate open" does exactly what it says: the swap gate stays closed until the evidence is complete.
+
+One example of how granular this gets: "Recheck event access before replaying shift skill writes". Offline Expo clients queue writes, and replaying them later must not bypass a permission that changed in the meantime. Another: "Supersede queued guest links when an interview is cancelled". Every feature that works through a queue needs a rule for what happens when the thing it refers to goes away.
+
+## Sessions and rollback are the hard part
+
+The milestone I'd point to is the one that carries Staff sessions and preference writes across the cutover. Switching which system owns Staff is easy to describe and hard to do without logging everyone out or losing a setting.
+
+It exchanges private legacy PHP sessions through the authenticated Staff service, using imported identities and credential versions, so a signed-in person stays signed in. Preference forms carry CSRF and are replayed with a pinned version and an idempotency key, which means a replay after a retry can't apply twice and a stale replay can't overwrite a newer value.
+
+I designed rollback in rather than bolting it on. The commit projects current Argon2id verifiers into a private reverse SQLite database for a rollback-compatible Staff release. If the new owner has to be abandoned, the old release can still verify passwords that were changed after the switch. Later commits keep feeding that path: "Preserve the Staff preferred name across SQLite rollback", "Preserve Staff weekday selections through account import and rollback", and "Coordinate the local Staff authority switch and reverse".
+
+I rehearsed the switch and its reverse locally and recorded two handoff rehearsals as evidence. Production ownership doesn't change on the strength of a branch. It changes after an explicitly authorized cutover, and the repository's README says so.
+
+## What the numbers say
+
+Sizes on the prep branch swing wildly. A few are single-line evidence updates, such as recording a cancelled-event WorkSkills action check. Others are huge: 59 files and 3,622 insertions to compose event decisions with the shared editor, 31 files and 3,155 lines to share the Staff event log and client copies with Expo, 25 files and 1,119 lines to port office 1099 and signed policy filing to the shared API.
+
+I don't treat small commits as noise. In a migration like this, the small ones are the bugs found by actually using it: invoice totals that couldn't scroll inside a phone viewport, search that sorted on a hidden event label instead of the visible one, an Expo bundle that didn't refresh when its configured service origins changed, hiring invitations that needed to open on the Staff email host. Each of those is a one-to-three-file fix that exists because the two clients now share enough behaviour for the difference to show.
+
+## Also that day
+
+Staff event field printing now runs through Laravel instead of the old path. Interview forms stay bound to the linked meeting, so a cancelled or rescheduled interview can't strand its form. Retraining cycles work while keeping imported graduation history intact, and crew hours and base pay previews come from one place for both Staff and Expo.
+
+I count none of this as finished until the swap gate opens. But the shape is now clear: one API, one generated contract, two clients, and a rehearsed way back.

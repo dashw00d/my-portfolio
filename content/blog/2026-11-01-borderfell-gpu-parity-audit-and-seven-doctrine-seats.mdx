@@ -1,0 +1,58 @@
+---
+title: "Borderfell: seven doctrines as AI seats and a GPU parity audit"
+date: "2026-11-01"
+excerpt: "A GPU model that disagrees with the real simulation is a liar, so I audited every gap, fixed four batches, and gave the AI seven distinct personalities."
+tags: ["godot", "csharp", "game-ai", "gpu", "simulation", "rigsmith"]
+author: "Ryan Dashwood"
+---
+Borderfell has two versions of its truth. The C# core is the real simulation. The GPU model is a fast mirror I use to play thousands of matches and search for balance changes. If the mirror disagrees with the core, every strategy the search recommends is a recommendation for a game nobody plays. After a long run of balance work, I stopped and asked how far apart the two had drifted. The answer took most of Sunday.
+
+## Seven doctrines become seats
+
+Before the audit, one structural change landed early in the morning. The rules review defined seven doctrines: howe-breaker, lode boomer, meadow rider, forest sieger, hill turtle, night stalker and Norse raider. Until now they were descriptions. I made them real Brain seats in `data/ai.json`, each with a doctrine entry, a plan with its own opening, and a Brain profile.
+
+A seat that has no profile named draws one from the match seed and clan, weighted toward its culture. A plan can now carry its own keys:
+
+- `trainers`, either a kind or a kind at a biome, so the first trainers go on their own land
+- `trainer_after`, `trainers_first`, `line` and `mix`
+- `works`, `riders`, `lode_after`, `oaths` and `siege_hearth`
+
+The openers had to actually take effect, which meant fixing some old assumptions. The opening's walk now skips the planner's own kinds, a Brain's step is never swapped for bread, and a doctrine's trainer takes no other kind's place. The GPU strategy search had already found archetype openers that worked: a Barracks at 2:00 to 2:30, a Range at 4:00 to 5:00, a second Barracks at 11:30, and the boom's Mead Hall at 4:00. I folded those in. The recorder now writes each seat's doctrine, so audits can group results by it. That was `Replay.Version` 229, with a new `AiDoctrineTests` file of 135 lines.
+
+Through the day the AI batches kept coming, from batch 9 through batch 13. Each cycle was the same loop: read the audit datasets, find the doctrine that plays worst, fix the cause, bump the replay version, retake the golden hashes. By batch 13 each doctrine had its signature built and the oath worked end to end. Version 240 closed out a balance pass where Level 3 lost its iron cost and settled at 250 stone.
+
+Retaking golden hashes is a chore worth a mention. Each time, I run the generation twice and require the same lines and digest both times. That caught nothing today, but it's the only guard against nondeterminism sneaking into a replay-based test suite.
+
+## The parity audit
+
+The audit started at midday as a document, `docs/parity_audit.md`: every check I have, its result, and each gap ranked with its cause on both sides. Then I worked through the fix batches.
+
+**Batch 1: the checks tell the truth.** Several checks were wrong, not the model. A mechanic-check Shrine case aborted every run because a Raise at home failed at `RelicCheck`. The fix was to run the Shrine cases on the Shrine's land. A unit's forging had also been going through the wrong job path since a change two days earlier. Once those were fixed, mechanic-check ran to the end with zero diffs.
+
+**Batch 2: the CPU mirror plays the whole alphabet.** The mirror now handles every action kind, and the lode's Mine joins through the claim chain like in the core. After this batch, I re-accepted the quick study: 61 of 120 builds moved, rank correlation 0.71. The movers came from three causes, namely the claim chain, lair-weighted routes and the hands' pace.
+
+**Batch 3: the war's region rules.** The biggest finding was routing. In the core, marches and claimers walk a route that goes around a standing lair's region when a way round costs under 160 m. The model walked the plain shortest path straight through it. I added a Bellman-Ford over regions with the lair's price, so a clan's minute-16 soldier difference went from minus 6 to 1, 0, 0, 1. Hiding was another: the core has no resume under the horn, so villagers on land at the sounding hide until the all clear and newcomers work. The model had them keep working.
+
+**Batch 3b and 3c: raids and idle helpers.** Here sat the most embarrassing number. The model's villager pace was the core's flee pace of 3.38 instead of the definition's 2.34, so every walk the model ordered came out 44 percent short. Fixing it made build-check drop from 3 seconds to 2. A razed workplace's hands now stay and hold the land, and raid-parity counts finished buildings.
+
+I also recorded where the model was right. For the untrain refund (E2), the core holds stores to their room on the same tick, and the model already did. For champion pricing (E1), nothing was broken: sync loads the price for every kind except line soldiers, and a champion isn't one. Writing "not a gap" with a test beats silently dropping a row.
+
+## Putting the planner on the model
+
+Batch 4 was the big one, and it came in three commits. First, the seat's doctrine everywhere on the model. Second, the Brain's war. Third, the planner itself: `Gpu/BrainPlan.cs`, over 1,000 new lines, which reproduces the core planner's plan order over the model's forecast. Build-up steps, first line trainers one at a time, the soldier banked silver pays for, a second post while silver binds the army.
+
+The forecast also got its own hunger ladder, using the model's starvation steps as they stand at the read. A new planner row in brain-check compares both sides at the core's own think:
+
+| Measure | Before port | After port |
+|---|---|---|
+| Head the same kind | 18% | 21% (38 of 184) |
+| Purchases match | 48% | 47% (86 of 184) |
+| Odds within 25% | 81% | 79% (126 of 159) |
+
+Clocks, band and posture agree 100 percent. The honest reading is that the planner port didn't move the headline numbers much. Most head misses are the core picking a den-band soldier, a band the model doesn't yet have. The odds dip came from three readings at the line moving with the den gate's march inside the check's single instant. I wrote that down in the audit instead of tuning until the percentage looked better. By the end of the day, every batch was merged, quick.sh and brain-check passed, and three suite failures remained, all in the core.
+
+## Also that day
+
+RigSmith got its heaviest commit of the day: pose-aware weight painting with surface-tracked, layered weight and shape painting, integrity checks and undo. Weights and lifts save together with rollback and recovery, and morph corrections survive transforms, merges and LODs. That was about 7,400 added lines across 46 files, much of it tests.
+
+The evening went to the shared character base in the Borderfell tooling: a 962-triangle shared body and clothing template, a right side mirrored exactly onto the left with its weights, a v5 clothing body with a sleeve morph, and a v6 remesh with clean garment boundaries. I also made Hunyuan part generation fit in 16 GB while preserving the knight trial.

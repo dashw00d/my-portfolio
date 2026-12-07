@@ -1,0 +1,74 @@
+---
+title: "Shipping a payroll review panel, then deleting its own policy cutoff"
+date: "2026-09-20"
+excerpt: "A payday panel for the Austin's Elite staff app went live in the morning, and a wrong assumption about pay policy was fixed and redeployed before noon."
+tags: ["laravel", "payroll", "deployment", "sqlite", "game-dev"]
+author: "Ryan Dashwood"
+---
+Four commits landed in the Austin's Elite monorepo between 10:58 and 11:18 on a Sunday morning, and the third one deleted a rule the first one had introduced. That's the whole story of the day in miniature: I shipped a payday workflow, a clarification arrived, and I found out that one of my design decisions encoded a guess as policy. Because the deploy was small and verified, the correction cost about twenty minutes.
+
+I'll keep this at the architecture level. The payroll details belong to the client.
+
+## What the panel does
+
+The Staff app, a Laravel 12 service in the monorepo, already had an admin pay tracker. It could total hours, but reviewing a whole pay period meant opening people one by one. The new Payday area adds three views: a compact check list for the period, a pay-review list, and a per-person page with adjustments.
+
+The first commit was large, 40 files and about 1,576 added lines, but most of it is boring plumbing around one idea. A `PaydayReport` service builds the period from live records, and a `PaydayWorksheet` and `AdminPaydaySummary` shape it for the views. A small `PaydayAccess` class gates every route, and the sidebar and report tabs only show the link when that gate passes.
+
+A few details that mattered:
+
+- `DateRangeHelper::getPayPeriodInfo` now returns the payday date alongside the work dates, so the label reads as a range plus the payday. The payday is the end of the work week plus seven days. One helper owns that arithmetic instead of every view recomputing it.
+- Adjustments live in their own ledger table. Two migrations create it and then add category and event-assignment context. Nothing rewrites existing pay records.
+- Undo is part of the ledger, not a delete. A mistaken adjustment is reversed by a new entry, so the history page always explains the current number.
+- The weekly report email moved into a `PaydayEmail` class with a delivery status object, and `NotificationService` shed about 224 lines of inline rendering as part of the move.
+
+The tests came in the same commit: a custom PHP check for the panel, one for the summary, one for the admin hours report, and a Playwright spec for the lab environment. Locally I ran all 38 PHP checks and the integration contract validation, then used browser checks with 126 additional fictional staff to cover pagination, search, per-person tabs, adjustments with undo, and mobile overflow. The fictional crowd was deliberate. A panel that looks fine with nine people can fall apart with a hundred and thirty.
+
+## Deploying with a snapshot first
+
+Only the Staff app shipped. Mail and Public were untouched. Before the release went out I took an app-scoped snapshot of the SQLite database using SQLite's online backup API, and ran an integrity check on the copy. It came out at 144,257,024 bytes and passed. The snapshot stays on the production host and never goes into Git.
+
+I like the online backup API for this because it gives a consistent copy while the app is running, which a plain file copy doesn't guarantee. A snapshot you haven't integrity checked is a hope, not a backup.
+
+After the deploy I verified the things that could actually hurt:
+
+- The running commit matched the one I selected
+- Both migrations had completed in the same batch
+- The health endpoint answered
+- An existing payroll user could still reach payroll
+- The check list, pay-review list and a person page all rendered
+- The integration outbox had nothing pending, failed or processing
+
+The existing minute scheduler stayed the only owner of background delivery. I didn't add a second worker. Two things that both think they own a queue is how you get duplicate emails on payday.
+
+I wrote this up in a deployment record under `docs/deployments`, including what was deliberately left undone.
+
+## The cutoff that was never policy
+
+The user also asked for a one-off overview for an older work week, and that request exposed my mistake. In the first implementation I had made the new office pay rule start with a specific workweek, and fall back to snapshotted historical rates for anything earlier. I had read the situation as a policy change taking effect on a date.
+
+It was not. The user clarified that it was an existing policy, with one account being an exception that keeps its own profile rate. My cutoff was an invention.
+
+The fix in the third commit was mostly deletion. `OfficePayPolicy::rates` used to take the period start, a snapshot and the admin, and now takes only the admin. In `AdminTimeEntryRepository` roughly fifteen lines of "initialize the snapshot from the profile rate on first real entry" logic went away, and `AdminHoursCorrectionService` stopped loading snapshots to compute a rate. The summary was nine files changed, 49 insertions and 49 deletions, and the net effect was less code that does the correct thing.
+
+The lesson is about where a rule lives. A date cutoff hidden inside a rate function looks harmless and then silently rewrites the meaning of every historical report. The tests changed too, with the panel test gaining about two dozen lines that pin the policy across periods and the exception.
+
+## Sending the requested report without stepping on an old one
+
+The old Saturday report for that week had already gone out, and its delivery key would have suppressed a second send. So the corrected overview got a new key, scoped to the exact period and versioned as `v2`. It was queued to the single requester only. Content is generated from live records when the worker sends, so the pinned period and the real data meet at delivery time.
+
+I didn't queue retrospective summaries to anyone else. A correction for one person isn't a reason to email the whole staff about last month.
+
+The follow-up deployment confirmed the active commit, a healthy response, the applicable rates and totals for every office worker for that period, the exception, and the date labels in the email. The outbox showed all 252 integration records delivered. The provider webhook confirmed delivery a few seconds after the send, and I recorded that in the deployment note, replacing the "pending confirmation" paragraph I had written an hour earlier.
+
+## Also that day
+
+Late in the evening I started a new repository for a hobby project, Game of Misery, an online dynasty board game. The first commit was a single 79 file drop with about 9,282 added lines, and it was mostly scaffolding: a Dockerfile, a compose file, Prettier and ignore files, a Playwright playtest spec, design docs, art direction notes, and 3D assets.
+
+The most useful file is the agent instruction file. It states that a single server decides everything, that clients only submit intent, that the engine stays deterministic with no random calls or timers, and that room state is only ever shown through one projection function that strips secrets. It also says plainly which features are planned and not yet built, so a future session can't mark something done because its UI exists.
+
+I wrote those guardrails first because multiplayer bugs are expensive to retrofit. A late or duplicate action must not run twice, so every mutation checks an expected revision. Reconnects use an opaque token, never a socket ID and never a URL.
+
+## What I took from it
+
+Shipping fast is fine when the deploy is small, the backup is verified and the checks are specific. The cutoff mistake survived exactly as long as it took someone to read the report. The better habit is to ask whether a rule is a date or a fact before I encode it.

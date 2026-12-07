@@ -1,0 +1,59 @@
+---
+title: "Plexa spaces, a DeepSeek command center for REA, and a games hub on dashwood.net"
+date: "2026-12-05"
+excerpt: "Plexa got numbered workspaces for sessions, REA grew a two-mode DeepSeek Command Center, and dashwood.net gained a Play Now hub for Scrumble and Borderfell."
+tags: ["Plexa", "Rust", "Astro", "Agents", "Python"]
+author: "Ryan Dashwood"
+---
+Plexa had a problem I created myself: the more agents I ran per project, the longer the sidebar got. A project with a dozen sessions, half of them helpers spawned by other sessions, turned into a wall of status circles. The fix landed at 13:26 on Saturday and it borrowed an old idea from desktops.
+
+Eighty-two commits went in that day. Plexa spaces and the REA command center were the two arcs that took real design effort.
+
+## Spaces: workspaces for a project's sessions
+
+A project's sessions now live in numbered spaces. One space is shown at a time, and the others carry on out of sight. With more than one space, the sidebar header turns into the space numbers: lit for the visible one, dotted when a session in another space needs me or is still working. Dropping a session row on a number moves it there, and dropping it on + creates a new space. The session menu and the palette can move sessions as well, and `Ctrl+Alt+]` and `Ctrl+Alt+[` step through spaces. Adding Shift takes the focused session along.
+
+The interesting decision was where state lives. Which space a session belongs to is the server's, so every device agrees and the assignment survives restarts. Which space is currently showing, and each space's pane arrangement, belongs to each window. That split means two windows can look at different spaces of the same project without fighting.
+
+Nothing is hidden anywhere that matters. The phone, the palette and notices still reach every session, and focusing a session shows its space. The `plexa sessions` command and an agent's `list_sessions` report each session's space once a project has more than one. The diff touched the protocol crate (`views/sessions.rs`, `views/settings.rs`, a new command), the CLI text output and the generated `SessionInfo.ts` binding, which gained a `space` field. A session also takes the sessions it started with it, and a helper that an agent spawns lands beside it.
+
+A smaller change in the morning had the same motive: hovering a session that has others under it turns its status circle into a chevron that folds them. Folded, it shows how many are under it and whichever child state most asks for attention, a helper waiting on me first. Folds last across restarts.
+
+## The rest of the Plexa day
+
+The afternoon and evening was a long run of polish, with two releases (0.1.31 and 0.1.32) at the end.
+
+- Markdown links in Conversations: I parse `[label](target)` links, plus unambiguous bare path or URL code spans like `path/to/file.rs:12`, and render those lines through GPUI's interactive text. Clicking opens URLs in Plexa's browser or the system browser, files via reveal, and folders in the project tree. Percent-decoding and `file://` URI handling moved into `plexa-protocol` so Unix leading slashes survive, and a shared `link_target` resolver in `crates/ui/src/links.rs` serves both Conversations and the terminal's link opening. Terminal links now open on a plain click and underline on hover.
+- Audio in the Feed: Waveform previews already came from the server and the Gallery drew them, but the Feed gated picture rendering on Image, Video and Model, so audio fell back to a generic icon. I added audio to rows, tiles and caption scrims, gave waveforms a dark backdrop on light themes so the bars stay visible, and showed clip duration on hover.
+- Agent status: An effort bar for Antigravity, read from the bracketed suffix of the model display name. For Codex, the follow logic replaced context wholesale on incremental reads, wiping model and effort after the first token count of each turn. It now merges.
+- Phone messaging: Two commits fixed message delivery, drafting, timeouts, reconnect, the waiting status and cancel. Approval cards also ask for confirmation now and ignore clicks that arrive right as the window regains focus, which stops a stray click from approving something.
+- Browser freeze: Conversations froze in the browser because the composer was measured without its own font. Measuring with the right font fixed it.
+
+## REA: from scripts to a Command Center
+
+The REA Recovery Engine had 52 commits, and most of them were me turning a pile of campaign scripts into a tool I could steer from a browser.
+
+The night shift came first. Just after midnight I added `patch_anchors.py` to freeze a baseline and generate patch-day delta campaigns, a patch-day runbook for the PoE2 Build Engine, and a 32-worker, three-phase overnight generator that expands itself. By morning it had Phase D (a 19-prompt closure pass) and Phase E (an eight-prompt sprint). I also fixed a prompt-parse bug by indenting numbered sub-steps so `parse_prompts_txt` validates. Overnight, the Qwen worker learned to recover from a llama-server HTTP 500 caused by unified KV overflow, with a `QWEN_CONTEXT_BUDGET_CHARS` limit and a 600 s default request timeout.
+
+At noon a small commit mattered a lot: `drive_ctl` switched from `rclone sync` to `rclone copy`, because sync is destructive and could trash Drive notebooks.
+
+Then the main build. At 13:34 the two-mode Bases plus Projects DeepSeek Command Center arrived with twelve deep plans, and the G4 `ds41-coder` notebook became the default. Over the next four hours it gained:
+
+1. A `/btw` advisor that sees context, a live `/steer` queue and edit-phase reminders. To keep `/btw` quick I capped `reasoning_budget` at 384 and used the `chat_template_kwargs.enable_thinking` toggle for instant replies.
+2. A hard edit gate to stop read loops, with a live gap-loop state in `/btw`.
+3. SSE streaming for chat completions, plus retries on Cloudflare 524 timeouts.
+4. Continue and Extend session resume from a saved `messages.json`, and a 1x, 2x or 4x parallel slot fan-out toggle.
+5. Batch compaction of reasoning and tool history so the llama-server KV prefix cache survives across four parallel slots.
+6. Auto-merge of finished worktrees into a project copy with trail branches, a rolling `PROJECT_LOG` memory, and merge and prune buttons.
+
+The 17:18 commit redesigned the whole UI to match a mockup (7 files, +3,822/-917), with real diff review, templates, presets, backends and a compare view. The runner also got `find_files`, `multi_edit`, `update_plan` and parallel `spawn_subagent`, with a tighter rule for what counts as a substantive edit. A redesigned always-on `DeepSeek_G4_Server.ipynb` removed every self-kill timer in favor of a foreground keepalive and auto-heal. New model profiles covered Qwen3-Coder-Next-80B-A3B on A100 cards and a multi-arch CUDA build for sm_75, 80, 89, 90 and 120.
+
+## Games hub on dashwood.net
+
+On this site I added a Games link to the nav, a `/games` Play Now hub, and a `/games/scrumble/` playtest page. It runs on Astro: a dynamic `pages/games/[slug].astro` reads `data/playtests/scrumble.json` through `lib/playtests.ts`, and the sitemap picked up the new routes. An hour later I redesigned the hub in the native site theme with Borderfell and Scrumble up front. I also removed an old community data center toolkit page, which cut 3,395 lines.
+
+That page depends on Borderfell's launcher work from the same afternoon: a multi-game launcher, a signed game catalog, cross-brand handoff, and a `publish_game.py` script, planned in an 890-line `docs/PLAN_multi_game_launcher.md`. A short follow-up fixed `deploy_site.sh` brand paths and added 0.14.1 release notes.
+
+## Also that day
+
+Scrumble took a 1,440-file audio asset import (ambient birds, birch creaks, an audition page) and Borderfell audio, art and co-op UI for the Phase 3.1 release, plus playtest assets on a branch. Asset Studio added a Banger asset playbook along with Scrumble audio, UI and hero fixes.

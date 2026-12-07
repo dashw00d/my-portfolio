@@ -1,0 +1,49 @@
+---
+title: "Replacing Path of Building with a Rust Engine and a Gap Loop That Fixes Itself"
+date: "2026-10-24"
+excerpt: "The PoE2 Build Engine dropped its Lua calculator for PoBR's Rust core, then grew a loop of parallel agents that find unsupported modifiers and implement them."
+tags: ["PoE2", "Rust", "Node.js", "Agents", "Borderfell", "Reinforcement Learning"]
+author: "Ryan Dashwood"
+---
+Yesterday my PoE2 build tool still depended on a headless Path of Building running under LuaJIT. It worked, but every question I wanted to ask of a build, such as what the best support gem is or which passive swap helps, meant a calculation that took over a second to even load. On October 24 I replaced that calculator with PoBR, an independent Rust port of the Path of Exile 2 calculation core, and then built a loop that finds everything the new engine doesn't understand and teaches it. The repo took 176 commits that day, and Borderfell added 49 more on a different track.
+
+## Making the calculator a process I own
+
+I started the day on the Improve tab: presets for supports, tree and full upgrades, live search progress, and result cards with deltas. A bug found there set the tone for the rest. The Lua bridge dropped the infinite max hit of an immune damage type, which zeroed every survivability score for chaos-immune builds and left the optimizer ranking candidates alphabetically. I changed the bridge to report 1e12 instead. The same commit added update endpoints (`GET /api/updates`, `POST /api/updates/apply`) and pinned Path of Building to its dev branch for the 0.5.5 data.
+
+Then the real change. `vendor/pobr` came in as a pinned submodule (v0.0.37, MIT), with patches under `engine/patches` that add a resident-build API: import a build once, evaluate variants as clones. The patches also index passive lookups the planner had been rescanning on every calculation and memoize granted-passive parsing. `engine/` is a small JSONL process, `poe2-engine`, evaluating variants in parallel across every core with rayon and mimalloc.
+
+Measured on 8 poe.ninja builds, a build loads in 90 to 420 ms where PoB needed 1.1 to 1.6 s, and the engine does 135 to 1,393 evaluations a second on 16 threads. Accuracy was the honest cost. Reference-basis DPS matched PoB's saved stats within about 1% on only 5 of 9 builds, with known gaps such as weapon-triggered skills at 0.19x of PoB's number. A `reference` basis calculates as PoB2's main panel does, while `game` adds mechanics PoB2 lacks.
+
+## Layers that make search cheap
+
+A fast calculator is still too slow to try every crafted item, so the engine got two more layers.
+
+`tools/stat_weights.mjs` renders a stat's game text at a typical roll and measures its effect at 1x and 2x in the slot's context, keeping slope and curvature per metric. Candidates then score as a sparse sum. `tools/batch_scorer.mjs` runs a prefix by suffix combination search on WebGPU, with an identical CPU path for machines without it: 380 million combinations a second on my RTX 4070 Ti SUPER against 5 million on one CPU thread. `tools/engine_crafter.mjs` picks the best legal rare per slot from all three layers, and it matched or beat an exact best-5 search in 24 of 24 slots across 4 builds. Improving every slot of a build took 4.1 s for 8 slots.
+
+By 06:21 the app itself ran on the engine. The PoB-backed `BuildInterpreter` was removed, the server stopped starting PoB, and a new build opens in about 0.4 s. Two engine fixes moved the example build's DPS from 0.19x to 0.996x of PoB's saved value: "Critical Hit chance for Attacks is N%" now overrides crit chance, and spell damage applied to attacks keeps the increases limited to spells (Iron Grip). Improve now ran as variants of one resident build, screened by marginal value and then confirmed exactly: supports in about 4 s, supports plus tree in about 35 s.
+
+## The gap loop
+
+Accuracy would now come from fixing individual unsupported lines, and there were far too many to do by hand. At 07:06 I added the gap loop. The engine's `diagnose` command reports unparsed lines, rejected gem stats, unread modifiers and unset multipliers. `tools/engine_gaps.mjs` sorts that into gaps with stable ids and drops noise like config choices. `tools/gap_ledger.mjs` stores one JSON file per gap in `gaps/`, ranked by how many builds and classes it affects. `tools/agents.mjs` wraps cursor-agent, `claude -p`, codex exec and OpenRouter behind a single interface with ordered fallback.
+
+The acceptance rule is what keeps it honest. An agent researches with GGG's own material first (game data, glossary, patch notes), implements in an isolated lab worktree on a gap-loop branch, and the change is kept only if four things hold: the engine builds, the gap is gone, builds without the gap calculate exactly as before, and the tests pass. Later commits tightened this. A fix that merely quiets the diagnosis must test the actual effect. Only GGG's publications count as official sources. A gap's cooldown applies only after failures.
+
+## Scaling it to parallel workers
+
+One worker was too slow, so by 09:16 the loop ran 8 workers in parallel with one integrator, and later 12 by default. Parallelism created its own collisions. Two workers editing the same skill's stats conflicted, so a skill's stat gaps became one task and workers never hold gaps of the same skill. The PoBR data manifest conflicted on every merge, so integration reseals it instead of merging. Labs were told never to run the loop inside themselves, and commands agents run are killed after 20 minutes with no MCP servers attached.
+
+The output was a stream of one-commit fixes: knockback, warcry power, Elemental Infusion duration, Guided Freezing Shrine, "Unlucky" enemy hit rolls, Archon buffs, ComboStacks, and a charm rule where a chance to not consume charges scales a charm's uses by expected effective charge cost. One fix treated compound per-slot multipliers such as armour and evasion on a weapon as provided when each part exists, so armour-only shields stopped tripping an unprovided-multiplier gap seen in 8 builds. By evening a ledger run with Grok 4.7 drafted 277 gaps, 64 of them flagged as needing a human.
+
+## Borderfell trains a learner
+
+The other 49 commits were Borderfell. The day opened with RL training in code, phases 0 to 6: the GPU model as the RL-Games environment, a pythonnet bridge handing the CUDA context back to PyTorch after each call, masks of exactly the actions the rules allow, and ten rule levers in the observation. Two fixes came out of it. The gates' facts held copies of tables at 14 KB per legality check, so I made them a ref struct, taking the masks, scripted AI and apply kernels from 38.5 KB to 9.8 KB.
+
+From there it became a study of what to learn. A build league evolved pools of builds by wins, Brain against Brain. Commander forks branched every decision into every command to learn known outcomes. A decision families probe found push timing matters most and army volume barely. A reactions layer fitted on 110,592 branches beat the Brain's own play 56.6% of decided matches, and a chain of two trees reached 65.1%. In the evening, imitation before PPO taught the learner's network the Brain's recorded orders. Plain PPO from that start collapsed into waiting (15% to 7% in 30 epochs), while a learning rate of 5e-5 with 2 mini-epochs rose to 35% in 3 minutes.
+
+## Also that day
+
+- Added coverage reporting and the damage program as calculation sources, and Game corpus v3, which grounds every item line in game stat ids.
+- Moved source handling (PoBR install with checksums, cross-checks between engines) into the engine so the app stays about builds.
+- Gave the learner a fog-fair observation with memory of what its scout saw, and halved its decision rate to every 6 s after finding most of its 3 s decisions were just waiting.
+- Wrote a build study tool and wrote build-trial, which is written but not yet run.

@@ -1,0 +1,72 @@
+---
+title: "An Owner Brief With Memory, and Comms Sign-In That Rides on the Staff Session"
+date: "2026-11-18"
+excerpt: "A daily owner brief learned to report only what moved, and Comms dropped its own API dependency in favor of the Staff session cookie."
+tags: ["Laravel", "Go", "Automation", "Speech to Text", "Austin's Elite", "quadgen"]
+author: "Ryan Dashwood"
+---
+A daily summary that repeats the same standing totals every evening trains its reader to skim. By 2:24 in the morning I had a first version of the owner brief that did exactly that, so I gave it a memory. That became the thread through a 37-commit day, alongside a rewrite of how Comms learns who anyone is.
+
+Most of the work (33 commits) went to the Austin's Elite monorepo, which is Laravel 12 for Staff plus a Go service called Comms. Two commits each went to Borderfell and quadgen.
+
+## What the owner brief gathers
+
+The brief is a new 18:00 email automation. Staff collects the day's facts: office activity against usual days, 60-day staff habits and crew lead reports, hiring decisions next to interview notes, sales and staff mailbox threads with response times, estimates, invoices and payments read from QuickBooks notices, and the pay period profit and loss. A language model writes it up through providers with zero data retention. The owner's own emails are excluded, and links come only from the gathered facts, never from the model.
+
+That last rule is the important one. The model writes sentences, but it never decides what is true or where a link points.
+
+## Money owed, parsed from notices
+
+Money owed needed real ledger work. QuickBooks notices are stored as parsed figures in a table called `brief_quickbooks_notices`. The first run reads the past year, later runs fetch only new notices, and any notice parsed by an older parser version is re-read.
+
+The parser got stricter in three places. It keeps every payment instead of collapsing duplicates. It reads invoices sent with hand-written subjects by numbering them from the attached PDF. And it handles canceled bank transfers and payment amounts that only appear in the preview text.
+
+Matching works by taking each invoice's latest balance and applying the payments after it. Owed amounts are aged by days past the event. Long-quiet invoices, and payments with no invoice email, move to a "needs checking" bucket rather than quietly inflating or hiding a total.
+
+Marketing impact came in the same commit. It counts website leads from new people that QuickBooks later invoiced, grouped by source, over the last 30 days against the prior 30, plus 90 days and the month.
+
+## Giving the brief memory
+
+Every sent brief is now stored in `owner_brief_days` with its headline numbers and every open item (an invoice owed, an estimate waiting, a customer waiting on a reply, a staff habit) with the day it was first seen. The next brief sorts items into new, resolved, changed, at a milestone (3, 7, 14, 30, 60, or 90 days), and quiet. Headline numbers are compared with the last brief and with the same day last week, and real moves are marked notable.
+
+On a normal day the model only sees today's activity and what moved. It can't repeat standing totals because it never receives them. Mondays, and the very first brief, get the full roundup. Staff itself lists every quiet open item at the bottom, grouped with how long each has been open, so nothing is dropped just because the model never saw it.
+
+Later that morning I added a switch so I can turn the brief off, isolated scheduled tasks so one failing job can't block the others, and an index on `activity_log`. The brief also gained a general manager on copy.
+
+## Needs attention gets a Live mode
+
+A separate commit added a Live mode to the Needs attention tray, per desk. Logistics gets its own list, Sales sees every upcoming event, pay reviews show on Payroll only, and nothing ages out on a timer. Live shows who is on the site, heads-ups (red on every desk, amber on a person's own), and today's work counted per kind. It updates in place without redrawing under a mouse press, which was the annoying failure of the first draft. Someone who works more than one desk can switch the panel to every desk, stored as a per-device cookie the server reads.
+
+## Comms stops needing the Staff API
+
+The biggest architectural change came at 10 PM. Comms previously relied on the Staff API, its database, and a legacy sync to know who people were. Now Staff answers Comms directly at `/api/comms/me`, `/staff`, and `/event-crews`, asked with the person's own Staff session. Staff ids are written as stable UUIDs.
+
+The browser's Staff session cookie is now the Comms sign-in. There's no second session to open, renew, or revoke. Impersonation gives the session a new id, so Comms sees the impersonated person. Signing out or a suspension ends Comms at its next check.
+
+The follow-up commits were all edge cases of that trust boundary:
+
+- A lead spot on an unpublished or cancelled event no longer makes crew a lead in Comms.
+- `/api/comms/event-crews` reads the account's current role, so someone demoted mid-session loses access to office or Lead events immediately.
+- Comms grants for crew contact and website help now expire by Staff's own active-override rule, in local time, instead of five or six hours early.
+- `HttpTransport` accepts a base path so Comms can live at `/comms` on Staff's own address, and never accepts one that climbs.
+
+The deploy story merged too. A single script builds `commsd` with its own Go toolchain, and the release runner restarts it when a release goes live. `apps/api` stays untouched for the later API swap. I also rewrote the go-live plan with my own to-dos first, since the plan is what I'll actually follow.
+
+## Swapping the transcriber
+
+Earlier in the day, optional transcripts landed for Comms meetings and hiring interviews: a hidden transcriber joins the LiveKit room, stores speaker-attributed lines, lets hosts opt in, and gives hiring owners permission-controlled access. Late that night I replaced the first model, Moonshine small streaming at 136 MB, with Whistle at 17 MB, pinned and checksummed.
+
+The design changed with it. Each person's line ends when they pause (0.7 seconds of quiet, or 20 seconds), then is transcribed in one pass, biased toward the names of people in the call. A mute or network gap ends the line and timing restarts from the audio after it. The cost dropped from about one core and 380 to 750 MB to roughly a twentieth of a core per second of speech and about 90 MB, with a line arriving about 0.8 seconds after the pause. It runs offline after a `--download` step, with usage reporting switched off. The deploy step builds a pinned Python 3.12 environment for it and fetches the pinned LiveKit release.
+
+## Quadgen: opt-in quality, free speed
+
+The quadgen commit was a big overnight run (79 files). Quality work is opt-in and off by default: `--finish-quality` regularizes rows, fits the source surface both ways, chooses triangle splits, and repairs folds and contacts locally. The Blender add-on gained a "Refine quad quality" action that passes the flag.
+
+Speed work stayed on the default path with a strict rule: output must be byte-identical to the base. It was checked on 14 whole-run pairs. Skipping inactive density channels, reusing curvature neighbourhoods, and balancing row blocks in the Gram product made that product 1.2 to 2.6 times faster with the same bytes. The suite passed in one process with 969 tests (110 skipped) and the native crate's 17 Rust tests. An earlier commit added budget-aware GPU bake bands, portable UV flatten workers, and fold reporting from saved meshes.
+
+## Also that day
+
+- Borderfell: added a written style guide, refreshed asset checksums, and trained Conquest doctrine thresholds with paired GPU and exact matches.
+- Staff: put My spots and Check in back in the top bar, showed whole event names on the desktop calendar, and renamed the phone layout back to Mobile desktop.
+- Mobile: event crew chat support landed across Staff and Comms (122 files), and Expo packages moved to the SDK's current patch versions.
+- Activity feed now logs account closures and attendance records, and office members can cover unattended hiring interviews.

@@ -1,0 +1,56 @@
+---
+title: "Merging a 36-Lane Blast and Making Borderfell's AI Fog-Honest"
+date: "2026-12-01"
+excerpt: "122 Borderfell commits: an AI that only reads what it has seen, razing by blows only, a re-taken golden replay, and four releases (0.10 to 0.13) in one day."
+tags: ["Godot", "C#", "Game AI", "Rust", "3D Graphics"]
+author: "Ryan Dashwood"
+---
+Borderfell's AI was cheating, and the replay golden file was the proof I couldn't argue with. Its war target and sea raids were reading rival positions the AI had never actually seen. A bot that knows where your army is without scouting feels psychic, and in a game about reading greed and fear, that ruins the premise.
+
+The fix was one thread in a day of 122 commits. Most of them were merges from a parallel "blast" of 36 lane branches, so the story is as much about landing that many changes safely as it's about any single bug.
+
+## What a lane blast looks like
+
+I split a large cleanup into lanes, each a short-lived branch with one narrow job. The names in the merge log tell the shape: `w2-brain-sight`, `w2-core-orders`, `w2-card-works`, `w3-clan-fall`, `w3-gpu-seat`, `w3-dead-knobs`, `w3-teams-2v2`, `w4-dead-members`, plus smaller ones for fog visuals, water bridges and the deer. The `w` prefix is a wave, so wave 2 lanes could run side by side and wave 3 lanes depended on what wave 2 landed.
+
+Merge commits show up as zero-file, zero-line entries in the log, which is why the day looks bigger than it is. The real work was in the small commits between them, many under 30 changed lines. Small diffs are the point. Each one states a single rule and the code that enforces it.
+
+After the merges, one commit re-took the golden file for all four deterministic matches (164 lines added, 142 removed). Maps and the deterministic math library were unchanged, so the digest moved only because behavior changed on purpose. I then bumped `Replay.Version` to 256, noting that replays re-run the AI, so any old replay would otherwise desync.
+
+## Making the AI fog-honest
+
+The principle is simple: the AI's decisions must read the same fog-limited view a human gets. Three places broke it.
+
+- The contact watchtower: counted every rival region next to its land. It now counts one only once the Brain has seen it, weighted by the rival soldiers it saw there (a value called Heat).
+- War target and sea raids: read ground truth. Both now read what the AI has seen.
+- The raid target pick chose a rival workplace by its true head count. Riders now ride to the workplace they have seen taking the most hands, as last seen.
+
+A related fix covered the end of a clan. When a clan falls but its team plays on, `UpdateVisibility` now goes team by team over every clan except the Dead, so the fallen player's teammates keep their shared sight instead of losing it.
+
+The rule I leaned on throughout is that a defensive or offensive read should take the same inputs as the core's own readers (`RivalDist`, `Heat_`). A second, private way to compute the same thing is where honesty leaks.
+
+## Razing only by blows
+
+A smaller but nastier bug: `RemoveBuilding` and `SeatFell` ran plunder, store spill, and the night's razed count for every building removed, reading only `LastHitBy`. A blow sets that field and nothing clears it. Demolishing a house that had once been struck laid half its price down as plunder for a rival who had long since left.
+
+Now only a building brought down by blows counts. One pulled down, cancelled, moved, faded as a ruin, or lost with its clan gives no plunder, spills no store, and doesn't appear in the razed tally. The same pass fixed a Continue bug: Save and Quit now keeps the match's deed counters (what was lost, seized and carried home), so a region lost before the save still costs the Unbroken deed after loading.
+
+## Performance and nav mesh work
+
+Two changes were about not doing work on the hot path.
+
+The nav mesh used to clear its whole grid on every frame in which a building came or went on a client's mirror. It now forgets the footprints at once and clears cells only at the next search that actually weighs a building. A related fix made building room identical however the building arrived: a footprint that appears or vanishes re-weighs the whole square of cells it measures against every nearby footprint.
+
+Minute checkpoints also moved off the main thread. `Game.QueueCheckpoint` runs `Codec.Encode` and Brotli compression on the thread pool after `Snapshot.Capture`, then lays finished entries down in tick order. Capture has to stay on the sim thread because it reads live state. Encoding and compression don't, and they were the part that stalled frames.
+
+## Four releases before dinner
+
+Release notes became their own rhythm. 0.10 prep refreshed `assets.sha256` and removed a settled handoff doc. 0.11 (30 files, 2,224 added lines) brought a custom boot splash, intro preload, a polite audio mix, a circular fog-of-war fade, war map and Space hotkeys, and a new `VoiceMemo.cs` of about 700 lines. 0.12 threaded the title preload, muted the live rehearsal, warmed up the dawn Sun and Moon shaders, and added a launch progress bar. 0.13 raised the default volume to 40%, ducked sound effects only in menus, and fixed mid-match freezes. I also fixed `publish.sh` by passing `--include-references false` to `dotnet sln add`, which cured a duplicate `Emberhold.Sim.csproj` error on the .NET 11 SDK.
+
+Smaller visual commits included deer herds modeled on Age of Empires IV (a loose herd grazing around a glade, each deer on its own cycle of head down, looking up, a few slow steps), rings on the water when units wade a ford or rain falls, and shade drifting past the map edge so highlands never read as a flat band.
+
+## Also that day
+
+**Asset Studio.** Three commits on SurfaceForge, the training-data side of the wearable-armor work. Visual audits of imported meshes exposed defects that numeric clearance checks passed with 0.00% body penetration: rigid scaling swallowed slim characters' heads in collars and inflated waists into barrels. The fix in `ingest_imports.py` replaced rigid scaling with watertight exterior-flood collision meshes, constrained anatomical segmentation, a neck-ceiling clamp, and per-slice contour wrapping. A later commit added `build_catalogue.py` (734 lines) and a `meshy_pipeline.py` for the training catalogue.
+
+**Plexa.** I added a Nanite-style GPU cluster-LOD 3D model previewer to the Rust app: `cluster.rs` and `gpu.rs` at roughly 1,500 lines each, WGSL shaders for culling, grid, ambient occlusion and mesh shading, a software fallback, and a cache. A second commit hardened it with lazy mesh loading, tighter memory use, and a transport limit, because a previewer that can pull a huge mesh over the wire without bounds is a liability.

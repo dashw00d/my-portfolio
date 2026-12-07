@@ -1,0 +1,82 @@
+---
+title: "Deleting Dead Code Safely: Splitting a 2,523-Line app.js and Pruning a Laravel Monorepo"
+date: "2026-09-26"
+excerpt: "A night of evidence-first deletion removed thousands of lines from a Laravel 12 monorepo, while Borderfell grew undead that smother fires and a Fimbulwinter."
+tags: ["Refactoring", "Laravel", "JavaScript", "Godot", "Astro"]
+author: "Ryan Dashwood"
+---
+Deleting code is the one kind of change where being wrong is silent. Nothing fails when you remove a method, until the day someone reaches the page that called it. So when I spent the first four hours of 2026-09-26 removing thousands of lines from the Austin's Elite monorepo, the real work wasn't the deleting. It was the evidence I attached to every removal.
+
+The day was enormous by commit count: 329 in total, 226 of them on Austin's Elite, 86 on Borderfell, 14 on Fiction Codec, and 3 on this site. Most were small. The pattern across all of them was the same, though: prove the thing is unused or unchanged, then act.
+
+## Deleting with receipts
+
+The first commit of the day removed a finished set of one-time migration scripts, twelve files and 1,646 lines. The Staff app had run on SQLite since an earlier cutover, and the scripts that performed that move were still sitting in the repo with status notes from the year before.
+
+The commit message did something I now insist on. It listed the evidence: a repo-wide search for each script name found only other files inside the same folder. It also listed what must stay, and why:
+
+- The schema creation script stays, because the lab and CI seed scripts build every database with it and a CI test reads it.
+- The services those scripts used stay, because a tune-up job and CI tests still call them.
+
+Without the second list, a cleanup is just a guess about the first one.
+
+The same method ran through the next commits. Controller actions that no route reaches came out in an 18 file commit that removed 1,314 lines. The reasoning was explicit: the routes file is the only route file the app has, and these public methods had no route and no caller outside their own dead code. Several were legacy dispatchers that routed on an action string, and only one such dispatcher is still used.
+
+One finding made the point better than any argument. A removed user action called a template that no longer exists, so reaching it would have been a fatal error. A removed swap action rendered a view that doesn't exist. Code like that isn't an asset waiting to be needed. It's a trap with a long fuse.
+
+The rest of the early morning followed the same shape:
+
+- Five helper classes nothing uses, and seven form components that existed only as registrations.
+- A legacy adapter trimmed to the three wrappers still called.
+- A build toolchain dropped (about 10,600 lines removed, mostly from a lock file) by declaring the one tool actually needed.
+- 47 model, enum, filter and service methods that nothing calls, 682 lines gone in one commit.
+- Debug logging that wrote session ids was stopped entirely.
+
+That last one isn't cleanup. It's a small security fix I found while reading, and I'd rather list it plainly than hide it among style commits.
+
+## Splitting a 2,523-line file without changing behavior
+
+The front-end entry file had grown to 2,523 lines mixing framework setup, page-navigation config, event forms, geofencing, file uploads, the sidebar, zoom and theme handling, navigation and toasts. I split it into 15 focused modules, with the entry file reduced to an ordered list of imports. The commit is labeled refactor only: no statement was edited.
+
+Proving that was the interesting problem, and the method generalizes.
+
+1. Order is behavior: ES modules run their bodies when imported. Every top-level statement moved in its original order, and the entry file imports the modules in that same order, so setup still runs in sequence.
+2. Libraries that initialize on load go first: The reactive framework, then the page-update library, are imported at the top, just as the old import list made them run.
+3. A sensitive block stays byte-identical: The mobile menu code is the original 6,904 bytes, byte for byte, because that block has an incident document behind it. A header comment points at the incident.
+4. Compare the bundles: I built unminified bundles of old and new and compared them. The 128 top-level statements with side effects, such as compilers, listeners, window assignments and library setup, run in identical order. The rest are class and function definitions that moved, plus the bundler's renumbering.
+
+Moving code and editing code in the same commit is how refactors hide bugs. Here the diff was 2,571 lines added and 2,521 removed, almost a perfect mirror, which is exactly what a pure move looks like.
+
+## Smaller fixes found while reading
+
+Reading that much code turns up real bugs, and the day logged several as separate commits so they could be reverted independently. SMS check-in crashed on events that had a pay status. Server validation messages were rendered as HTML and now print as text, and a note records that form components print their attributes unescaped. Narrow screens and large text no longer widen pages. Five redirects pointed at a missing dashboard route and now point at real pages.
+
+Mid-afternoon the work turned to product again. Applicants can now be added by name and source with a note on who is already handling them. Onboarding opens from the link alone, and new hires can create their account first. Interviewers get an email and a banner when a Zoom interview is booked or about to start. A final pass made the boxes that matter impossible to skim past.
+
+## The dead get smarter in Borderfell
+
+Borderfell, the Godot and C# territory RTS, got 86 commits of its own, and the early-morning ones are the clearest. The new enemy types are designed around the game's central rule: holding land in the dark.
+
+From the fourth night, a Mist-Walker walks to the nearest burning fire. The region it stands in gives no light, except the Great Hearth's own, so the dead there stop burning and the land slips. From the fifth night, a Grave-Caller raises whoever falls near her as a draugr, with a cap of six. Both are procedural models with their own animation, a mist aura, a grave lantern, a green witch bolt, a guttering fire where the mist stands, new icons and new sounds. The night tooltip and How to Play name them, and the replay version moved to 22.
+
+Two details matter more than the visuals. The Great Hearth is exempt from the light rule, so the mist can't trivially end the game. And the Grave-Caller has a hard cap, so a long night can't spiral into an unbounded horde. Both are rules written down before the content shipped.
+
+Later work in the same arc:
+
+- A lore tree with three branches, tiers by night, each lore dearer than the last.
+- Fimbulwinter, a great winter that falls for the last three nights, with its own glyph and loading tips.
+- A paler, grave-green body and full rim glow for the dead, so a horde stands out on dark or blood-red ground.
+- A clickable counsel, so the advice can simply be carried out.
+- Temporal anti-aliasing as a High quality setting, on by default, because spears, bows, rails, grass and rain thinner than a pixel shimmered badly.
+
+The small commits mattered too. A survival goal now counts nights endured so it doesn't read one behind the day dial, and unit plurals got fixed (it was "Spearmans").
+
+## Also that day
+
+**dashwood.net** gained a `/games/` page for four one-minute gameplay trailers: a cross-cut hero reel, one chapter per game with its own font and an accent wash that follows the chapter in view, hover previews, and a theater player with play-all. The videos are AV1 with H.264 fallbacks and aren't in git. The media folder is gitignored and synced to the server's shared directory, which each release links back in. A follow-up switched to 8-bit AV1 with a safety net, and another versioned media in file names instead of query strings, which caches better. A trailer-driven fix pass on Borderfell shipped the same evening: hits flash in the body's own color so the Herald no longer strobes into a white ghost, and the Blood Moon turns the land crimson instead of sunset orange.
+
+**Fiction Codec** was probes and ledgers. The restart-recovery leg showed a conversation killed mid-turn resumes with the same job and no resubmission. It also exposed a real gap: an orphaned running generation row blocks its scene forever. That's recorded as a defect, not fixed that day, with zero paid inference spent proving it.
+
+## What I'd repeat
+
+Write the evidence into the commit message. A reviewer, or me in six months, can then check the claim instead of trusting it. For moves, keep them pure. For cuts, say what stays and why.

@@ -1,0 +1,58 @@
+---
+title: "Borderfell clarity pass, a GPU fog bake, and the road to release 0.1"
+date: "2026-10-20"
+excerpt: "153 commits: a HUD that holds still, beaches and docks in the AI, a fog bake that cut region reveals from 2-5 ms to 0.2 ms, and a launcher plus release pipeline."
+tags: ["Godot", "C#", "Game Dev", "Shaders", "UI Design", "Release Engineering"]
+author: "Ryan Dashwood"
+---
+At the first think of every coastal match, no AI start had room to build a dock. That was the bug that began Tuesday on Borderfell, and it was a side effect of a map change I had made hours earlier. A laid-out home had become a plateau over the sea, and a dock stands on a low shore only, so every greedy opener fell back to the safe line. The day went on to 153 commits on one repo, and most of them were about one question: can a new player read this game at a glance?
+
+## Docks, beaches and a quiet side effect
+
+The map rule was simple to state. A beach lies at the sea's level only, a coastal home gets its own beach where its wall allows (`WorldMap.HomeBeaches`), and a dock stands on a low shore only. The first half was right for players, who no longer saw piers hanging off cliffs. The second half silently disabled the AI's greedy opening.
+
+The fix was `Autoplayer.DockClaim`, which finds a region beside the clan's land on a low shore of the water, normally the home's beach. `PickLine` and `NavalBody` count it, and the greedy opener claims it before building the dock. On vale seeds 3 and 5, forced greedy, both clans claimed the beach and docked at 1:15 to 1:17, which is where they used to dock at home. Seed 7 has no beach, with its nearest low shore two regions out, so it correctly opens safe. Half of the coastal two-clan maps have a home beach; in the seeds 1 to 12 sample, a third of fjords starts do (4 of 12).
+
+The GPU ship checks needed the same awareness. `ShipsCheck.Dock` now falls back to `ShipStage.MakeDock`, the nearest low shore claimed with the land between, where neither home nor its first ring has a plot. That covers the training map (fjords seed 200), and the ship and landing checks pass. I added `CoastTiersTests.GreedyLineDocksOnItsHomeBeach` and `StagedDocksFindALowShore`. The harbor market got the same rule later in the morning: it stands on a low shore only, and a map with no fair low shore trades at its land market. Golden hashes moved for map generation and coastal openings, so I re-took them on the night pass instead of mixing them into the feature commit.
+
+## A HUD that holds still
+
+Most of the day was look-and-feel work in a long clarity session, merged branch by branch. I wrote down what each change was for, because "polish" is easy to do badly.
+
+- **Fixed slots on the top bar.** Goods sit in fixed slots in groups with rules between, as in Northgard, so nothing slides as rates come and go. The bar also keeps room from the start for food's flow and every rate. Food's rate is now one number in green or red, in terms of less eaten, because the old pair of figures (plus 31, minus 29) made me subtract in my head.
+- **Owned land reads at a glance.** Each clan's border became a bold band of its colour with a white core, a dark contact line, a soft inward glow and white dashes. A cliff border eases round its corners instead of ending in a hard step.
+- **Calm land, loud units.** The ground's painted detail and normal grain were eased, meadow became a calm mid green, forest floor and marsh darker, beaches the palest. Every villager job got its own tunic colour and tool, then headgear: a straw hat on the farmer, a leather cap on the miner, a fur hood and quiver on the hunter. A later pass kept worker clothes away from clan colours, so a clan-blue flash no longer appears where they dig.
+- **Selection.** Selecting a unit outlines every unit of its kind in white, with the selected one in blue. This is a mask camera layer: the unit shader writes coverage, selection and depth, and `unit_outline.gdshader` grows the shapes into a line outside them, hidden where something nearer stands. The ink outline got heavier too: 1.2 px on the side facing the key light and 3 px on the far side, with edges taken from the depth's second difference so slopes do not scribble.
+- **One layout at every window size.** The default interface size is 100% everywhere, with no type lifted for a small window. At 720p the HUD is 1080p's picture scaled.
+
+One bug from this work is worth keeping. A villager's unit card, at exactly its own height, showed a scrollbar because of pixel rounding. The scrollbar widened the card, which unwrapped a line, which hid the bar, and the loop repeated until the message queue filled and the game crashed. The fix rounds the height up, turns the vertical bar off while the card fits, and lets a card taller than its room widen one step at a time.
+
+The minimap also changed. It now frames the land the player knows, starting with the home filling it and easing wider as the map is explored, and it pins rune stones, pings and the Wild Hunt's lane to its edge with an arrow when they lie past the frame.
+
+## Finding a region should cost nothing
+
+The one real performance win came from something I said aloud: the game should have the full map already and be set up to reveal any tile, and doing so should cost almost nothing. The old design worked out a whole-map field again on each find (the shroud's depth about 30 ms, the war map's fog about 90 ms on workers) and uploaded it whole. A region found cost the main thread 2 to 5 ms, and the first refresh was a 139 ms hitch.
+
+The new `RegionField` lays the regions on the shroud's one-metre grid once per match, so each region's state is a single texel. A new shader, `region_bake.gdshader`, paints the shroud's depth, the war map's and minimap's fog, and the clans' land from that texture on the GPU. Now a find costs about 0.2 ms on the main thread, the first refresh 3 ms, and 1 to 2 ms on a worker. It adds 0.5 s under the loading card. `CartoMap.cs` dropped from about 380 lines of work to a thin client and `FogOfWar.cs` lost nearly 290 lines.
+
+There are known differences, and I wrote them down: the war map's known sea along an unknown coast reaches a little further and ends in a ragged line, the fog's edge is a smooth ramp of `fog_of_war.map_soft` (6 m), and a reveal while the shroud still rolls back waits for it, up to 0.9 s. A `FogCost` log shows FOGCOST lines while the game API's frames verb is watching, so the next regression has a number to point at.
+
+## Scouts you can see, hints you can follow
+
+The scout rework from the day before got a UI. A ring over a revealing scout's head fills as the region it looks at comes clear. A roaming scout takes the unknown region that costs it least, and looks at two at once where a border's corner shows both. The war map lets me set a scout's goal by picking the scout and clicking a region. In `eye trails --clan` the .txt now writes each scout's doing: runs of seconds walking to look, looking, stood unable to see, keeping watch at night.
+
+For new players there were food hints, a card under the food chip when the clan starves, when stores run out within 90 s, or when idle villagers stand by while food is short. First-play hints show one small card with the next step and why: a scout, a house, a claim, a woodcutter, a farm or hunter's camp, then the market and an army. Picking a region of ours opens the build menu with the suiting buildings marked, and the rules are asked why. All the yellow marks beat with one attention pulse. Walls can now be placed with no gate, and demolishing within the first 30 s of an order gives everything back.
+
+## Release 0.1
+
+The front end was rebuilt in one large commit (128 files, +10,964/-3,470): title, menu, multiplayer UI, branding, UI sounds, and an Avalonia launcher with patch, publish and server tools. The launcher asks for a newer release when Play is pressed; an update shows UPDATE instead of starting, and with no answer within 6 s the installed game starts. I also wrote `docs/release.md`.
+
+The first real export exposed a bad assumption. `publish.sh` now makes `Emberhold.sln` in its clone, because without one Godot's .NET export left out the game's code and runtime and crashed at its first frame. It checks each export holds `data_Emberhold_*/Emberhold.dll`, and exports on release templates built from my patched engine source. Engine patch 0030 binds `RenderingServer.instance_get_source_state` in release builds, since GodotSharp looks up every method when a class loads and the debug-only bind took RenderingServer down. The site's hero loop, four clips and six stills were re-filmed on the day's build, so the raid replaced the landing still; two scenes miss one expected beat under today's rules, which I noted.
+
+## Also that day
+
+- Snow trails in the terrain shader (`SnowTrail`, track life 180 s), replacing `TrackView`.
+- Multiplayer: server rooms on a seat model (AI with team and clan, Open, Closed), a ping button and hold-to-ping key, and an ally's name opening their gift dialog.
+- Buildings show an icon plate above them, with a card when the pointer rests on one, and a site card has "Send a builder".
+- Villagers are named by job everywhere, and the Great Hearth and halls got a fire cookie light.
+- Fishing: grounds by a stream's lake count in the calculator and the GPU model as in the game, and a fisher faces the water.

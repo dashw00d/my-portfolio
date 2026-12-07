@@ -1,0 +1,77 @@
+---
+title: "Building the REA Recovery Engine in One Night With a Ghidra-First Pipeline"
+date: "2026-12-02"
+excerpt: "A zero-dependency Python harness went from empty repo to a Ghidra-first, N-way parallel decompilation scheduler with a test suite in 15 commits."
+tags: ["Python", "Reverse Engineering", "Ghidra", "Automation", "Laravel"]
+author: "Ryan Dashwood"
+---
+The REA recovery engine didn't exist at 10 PM. By midnight it had a scheduler, a prompt generator, two analysis backends, an installer that downloads Ghidra with strict checksums, and a test suite bigger than some of the modules it covers. That was 15 commits in about ninety minutes, and the interesting part is how the design changed halfway through.
+
+The goal is narrow: take a shipped application build, break it into a campaign of recovery prompts, and run those prompts in parallel through agent sessions without babysitting them. Everything else on the day was smaller, but it was real work, so it gets its own section below.
+
+## The first cut: a prompt campaign runner
+
+The opening commit (14 files, 1,764 added lines) was a share kit. `generate_prompts.py` reads a build dropped into `original/` and writes tailored prompts. `run_rea_prompt.py` sends one prompt through either Antigravity (`agy`) or Claude Code. `prompt_status.py` tracks which prompts are pending, running, or finished, and `crank_recovery.py` loops over the campaign. `install_rea.py` plus a PowerShell twin installs the REA package and registers its MCP server, so the same kit works on Windows.
+
+The README was explicit that the zip ships empty of any real product. You supply your own build. I wanted that boundary clear from the first commit, because the harness is only useful if it stays a neutral tool.
+
+A flat list of prompts runs out of steam fast. Some prompts depend on the output of others, and some should never run at the same time as others. So the next 25 minutes were a rewrite of the runtime.
+
+## From a loop to an event-driven scheduler
+
+Four commits landed in a four-minute window around 22:51: a `HopperDaemon`, a non-blocking runner, a `recovery_core` package (runtime, prompts, state, knowledge), and a scheduler. The scheduler is event-driven rather than polling, handles multiple providers, batches work, respects a DAG of dependencies, and has a circuit breaker.
+
+The circuit breaker earns its place because agent CLIs fail in correlated ways. If a provider is rate limited or logged out, the next forty prompts will fail the same way. Tripping a breaker and shifting load to the other provider beats burning through the queue.
+
+The prompt generator got the same treatment. It became multi-archetype and sharded, producing a wave and lane manifest instead of one flat file. Waves are ordered stages, lanes are independent work inside a stage. That shape is what lets the DAG do its job: everything in a lane can run concurrently, and a wave only opens when the previous one has passed its gate.
+
+That one generator commit added 4,991 lines and removed 335, which tells you how much of the first version was a placeholder.
+
+## Letting a verifier find eight bugs
+
+At 23:18 I ran a verifier pass over the new code and fixed what it found in one commit: eight audit bugs across five files, 180 lines added. I'd rather find those at 23:18 than after a six-hour campaign dies at hour four.
+
+Right after that came a test commit with 3,012 added lines across seven files. It mixes plain `unittest` cases with subprocess integration tests that launch the real scripts. Subprocess tests matter here because most of the risk is in how the pieces talk to each other: exit codes, status files, and what happens when a runner is killed mid-prompt.
+
+## Why I switched to Ghidra first
+
+The initial analysis backend was Hopper. It works, but it's a licensed GUI-oriented tool, and parallelism is awkward. Ghidra is scriptable headless, free, and happy to run several decompilations side by side. The REA 7.0.0 line wants Ghidra 12.2 or newer, which also needs JDK 25.
+
+Four commits turned that into the default:
+
+1. Runtime discovery for Ghidra 12.2+ and JDK 25, plus a decompile lane and grading.
+2. A prompt generator rewrite (625 added, 364 removed) so prompts start with parallel decompile work.
+3. N-way parallel Ghidra scheduling with a checkpoint gate.
+4. `install_ghidra.py`, the largest single file of the night at 1,550 lines.
+
+Hopper stays as an automatic fallback. If Ghidra isn't available, the daemon falls back rather than failing the campaign.
+
+## The checkpoint gate
+
+Parallel decompilation is cheap to start and expensive to get wrong. If ten prompts all decompile the same binary region and one of them corrupts shared state, the other nine are wasted. The checkpoint gate holds back the next stage until the earlier results are good enough to build on.
+
+The gate is smart rather than strict. A strict barrier would stall a whole wave on one slow prompt. The smart version lets the scheduler proceed once enough of a lane has been graded as usable, which keeps throughput up without letting low-quality output leak forward. A later audit commit fixed four integration bugs in this area, touching four files with 41 added lines. They were small fixes, but they were the kind that only show up when two subsystems meet.
+
+## Installing Ghidra without trusting the network
+
+`install_ghidra.py` is pure Python 3 stdlib and runs on Linux, macOS, and Windows. A few decisions in it are worth spelling out.
+
+- Checksums fail closed: It queries the official release listing, streams the download with progress, and verifies SHA-256. A missing or mismatched checksum aborts. It also cross-checks the release notes against the asset digest.
+- Atomic installs: It extracts into a staging directory on the target filesystem, validates `Ghidra/application.properties` and the native decompiler, then swaps into place. A half-extracted install never looks like a good one.
+- Executable bits survive: `support/analyzeHeadless` and the native `decompile` binary keep their POSIX permissions through extraction.
+- No sudo: It reuses an existing JDK 25 if found, or installs Temurin 25 into a user directory.
+- Staged rollout: `--skip-rea-config` stages Ghidra and the JDK only, and `--configure-only` flips the REA and MCP configs later. That mattered because Hopper was still live on the machine.
+
+The configure step writes explicit provider settings (`REA_ANALYSIS_PROVIDER=ghidra`, install and Java paths, and a ten-minute startup timeout) and then verifies with `rea doctor --provider ghidra --json`. Ghidra's first headless start is slow, so the generous timeout is deliberate.
+
+The day closed with a docs commit and a final test expansion of 1,793 added lines covering the Ghidra-first path, the parallel checkpoint gate, and the installer.
+
+## Also that day
+
+**Austin's Elite.** Four commits on the Laravel 12 Staff app. Staff can now edit submitted event hours before the payroll cutoff, with a live duration preview. I enriched the Pay Calendar day modal by pulling the row-building logic out of `PayrollCalendarController` into a new `PayrollDaySheet` service, backed by a 181-line test file. The Needs attention button also stopped showing a useless `99+`. It now shows a `+N` signal driven by a new `AttentionSeenState` service, and a follow-up keeps the button red for as long as any emergency is active. Signature sign-offs and the Bulwark 1.22.1 upgrade notes rounded it out.
+
+**ereader-drop.** A new project: a passcode-protected book drop webapp with a zero-dependency Node server, plus a KOReader plugin (`dashwoodsync.koplugin`) for syncing to my e-reader. The first commit was 2,038 lines. Two small follow-ups added a `.env` fallback loader for supervised startup and resolved symlinks in the CLI entrypoint check, both the sort of thing you only discover when running under a process supervisor.
+
+**Borderfell.** One large commit (118 files) chasing a voice memo freeze, menu shader hitches, and frame rate. The most telling diff was a single config value. `System.GC.ConserveMemory` was at 7, which turned roughly 70% of collections into blocking Gen2 passes (30 of them in three minutes). Dropping it to 3 keeps the heap tidy without the stop-the-world stutter. The cloud shadow shader also got an early `discard` for sky pixels and nested guards so it skips work when clouds are absent.
+
+**Plexa.** Fixed project tab creation and closing, made project operations optimistic, and isolated new session conversations. On Linux, the folder picker fallback now treats a dialog that stayed open at least 150ms as a user cancel, rather than an error.

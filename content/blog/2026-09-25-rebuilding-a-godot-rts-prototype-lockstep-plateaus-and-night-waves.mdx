@@ -1,0 +1,83 @@
+---
+title: "Rebuilding a Godot RTS Prototype in a Day: Lockstep, Plateaus and Night Waves"
+date: "2026-09-25"
+excerpt: "Borderfell went from a clone prototype to a full RTS in one 845-file commit, then 60 more commits of terrain, sagas, sound and a performance pass."
+tags: ["Godot", "C#", "Game Dev", "RTS", "Fiction Codec"]
+author: "Ryan Dashwood"
+---
+The prototype was a Northgard clone, and it felt like one. A clone teaches you what the genre does, but it doesn't give you a reason for your own game to exist. On 2026-09-25 I stripped it for parts and rebuilt Borderfell around a single idea: land is the bet, and holding it in the dark is expensive.
+
+The rebuild landed as one enormous commit, 845 files with 44,556 lines added and 8,384 removed. The commit message called the new build Emberhold, a name from the rebuild itself. Sixty-three more commits followed over the same day, most of them small and all of them feeling out what that commit had just made possible.
+
+## What the rebuild committed to
+
+A commit that large needs a spine, and the spine here is determinism. The simulation is a 20 Hz lockstep, which means every machine runs the same ticks from the same inputs and nothing is allowed to depend on frame timing.
+
+Everything else hangs off that choice:
+
+- Regions with grip: Each region holds a grip value that decays in the dark, under enemy pressure, or when cut off from supply.
+- Day and night: Nights bring undead waves, Blood Moons, and eventually the Herald of Hel.
+- Five clans: champions, veterancy, a rune stone victory, and AI rivals that follow per-clan doctrines.
+- Valleys: Five biomes (Green Vale, Frozen Fjords, Stone Highlands, Deepwood, Hel's Mires), with plateau terrain where regions sit on height tiers joined by ramps and blocked by cliffs.
+- Modes and networking: Co-op campaign, skirmish, watch mode, 1v1 and team versus over ENet or Steam, with rejoin, spectators, quick match, pause and replays with seeking.
+
+Lockstep also made the test story cheap. The commit shipped unit and integration tests, networking tests, smoke runs, balance bots and an export check. Later in the day a test asserted that an AI war in the highlands is deterministic over 3,000 ticks, which is exactly the property the whole architecture depends on.
+
+## Height changes everything
+
+Terrain was the next hour. Sheer cliffs and high ground came first, along with a faster terrain build. Then came a run of fixes for movement around cliffs, ramp markers, and a valley setting that works everywhere.
+
+The interesting follow-through was chapter design. Chapter V, The High Passes, starts the player on the valley floor below ten plateaus. Thunderstorms are forced on nights 2 and 5, and the goal is to hold four regions on the high ground at the last dawn. That needed a new `heights` objective judged at the dawn, like the existing hold objective.
+
+Making that work generalized a few things:
+
+- Chapters can set a valley and force omens through `GameRules.forced_omens`.
+- Campaign configs carry the valley in solo and co-op, and the sky takes the valley's air.
+- The AI prefers higher ground a little when claiming land, through a `height_bias`.
+- The balance bot plays each chapter to its own goal: heights, hold, or destroy.
+
+One bug came out of that commit that I'm glad I caught early. A mission's survive goal was showing as met when a rival outlived the players, because `Sim.outcome` reporting VICTORY means someone won, not that the player did. The balance harness now reads results against the player's team. Rival wins no longer read as victories.
+
+## Readability is a feature
+
+A lot of the day was making the simulation legible, because a deterministic game with unreadable state is just a spreadsheet with weather.
+
+Smaller changes added up. Gold selection rings replaced the player's border blue. Build buttons show their price. Lightning became tapering and forked, with a scorch where it lands. Units show through roofs and pines as a faint silhouette, drawn with the stencil buffer so units in plain sight aren't frosted. Nights became readable and borders level, and numbers got labels.
+
+The versus mode got a rune clock under the dial: one pip per stone in its holder's color, and while a team holds a majority, a draining bar and countdown, spectators included. Sudden death shows endless night on the dial and counts the Heralds, and each Herald rises at the edge behind the hearth it hunts.
+
+The saga system is the part I'm happiest with. Every match now tells its saga, and the chronicle pins heroes, first barrows and storm nights. It remembers land seized, land lost to the dark, and hard nights, and a skald names each day's omen. Late in the day the game started explaining itself: grip causes and forecasts, night warnings (which are also spoken), dawn reports, and workplaces that say why they make what they make. A counsel line names the one thing most worth doing now.
+
+## Performance and the tooling guard
+
+Late in the day two performance commits went in. Terrain was split into chunks so the GPU draws half as much, and grass and props were placed in patches the camera can cull. A pathfinding change made paths three times cheaper earlier in the day, and walkability skips cliff geometry in regions that have no cliffs.
+
+A quieter commit matters for trust in my own data: tooling runs never touch the player's progress, replays or save. A balance bot that wins games must not write those wins into a real profile. A test now asserts that tooling flags keep a bot's wins and replays out of player data. A review commit then made replays safe from tests and kept the finale open.
+
+I closed the day with sound: claws, heavy blows, and two or three takes each for bow shots, arrow hits, deaths and building hits, plus a war horn when a Herald rises. Audio pools a sound's recorded takes with its variants, and the procedural fallback drops out once recorded ones exist. A balance pass from a depth review also landed: archers worth their price, towers needing a watchman, and clans that matter.
+
+Replay versions advanced with each of these changes, to 8 and then 13 over the day. Bumping the version is the honest move, and a replays screen now explains and can clear replays from older versions.
+
+## Also that day
+
+**Fiction Codec** had a dialog bug worth writing down. The backups dialog closed whenever a file chooser was cancelled. The cause was that a native `cancel` event fired by a dismissed file input bubbles up to the enclosing dialog. The fix is a tiny guard:
+
+```ts
+export function isDialogsOwnCancel(event: { target: unknown; currentTarget: unknown }): boolean {
+  return event.target === event.currentTarget;
+}
+```
+
+Only the dialog's own cancel, from Escape or a backdrop click, closes it now. I also fixed a stopped line that read "Stopped after for" so it now says "Stopped after 5 min." The browser rehearsal ran against a stub model service with zero inference, and the full suite passed at 372. The rest of the day was verification: a backup restore completeness fix, then probes for manual writing, the action set and plan navigation. The navigation probe caught a typed scene title being lost when the parent changed, and the action-set probe caught drafts binding to the wrong scene. Both were fixed red first and deployed, and the service now starts at boot after a reboot.
+
+**Austin's Elite**, the Laravel 12 monorepo, had a mix of product and hygiene work at architecture level:
+
+- A This year pay page and a monthly year-to-date view with a spreadsheet export.
+- Copy address beside the event map link, pointed at the exact street address, and a reminder email that goes to leads with unfinished reports.
+- A plain-language pass over lead reports, jobs and staffing.
+- Late at night an overnight cleanup goal ran: stale markup assertions updated after the design system pass, more tests wired into CI, linter configs that load again, the last palette colors moved onto role tokens, and dead test pages removed.
+- Authorization tightening so signed-in users can't edit other people's accounts and client management stays to client accounts.
+
+## What the day taught me
+
+A big rebuild is only safe if the architecture makes the next sixty commits cheap. Determinism did that here: every fix had a test that could replay it. The rest was making the rules visible to a player.

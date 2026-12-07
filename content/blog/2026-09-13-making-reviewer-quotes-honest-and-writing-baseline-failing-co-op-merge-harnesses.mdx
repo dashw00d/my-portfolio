@@ -1,0 +1,71 @@
+---
+title: "Making reviewer quotes honest and writing baseline-failing co-op merge harnesses"
+date: "2026-09-13"
+excerpt: "A strict evidence gate in Fiction Codec kept rejecting good drafts over typography, while SpeechEdit needed failing tests before its collaboration fixes."
+tags: ["python", "llm-evals", "electron", "testing", "speechedit", "fiction-codec"]
+author: "Ryan Dashwood"
+---
+A reviewer model reads a scene draft, finds a problem, and has to prove it by quoting the draft back exactly. That rule is the whole point of the evidence gate in Fiction Codec. It's also a rule that a language model breaks constantly, in boring ways: a curly quote where the source had a straight one, a non-breaking space, a long excerpt trimmed with three dots. On Sunday I spent most of the morning teaching the gate to tell harmless typography from an invented citation, without letting it get any weaker.
+
+The second half of the day was SpeechEdit, where I wrote regression harnesses that fail on purpose before anyone touches the product code.
+
+## Reviewer findings that quarantined good drafts
+
+The trigger was a pair of defects reproduced in the sustained writer. When a reviewer returned a quote that was over-length or not an exact excerpt, the whole draft got quarantined. A plausible scene was thrown out because of reviewer mechanics, not because of anything wrong with the prose.
+
+The fix had two parts. First, I added a hard limit of 800 characters per quote and made over-length or non-exact quotes a finding-content error that is retryable, rather than an opaque schema failure. The reviewer is re-issued on the same candidate, bounded. A persistently invalid review now fails recoverably with an explicit next step and never quarantines on an invalid finding.
+
+Second, scene length. When a scene couldn't meet the author's hard length direction after the revision loop, the old message was "semantic mismatch remained after bounded retries", which tells an author nothing. It now reports the exact saved word count and one plain choice: revise to fit, or keep it as it is. The revision feedback also names how many words to cut or add, so the loop can converge when the writer complies. That change came with 6 new deterministic checks, and the extraction-api suite went from 313 to 319 passing.
+
+## Tolerating typography without loosening the gate
+
+The next change, WRI-13, was the delicate one. I wanted to accept a reviewer quote that differs from the draft only in smart quotes, dashes, non-breaking or collapsed whitespace, and bounded ellipsis-joined spans. The risk is obvious: every bit of tolerance is a place where a fabricated quote could slip through.
+
+The approach is a normalization layer that keeps an index back to the original text. Each normalized character remembers where it came from, so a match in folded space gets lifted back to a real, contiguous excerpt of the candidate. Byte-exact matching stays the default. Only when that fails does the folded match run.
+
+The ellipsis handling has the two constraints that keep it honest:
+
+- Each anchor on either side of an ellipsis must carry at least 3 real characters, so a single letter can't be stretched across arbitrary prose.
+- The resolved span still has to fit inside the 800-character limit, so tolerance can't widen the evidence guarantee.
+
+A genuine paraphrase or an invented source still takes the invalid-review path. I covered that with 9 focused cases, including short-anchor and over-limit rejections and a full realize, verified review, accept journey.
+
+## Repairing missing source citations
+
+WRI-14a covered a related failure. Some findings carry a required `source_quote` alongside the draft quote, and the reviewer sometimes left it empty or made it up. The existing single repair round now restates the exact rule and the exact text the reviewer may cite.
+
+The rule differs by dimension. For internal consistency, causal reasoning and craft, the citation may come from the current draft, so the repair restates those excerpts (bounded so the repair prompt can't overflow). For continuity, world rule and author intent, the citation must come from accepted source or author direction already in the prompt, so the repair points the reviewer there or tells it to drop the concern.
+
+The important part is what I didn't change. Decode still raises for any repaired citation that doesn't resolve to real text. There's no second repair call, so the budget stays at one initial review plus one repair per reviewer. I replayed the real saved findings from one test chapter: both were still rejected, and a compliant reviewer converged to accept.
+
+WRI-15 closed out the morning with a quieter bug. A scene memory step failed validation when one continuity note was a little over the length limit, and the loop reported "increment incomplete; run again to resume". I now fit the parsed document to its own schema before validating. Over-long list notes split at sentence boundaries and short neighbours merge, preserving every supported word. An over-long recap is trimmed at its last complete sentence. If a note can't fit at all, the error says to split the scene into smaller scenes and rerun the memory step. Length alone no longer triggers a second model call.
+
+## SpeechEdit: undo that you can actually reach
+
+Overnight and early morning, SpeechEdit had its own small saga around undo. The import path applied safe edits and then immediately replaced the "Undo to put them back" toast with a captions and leftover toast. The inline Undo chip never appeared for the automatic first edit, and the final message fell back to a bare suggestion count.
+
+I merged the first-edit, caption and leftover notes into one toast and carried the streamed batch through, so the final message still offers undo. Two bounded probes now ship with committed results under `docs/runs`:
+
+- `smoke:first-undo` drops a recording and waits for the automatic first edit. Shift+Tab from Dismiss reaches the Undo chip, Enter restores 10 words, and Ctrl+Shift+Z redoes it to 8 words.
+- `smoke:shared-undo` creates a full editing link, has the recipient change word 0, then confirms inline keyboard Undo restores it in the shared project.
+
+I also fixed zero-duration ASR words so they get a playable highlight window that stays clear of neighbouring words.
+
+## Failing first, on purpose
+
+Late evening was the part I like most. I wrote three harnesses for bugs that were reported but not fixed, and each one is designed to fail against the current main branch.
+
+The selected-sentence Re-record harness runs a host and guest Electron pair in an isolated lab: its own worktree, its own port, its own review directory. It encodes the acceptance checks for menu exposure, keyboard access, correct-range replacement, cancel and mic-denied, undo, and cross-client sync. The baseline came back `pass:false` for exactly one reason: the right-click menu on a selected sentence has no Re-record item. Everything else passed, which isolates the defect to missing menu exposure and clears the replacement machinery.
+
+The co-op merge harness covers two defects: Undo must survive a peer merge that advances the project revision, and different words in the same caption cue must merge without a blocking "Resolve simultaneous edits" dialog. Both scenarios failed deterministically (exit 2), and a passing cross-cue control proves the harness discriminates rather than failing for everything.
+
+The third covers a nastier one. Two collaborators each add their first voice replacement clip from a base that has no such track. The merge compares the whole track object and drops one side, then keep-local persists the single-sided track, silently deleting the other recording. The merge-level harness drives the real merge function through both save orders and the stale-save, resolve, peer-poll sequence. A browser harness checks that the first recorder's asset survives on the server and on screen.
+
+None of these three commits changed product source. The diff against the baseline for `src` is empty, and that is deliberate. A fix is only believable if the test failed first for the reason I think it did.
+
+## Also that day
+
+- SpeechEdit gained passage sharing with a feedback inbox and timed voice replacement, plus scoped audio storyboards that share progressively with on-demand video.
+- I stopped replaced recordings from becoming source media or looping at end of file, and stopped speech replaying on delayed frames.
+- The timeline playhead now stays in view during playback.
+- Fiction Codec kept the author's title characters in exported file names, and the day ended with quality-comparison runner templates under `codec/tools`.

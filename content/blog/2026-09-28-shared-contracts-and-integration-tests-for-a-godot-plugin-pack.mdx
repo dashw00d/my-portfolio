@@ -1,0 +1,62 @@
+---
+title: "Giving a pile of Godot plugins one set of contracts and testing them against each other"
+date: "2026-09-28"
+excerpt: "224 commits to godot_resources taught me that plugins which pass alone still break together, so I wrote shared contracts and real integration tests."
+tags: ["godot", "gdscript", "plugins", "testing", "game-dev"]
+author: "Ryan Dashwood"
+---
+A plugin that passes its own tests can still be wrong. I got reminded of that on Monday, when `net_authority` turned out to refuse every diagonal input. A client walking diagonally was never moved by the server. Each piece of that path had passing tests. The failure lived in how the pieces met.
+
+That bug is a small version of the day's real subject. `godot_resources` took 224 of 273 commits, and most of them were about one question: how do modules built in isolation agree on what an id, a command, a save file and a clock are?
+
+## The problem with plugins written one at a time
+
+The pack is a collection of Godot 4 plugins, some extracted from my own games and some vendored from public projects at a pinned release. Each `ai_*` module grew out of a real game and a real mistake. That gives them good local behaviour and inconsistent edges. Nothing forced them to agree on how to name content or how to save state.
+
+I spent the morning and early afternoon vendoring and extending, and that part is mostly mechanical:
+
+- Sound: vendored a sound manager and extended it as `ai_sound_events`.
+- Debug drawing: `ai_debugdraw`, named channels in pure GDScript for 2D and 3D, with an optional backend.
+- Props: vendored a scatter plugin and wrapped it as `ai_scatter` for seeded world props from code.
+- Lobby: `net_nakama` for accounts, matchmaker and progress sync.
+- UI: `ai_ui` with design tokens, skins, builders and focus handling.
+
+The vendored sound manager needed a patch before anything else. Its pools resolved their audio bus in `_init`, before any bus existed, so every pool silently sat on Master. I made the Music and SFX layout get created first, create-if-missing, and shared it with the UI sound controller. I also fixed a smaller trap: a track built in code, with an empty resource path, was being mistaken for another track.
+
+Vendoring is the cheap half. A patched upstream is a promise that I'll keep re-reading its diffs, so every patch gets written down next to the pin.
+
+## Ai_contracts: one definition of the boring things
+
+The more important commit came a minute after the sound work. `ai_contracts` is a shared layer for content and commands: ids, tags, commands, transactions, conditions, rewards, events, a clock, a seeded random source and a persistence hook. It ships with a toy shop as a worked example.
+
+I resisted making it clever. The goal was that when `ai_loot` hands out a reward and `ai_inventory` receives it, neither has to guess what the other meant. Later passes tightened it:
+
+- A whole-float schema, with `Persist.from_json` and streams kept across a restore.
+- `has_aliases`, `same_verdict`, and `IdResolver.has_entity` plus rename handling, so renaming content doesn't orphan saved data.
+- Modules register their post-restore step through `ctx.on_restored`, which stopped each plugin inventing its own ordering.
+- `ai_mods` dropped its private content registry in favour of the contracts' one. That commit removed 52 lines and added 10, which is the kind of diff I like.
+
+## Integration tests that use the real thing
+
+Mocks were hiding the problem, so I stopped using them for the seams. The commits that day read like a list of pairings: rewards and grants against the real `ai_inventory`, `ai_npc` against the real abilities, stats and interact modules, and the content gate over a world of other modules' real definitions.
+
+These tests found things unit tests couldn't. After a JSON round trip, numbers come back as floats, so `ai_building`, `ai_overworld` and `ai_character_anim` each needed their numbers to come back as ints. `ai_roster` was missing validation for saved limits, names and ticks. `ai_equipment` needed a `remove_wearer` call, because releasing a recruit, or undoing a recruit, left an empty wearer and a dead id behind.
+
+`platform_steam` got a fix of the same flavour: a store or leaderboard request whose answer never arrives, after a sign-out or lost connection, is now given up and retried instead of waiting forever. And I added a guard on the test side too. A rebuilt control under a still mouse may now hide within its grace window in `tooltip_test`, because the previous assertion was stricter than the behaviour I actually wanted.
+
+## Profiles: proving the pack composes
+
+If modules compose, I should be able to install a coherent subset and have a game. `install.py` grew profiles, a `--new` mode, `--dry-run`, transitive dependencies installed in order, and edit-safe re-installs that don't trample files I changed in a target game. Extras install only when named, and conflicts are refused with the profile's reason.
+
+Two profiles went in as proof. `overworld_rpg` is a playable vale: a map, a quest delivered by dialogue, a party, wolves at the ford, a battle hand-off, loot, a shop, gear and saves, with a scenario that plays it. `survival` has build, work and strike actions, a spear thrust and unit tests for dusk and the second night. The strike label follows whatever the player has bound, though a placeholder stays until the Controller Icons addon has its glyphs.
+
+The diagonal bug in `net_authority` belongs to the same family: it only shows up when whole flows run together.
+
+## What I wrote down
+
+I added lessons 50 to 125 to `CRITICAL_LESSONS.md`, covering gameplay, UI, audio, world, online and tooling modules. It is long, 464 lines in a single commit, and I wrote it because the lessons otherwise live in my head and a coding agent's context window. The inventory status document also got quit-time leak numbers measured on the merged tree, which beats numbers from a single module. By evening `ai_looks` had started, with presets, a capability table and plans with declared alternatives, marked work in progress.
+
+## Also that day
+
+- Necromancer (44 commits): reward jerk term changed to the second difference of joint rate, in both GDScript and C#. That's a reminder that parity costs twice. I removed the SIMBICON and capture-point walkers, which were off by default and superseded, and the C# core became stale enough that `core_eligible()` now refuses creatures until it is re-ported. Getting up got calmer: lie until the tumbling stops, then roll and climb instead of flipping upright. A single battle purse replaced the economy bounty, with wins paying coin and thin salvage, and losses costing a toll. The late commit added a status plate to every real scene, a bed that sleeps until 07:00, autosave on arriving home, and a 1,061-line playthrough check that drives a new game through the real scenes.
+- Austin's Elite: five commits on the Laravel 12 staff app, including work skills for current staff and reviews, and a small admin fix for deleting logged hours in the pay tracker form.

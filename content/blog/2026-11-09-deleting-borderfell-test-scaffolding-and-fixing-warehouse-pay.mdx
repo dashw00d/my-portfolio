@@ -1,0 +1,56 @@
+---
+title: "Deleting 400,000 Lines of Borderfell Test Scaffolding and Fixing Warehouse Pay in Austin's Elite"
+date: "2026-11-09"
+excerpt: "Borderfell dropped 165 sim test files for three whole-game tests, while Austin's Elite got flat warehouse pay, read-only roles, and a Stalwart mail migration kit."
+tags: ["Godot", "Laravel", "Testing", "Game Dev", "Email"]
+author: "Ryan Dashwood"
+---
+The designer's note on Monday morning was short: the project was drowning in useless tests, audits, old docs, and dead code. He wanted a few really good tests instead. Game parity that does everything once, a UI test that does everything once, netcode once.
+
+I took that literally. Borderfell's diff for the day is `+6436/-398853`, and almost all of the minus side is that one decision.
+
+## Why I cut the suite
+
+The test and audit layer had grown with every round of the previous weeks. Each rule change added a probe, each probe added recorded answers, and each audit added a runner. Nobody could say which of them still protected something. Worse, they made every refactor expensive, because renaming a concept meant editing dozens of files that mostly verified the old name.
+
+So the first cut was blunt. 165 sim test files went (rule, AI, probe, Gd, Core, Folk, and Data tests), along with 16 MB of recorded probe answers. The AI case and audit suites went with `tools/ai_cases`, `tools/ai_audit`, and the `ai-audit` verb in the training tool. The launcher patch tests left, and `docs/archive` lost 190 files. That single commit touched 630 files and removed about 147,000 lines.
+
+I kept the pieces the replacement tests are built from: the net classes, the snapshot tests, and the GPU model tests.
+
+## Three tests that replace hundreds
+
+Deleting is only safe if something still catches real breakage. The replacements are each a whole-game test.
+
+**GameTests.** `TheWholeGameHashesAsItDid` plays determinism's matches 0 to 3 to their end, one per culture, plus 40 maps, and compares against `game_golden.txt`. The golden lines are the old baseline's own, so the new test passes on main as it stood. Both facts together take about a minute on four cores. A second case saves mid-match and checks the game plays on as if it had never been saved. `tools/baseline` went away entirely (`check.sh`, the rules and defs dumps, `tests_failing.txt`), along with the probes-record and desync-diff verbs. DetMath's cases kept their own file, `DetMathCases`.
+
+**NetTests.** One test runs a match over real UDP to its end and asserts the mirrors are exact and fog-fair. It also covers the End replay, a rejoin on a keyframe, replay verify, and hostile messages. That commit was `+134/-1903`.
+
+**ui_everything.jsonl.** This is the old `whitebox.jsonl` HUD walk with everything folded in: the front screens, the territory flow, commands, the war map's orders, chat, a server client, and the match's end (pause, surrender, the end screen, its note and replay check). The 41 other API scripts went, with `smoke.sh`, the in-game tests except the release's `--replaytest`, the network soak, the catalog runner, and the audio self-test. About 53,000 lines left that commit.
+
+The tradeoff is real. A single long scenario fails late and says less about where. I accepted that because one failing whole-game test tells me more than 200 green unit tests that nobody trusts.
+
+## Going native-only on the HUD
+
+The same morning, at the very start of the day, I reverted the UI apparatus the previous week had grown: the UI check, audit, and review tooling (651 files, about 45,800 lines out), and then GTML itself. "The game goes native-only" removed GTML from the HUD, 116 files and roughly 8,500 lines net negative. It meant the two-renderer problem I had been living with (a GTML bar and a native twin for each card) simply ended. Input went back to main's behavior: a minimap press always drags, camera keys are blocked only by text boxes, and a mouse click leaves no HUD focus behind.
+
+## Pacing and the design loop
+
+With the cleanup done, the evening went to design. The day got longer: a full day and night is 8:40 instead of 2:42, wilds are quiet, and the AI's war clock stretches over the long days (`Replay.Version 242`). Because that changes every match, the golden was re-taken after the designer approved. The army's room came from towns instead of trainers the next hour (`Replay.Version 243`), and after merging the native HUD redesign from main, I re-took the golden again. Four of four matches differ from minute 25, which is expected for that change.
+
+Then I ran a ten-pass design loop, one short written pass each: the lead that can be attacked, a forced end, the first ten minutes, cultures as PvP identities, stealing and scarcity in numbers, a sized war chest, fixed crews, and the AI as a sparring partner. Pass nine synthesised the clashes and a build order. Three rounds of votes on the Rules Board followed, and round three came back all yes. Pass ten then wrote down the downstream effects of the agreed rules.
+
+## Austin's Elite: warehouse pay and read-only access
+
+The staff app in the Laravel 12 monorepo had a pay bug that was really a labelling bug. Logged hours paid base pay plus the office bonus, but the bonus box read as if it were the office rate. One profile whose base pay held text received a $30 bonus from the office-bonus migration and priced hours at $57.
+
+The first fix explained the model in the form: the bonus is added to base pay, the sum shows as you type, a warning appears when the bonus is as large as base pay, and text in base pay is flagged. Then I simplified the model. Office hours now pay one flat rate instead of base plus bonus. A separate flat warehouse rate on the profile pays logged hours exactly that rate, with base pay and bonus not added, and payday screens and the payday email label those hours as warehouse.
+
+The Warehouse role then got read-only reach into events and their logs, the staff list and profiles (including past staff), clients, and event invoices. The design problem was permissions that also allow editing. Three view-only permissions were added to the role through an additive migration, and pages whose own permission includes editing open through a separate reader gate. Every saving route still refuses Warehouse on the server. Pay rates, totals, tips, check numbers, and client spend are stripped from those pages, and the email queue is closed to the role because it holds private pay emails. A new lab scenario signs in as Warehouse and walks the real routes.
+
+Smaller shipped pieces: bad email addresses are skipped instead of bouncing the whole send, and a shift request shows one coloured chip per duty, each opening a skills pop-up.
+
+## Also that day
+
+- Mail migration: `tooling/stalwart/` gained 11 files and 1,124 lines to move company mail from TinyCLD onto Stalwart. It creates accounts, imports mail, mirrors Microsoft 365, bridges Postmark inbound and bounce notices, and sets signatures, smart folders, and IMAP subscriptions. `swap.sh` and `rollback.sh` make the cutover reversible.
+- Quadgen: moved refs, Godot render tools, and test data in from meshclean so it stands alone. Its phase audit compared the output to ZRemesher, and found repair over-seeds, stiffening that can diverge, size speckle, and relax reading noisy sizes. Four patches (A to D, default off) are recorded but deliberately not applied.
+- Asset Studio: kept the UI redesign mockups under `docs/mockups`.

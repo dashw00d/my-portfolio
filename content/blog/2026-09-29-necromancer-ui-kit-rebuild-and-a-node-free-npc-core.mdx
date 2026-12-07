@@ -1,0 +1,58 @@
+---
+title: "Rebuilding Necromancer's builder around one next step, and cutting NpcAgent loose from Node"
+date: "2026-09-29"
+excerpt: "A crowded builder UI got one green button, and a Godot NPC core lost its Node parent so 2D and plain-data agents could share it."
+tags: ["godot", "gdscript", "ui-design", "game-dev", "architecture"]
+author: "Ryan Dashwood"
+---
+The Necromancer builder had a problem I couldn't fix with polish: it showed everything, always. A player hanging a skeleton in the Hanging Room saw every control, every key and every number, and nothing told them what to do next. On Tuesday I threw out the layout and rebuilt it on the new UI kit. Later that morning I made a breaking change to the pack's NPC module for a related reason, which is that a thing shouldn't be forced to be something it doesn't need to be.
+
+Out of 119 commits, Necromancer took 71, `godot_resources` 38, and four went to Game Farm and four to Southern Star.
+
+## One next step, only what applies
+
+The shortest summary of the builder rewrite is its commit title: "one next step, only what applies, the new look". The old builder was built from a 3D tray inset and a long key line. The new one is organised around a top bar and a creature card.
+
+The top bar carries the room, Capacity and the army, bones, the clock and coin, the Build, Mend and Autopsy modes, a menu for blueprints and settings, and an Upstairs button. Below it:
+
+- Body plans are shown as rendered skeletons that say Ready, or say what they still need.
+- Add-ons wait for a body to exist before they appear.
+- The creature card shows four numbers, a side view of its balance, what is wrong in a single line, and one green button for the next step. That step might be buying bones, hanging a frame the shelves can hold, making it work, trying it, or raising it.
+- The bone shelf is flat and made of rendered bones, showing only what the player owns, with counts, species, search and a close-up. Bones the player doesn't own hang in the room as red ghosts.
+
+The change that matters most is a deletion. Snap and auto-bind are always on, with a menu entry for experts, and the key list lives behind a Controls panel. Orbit is drag on empty space. Click a bone to select, click nothing to let go, double-click a shelf bone to hang it where it fits. I'd rather have a short list of obvious gestures than a long list of documented ones.
+
+The shelf required new plumbing. `scripts/builder_shelf.gd` replaced the 3D tray, and `scripts/ui/thumbs.gd` renders bones offscreen into thumbnails. I added `tools/builder_ui_check.gd`, which plays a first build as a player would. Follow-up fixes were small and telling: tabs and the view toggle now release each other, there's no hover label in the walk test, and skulls render in profile. Box-shaped bones face front in thumbnails, otherwise they read as slabs.
+
+## The same kit, everywhere else
+
+The kit commits spread outward. The status plate became one slim row: clock, coin, bones and Capacity, with the goal under a hairline. The scene-change card got the kit's look, and each site HUD (graveyard, crypt, wood, Ashen, Redfield) was rebuilt at 1280 by 720: the plate top left, hours to dawn top right, toasts in between, the journal under the plate, and satchel and hearts in one plate bottom left. The long key line became a short strip plus a question-mark panel with every key.
+
+Two details are worth keeping. A base HUD that every site extends is a merge hazard when several branches touch it, so a follow-up made it merge-safe and let cards shrink. And `loop_check` had to change: it now reads the plate's clock, because the old meter showed only hours to dawn. A UI check that scrapes text breaks whenever the text moves. I accept that cost, but I note it.
+
+A map bug showed up in this pass too: the ground could be picked through the HUD's panels. The map now ignores picks under them.
+
+## Art in waves
+
+From early morning the character work ran in waves: studio beauty shots lit like the style references, then props rebuilt (well, butcher block, coffin, gallows, headstones and more), a uniform town-art module interface so each townsperson plugs in the same way, and then the barber, priest, undertaker and keeper rebuilt with a shared paint toolkit. The third wave touched a shared proportion table, longer legs, a new boot and hand, and one expressive face builder. That commit changed 75 files, and having one face builder is why it could.
+
+The hero pass drifted the necromancer's robe toward grey, so a later commit put the dusty aubergine and brick-red trim back. Art direction by drift is a real failure mode.
+
+## Cutting NpcAgent free of Node
+
+In `godot_resources`, `ai_npc` was the interesting change. `NpcAgent` used to be a Node, which assumes a 3D actor in a scene tree. That assumption breaks for a 2D game, for agents that are only plain data, and for non-spatial agents that live in a room graph.
+
+Now `NpcAgent` is a `RefCounted` core over an `NpcBody`, with implementations for 3D, 2D and plain data. `attach()` takes a Node3D or Node2D, and `create()` takes no node at all. The decision is either a Beehave tree or a policy function fed a plain-data view.
+
+New with it: a deterministic grid A* (`NpcGridPath`), room graphs (`NpcGraph`), manual think calls, suspend and resume, stun and slow that the navigator understands (so it never reports "stuck"), per-entity sense channels so something can be heard but never seen, grudges, and `NpcReasons`, a queryable saved log of why an agent chose what it did.
+
+It's a breaking change and I labelled it so. A handoff note holds the old-call to new-call migration for the games. The test file has 236 checks, and I broke each guard on purpose to watch it fail, because a guard I've never seen fail is a guess.
+
+The same hour added `ai_wallet`, money without an inventory, and `ai_economy` on top, with an atomic trade that can be previewed and undone. `ai_contracts` reached 1.2 with registry guards, a world hash, undo groups, a world calendar and integer maths helpers.
+
+## Also that day
+
+- Southern Star: rebuilt the client's preview site for Squarespace delivery, with new design, flow, speed and SEO, then restyled the client guide to match. This is a demonstration, not a cutover.
+- Austin's Elite: tightened the staff skill setup and hiring flow on the Laravel 12 monorepo.
+- Game Farm: refactored command handling so quest accept and turn-in share a path, and tightened gather validation.
+- Pack hygiene: a click-at-a-point helper in `ai_scenario`, which now reports a script compile error instead of hanging, multi-stack moves in `ai_inventory`, and a `scenario.py` stall limit so a hung import counts as a stuck run.

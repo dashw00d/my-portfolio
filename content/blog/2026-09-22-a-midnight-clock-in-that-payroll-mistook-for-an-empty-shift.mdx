@@ -1,0 +1,64 @@
+---
+title: "A midnight clock-in that payroll mistook for an empty shift"
+date: "2026-09-22"
+excerpt: "Payroll edge cases, a read-only money overview, and a stalled GLM writing queue, all in one day of tightening what the data is allowed to mean."
+tags: ["laravel", "payroll", "sqlite", "llm", "audio"]
+author: "Ryan Dashwood"
+---
+A clock-in at exactly midnight was being dropped from payroll review. The code that decided whether a shift had a real start time treated both `00:00` and `00:00:00` as "legacy empty clock", so a person who really started at 00:00 simply vanished from the list. That was the best bug of September 22, and it was a good example of what a sentinel value costs you once real data starts to touch it.
+
+The day had 20 commits across three projects, 15 of them in the Austin's Elite monorepo. I'll describe the client work at the architecture level only.
+
+## The midnight sentinel
+
+Old rows in the Staff app store an unset clock as `00:00:00`. Someone had also made the check forgiving, so the short form `00:00` was rejected as well. An event clock-in at midnight is perfectly real for overnight events, and the payroll reader dropped it. The fix was one line plus a comment:
+
+```php
+// Legacy unset clocks are stored as 00:00:00. A real midnight clock-in is 00:00.
+return $trimmed !== '' && $trimmed !== '00:00:00';
+```
+
+The second bug in the same commit was about periods. A payment recorded before an approval has a pay period but no run revision. My allocation check only compared revisions when both sides had one, so a pre-approval payment could settle earnings from a different week. I added a condition: when the payment has no revision but does have a period start, the earning line must be in the same period. The error message now says "same person, period, and revision", so whoever sees it knows what to check.
+
+I also changed the migration that creates the allocation validation trigger. It used `CREATE TRIGGER IF NOT EXISTS`, which silently keeps an old definition forever. It now drops the trigger first and creates it fresh. The old pattern is the kind of thing that makes a fix pass locally and fail on a database that already had the earlier version.
+
+Both fixes shipped with tests in the approval and characterization suites. The change was five files and 32 insertions. Small diffs for payroll are a feature.
+
+## A read-only view of the money
+
+Mid-morning I added a Money area to the Staff app. A `MoneyController` enforces access by permission and a `MoneyOverview` service builds a strictly read-only view of invoice and payroll records, with follow-ups for incomplete payments. A separate `BusinessOutlook` service produces a four-week planning outlook from historical event data and staffing needs.
+
+Read-only was a deliberate decision. The people who need to see what is owed and what has been paid aren't the people who should be able to change it, and an overview that can edit becomes a second data entry screen. Everything on it comes from existing records, and the feature adds no new tables. There's a short `money-overview` doc that says what it shows and why.
+
+A follow-up commit later in the day changed the payroll trend chart so it shows eight distinct workweeks and compares the selected week against the actual prior cost. The test pins the exact labels, from the week of July 25 through September 12, because the first version repeated a week at the edge. A chart that silently double-counts a week is worse than no chart.
+
+## Deleting the old ways of working
+
+The refactors on the day were mostly subtraction:
+
+- Locations: Events now use a `placeLabel()` method everywhere, and I removed `PayStatus::fromTitle()`, which derived payment status by parsing event titles. Parsing human text to recover structured data is the sort of thing that works until someone writes a creative title.
+- Payroll queries: The unused `PaydayWorksheet` class went away, and a `PayrollReport` class now owns report summarization and payment comparison. `LiveDraftPayrollQuery` shrank by about fifty lines, and the old settlement balance class, 79 lines, was deleted.
+- Staff data cleanup: A migration and cleanup service tidied staff records, with query conditions that exclude people with no recent activity.
+- Calendar: A small `CalendarDayPopover` utility shows event details for a day, 89 added lines in five files, with the event chip taking a context key.
+
+None of this adds a feature. All of it removes a second place where the same fact could be computed. Payroll bugs love duplicated arithmetic.
+
+## Fiction Codec: three days of a queue nobody watched
+
+The most interesting non-client work was in Fiction Codec, my writing app. The morning commits recorded what happened to a GLM preparation job queued on September 19. It succeeded in 83 seconds with real schema content, and nobody noticed for three days.
+
+The design direction from that Saturday was "reading before writing": before the model drafts prose, a support reader prepares a source-linked advisory brief. It uses native JSON-schema output with enumerated source IDs, one bounded source-backed repair, and queue receipts. The manuscript stores a preparation hash instead of copying source requests. Another fix in the same commit repaired a context cap that dropped accepted scenes. All four prior scenes now reach the packet. I also enforced a 500,000 token context and 16,384 token output minimum in both the model picker and the API. The suite results are in the commit message: 355 extraction API tests plus 10 and 26 in the protocol and lab packages, with the same failure set as an isolated worktree and nine new tests.
+
+On September 22 I replayed the frozen request at zero cost, because preparation and its repair were cached. Then the three draft attempts failed in three different ways: reasoning starvation at the default high effort setting, a 600 second queue-side timeout, and a reasoning-only stop. I stopped retrying, following my own record-failures rule. Draft reliability on the current Flash model is now the open gate. The records also correct a stale claim that the writer had not been restarted, since a service restart had in fact deployed the earlier backend and UI after a cold backup.
+
+A separate commit retained the halt state of a ModernBERT experiment: final training data across 20 domains, safety copies for three deepened domains and the watchdog scripts. I had stopped that phase on September 17 and the commit says plainly that state is retained, not resumed.
+
+## Also that day
+
+TapComposer, a browser-based tool that turns a hummed melody or tapped rhythm into an editable song, got a playful studio and a humming tuning center. The big pieces were a `tuning-center.tsx` of about a thousand lines, a melody score component, a voice lab protocol and a benchmark script, plus Docker deployment. A second commit added a small path and service unit that reapplies the microphone permission after the host proxy updates, because a proxy refresh was quietly turning the microphone off.
+
+I also repointed the venue catalog contract test at the form copy and made the lab upgrade create the headache table, which I had added the day before.
+
+## What I took from it
+
+Sentinels, caches and queues all fail the same way: quietly. A midnight clock, a trigger that never updates and a job that finishes unobserved each looked fine until I checked what the data actually said.

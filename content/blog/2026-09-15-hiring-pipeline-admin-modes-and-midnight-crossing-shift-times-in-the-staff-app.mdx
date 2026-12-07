@@ -1,0 +1,67 @@
+---
+title: "Hiring pipeline, admin modes and midnight-crossing shift times in the Staff app"
+date: "2026-09-15"
+excerpt: "A day of workflow features on a Laravel 12 monorepo: a hiring tracker, switchable admin modes, end times that cross midnight, and a read-only intake reader."
+tags: ["laravel", "php", "workflows", "fiction-codec", "llm-evals"]
+author: "Ryan Dashwood"
+---
+A shift that starts at 10 PM and ends at 2 AM has an end time that is numerically smaller than its start. Any code that treats times as plain clock strings will happily show "2:00 AM" with no hint that it belongs to tomorrow. That small wrinkle was one of the pieces of a much larger Tuesday on the Austin's Elite monorepo, where I shipped a hiring workflow, admin workspace modes and scheduled end times in a single push. This is a client project, so I'll keep the account at the architecture level.
+
+The day was 19 commits there, mostly large, plus six in Fiction Codec. The Laravel work came to roughly 10,000 added lines across 359 file touches, which is mostly a sign that several features landed on shared plumbing at once.
+
+## Open spots that are actually open
+
+The day started with a small correction that set the tone. The Staff calendar's open spots view was showing events that were already fully staffed, which is noise for the person scanning for gaps. I filtered those out, then adjusted a calendar contract test that had encoded the old behavior, and recorded the verified deployment in the release notes.
+
+Fixing the test second is a habit I try to be honest about. The test wasn't wrong when it was written. It described a contract that I had just decided to change, so the right move was to change the contract deliberately and in its own commit.
+
+## A hiring lead tracker with admin modes
+
+The biggest piece was a local hiring workflow: a lead tracker, onboarding packets, closeout steps for event leads, and built-in Staff help. The design question was how much to bolt onto the existing calendar and lead screens versus building a parallel admin area.
+
+I picked the first option. An admin workspace now has modes, such as Hiring and Logistics, that reshape the existing calendar and lead tracker instead of replacing them. One follow-up commit exists purely to enforce that: it keeps admin modes within the existing calendar and lead tracker, after the first pass had drifted toward its own screens.
+
+A few pieces of the shape are worth listing:
+
+- Modal hiring steps: Moving an applicant forward happens in a modal over shared lead details, so the context stays visible.
+- Interview pickers: Interview times come from the interviewer's weekly availability, and outreach availability can be copied straight into a message.
+- Owner defaults: An interview defaults to the lead owner as interviewer, with an explicit override.
+- Instant mode switching: The mode picker switches immediately through Unpoly with a compact control, so there's no full page reload.
+
+The calendar change for Logistics mode shows how small the mode concept can be. When that mode is active, a day's events get reordered so that events with gear come first within each calendar day. It's a single prioritization call applied only in that mode. Because the calendar's base query is cached, I bumped the cache key version so stale entries couldn't hide the new per-event gear flag.
+
+## Times that cross midnight
+
+The scheduled end time feature added an optional end time per role and per assignment, exposed to both the web views and the mobile API. The formatting helper carries the logic that matters:
+
+```php
+if ($endClock < $startClock) {
+    $label .= ' (next day)';
+}
+```
+
+The comparison only runs when both clock times parse cleanly, and a missing time stays unspecified rather than being guessed. That last part is a deliberate choice. A blank end time means "not set", which is useful information, and defaulting it would turn missing data into a false promise to staff.
+
+The same commit group included an employee training harness and a role ordering change so the staff list groups roles in a defined display order. I also fixed late admin payroll notices and an eligibility bug where an assignment rejection could be offered to staff who shouldn't have been able to reject. The payroll emails now emphasize live verification, since a notice that looks routine gets ignored.
+
+## A read-only reader for hiring intake
+
+One piece I want to describe carefully is the mail intake. Applicants arrive as notification emails, and I wanted them to appear as leads for human review. The reader is a standalone, opt-in script that is strictly read-only: it never sends mail, never changes message flags, and fetches headers only, using a peek so nothing is marked as read.
+
+It sends a minimal projection to Staff using a versioned contract. The parser deliberately doesn't guess an applicant's identity from a relay address, because a wrong guess attaches the wrong person to a lead. Admins open the original notification and confirm the name and email before contacting anyone. Configuration and state stay outside Git, and the example in the docs uses fictional values only.
+
+I'd rather ship an intake that is humble about what it knows and extend the parser later for layouts I can verify.
+
+## A workflow audit, then the launch merge
+
+The last big Staff commit finished hiring availability and staffing alerts and fixed findings from a workflow audit. One finding concerned how a pending onboarding invitation was labelled: the lead page now says "View onboarding invitation" when one is pending, and falls back to "Onboarding follow-up" otherwise. I also added a dedicated interview availability view that returns a not-found error if the requested interviewer isn't an assignable admin, which closes an obvious probing path.
+
+The day closed by merging main into the feature branch for the Staff launch, a zero-line merge commit that exists only to make the branch current.
+
+## Also that day
+
+Fiction Codec had six commits, split between two threads.
+
+The writer thread kept the author's title characters in exported file names, then merged that work from a reviewer-approved worktree and added exact-prose tests that guard the save, restart and export journey. Late in the evening I raised the writer's output allowance defaults to 16384 for reasoning models, since models that think before answering spend part of the budget on reasoning and truncate the actual prose.
+
+The second thread was evaluation. I added tracked runner templates for a blind A, B, C and A-plus quality comparison, with fixtures where every factual claim is cited to a span in the published text, asserted at preparation time. Evidence stays in a gitignored run directory so the repo carries only the runners. A final fix corrected a critic receipt identity check that rejected repaired reviews.

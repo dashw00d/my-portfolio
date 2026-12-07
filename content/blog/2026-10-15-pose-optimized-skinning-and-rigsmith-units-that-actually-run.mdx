@@ -1,0 +1,80 @@
+---
+title: "Pose-optimized skinning that beats Mixamo, and Rigsmith units that finally run"
+date: "2026-10-15"
+excerpt: "Automatic rigs lost to hand-marked Mixamo on deformation, so I fit weights against 256 poses on the GPU, then fixed soldiers sliding across the ground."
+tags: ["rigsmith", "godot", "skinning", "borderfell", "game-dev", "blender"]
+author: "Ryan Dashwood"
+---
+My automatic rigs looked fine standing still and fell apart the moment a clip played. Elbows pinched, shoulders collapsed into the chest, and the volume of an upper arm shrank when it bent. I had been judging that by eye for weeks, which is a good way to keep arguing with yourself. On Thursday I stopped eyeballing it and built a benchmark, then used the numbers to drive a new weighting pass in Rigsmith. By the afternoon the same rigs were feeding Borderfell, and the soldiers' feet were finally touching the ground while they marched.
+
+## Measuring deformation instead of squinting at it
+
+The benchmark lives in `tools/dev/bench.ts`. It takes the 12 Tripo characters I had already hand-marked in Mixamo, rigs the same meshes with Rigsmith's automatic pipeline, and plays both through 18 held-out clips. Held-out matters: the optimizer never sees those clips, so it can't win by memorizing them.
+
+Five numbers come out of each run:
+
+- Stretch, how far edges lengthen or shorten against the rest pose
+- Rigidity in the middle of a limb, where skin should move as one piece
+- Centroid volume, how much a limb loses when it bends
+- Bleed, meaning geometry-agreed vertices that picked up weight from the wrong bone
+- Joint centering, whether the joint sits where the mesh says it bends
+
+Having Mixamo as the reference was the point. Mixamo's rigs aren't perfect, but they're the thing I was comparing against every time I said "this looks off," so making them the yardstick put a number on a feeling I already had.
+
+## Fitting weights against 256 poses
+
+Heat-based weights from Blender get you close and then fail in predictable places. So after the Blender rig finishes, a second stage poses the character through 256 poses from my animation library and fits the weights on the GPU. The loss has three terms: stretch, mid-limb rigidity and volume. The fitted weights get patched straight into the GLB.
+
+I wanted that stage to be impossible to hate. It runs queued, one character at a time, so two rigs never fight for VRAM. It has a CPU fallback. And it never fails the rig: if the optimizer throws or the GPU is busy, the character still ships with the heat weights it had before. A weighting pass that can break the pipeline would have meant going back to hand-fixing, which is exactly what I was trying to leave behind.
+
+The optimizer only polishes what the regions give it, so the same commit tightened the regions:
+
+- Shoulder caps ride with the upper arm
+- Everything above the head joint is head
+- Inner upper-arm skin is told apart from the chest using surface normals, which solved the classic armpit tug of war
+- Heat attachment is tighter, with rigid weights past a narrow band at region borders
+
+On the app's output the result was 27% less stretch, about half the limb wobble, and 1.7% volume loss against 4.0% before. Bleed is still slightly behind Mixamo on two characters. I'd rather say that plainly than round it into a win.
+
+## Hands that follow the palm
+
+Hands were the other half of that commit. The hand bone used to aim at the thumb, which made every wrist roll look slightly wrong. It now aims at the index and middle knuckle, and the forearm, hand and finger rolls follow the measured palm, the way Mixamo's do.
+
+Fingers are traced from the mesh itself. A geodesic merge tree grows from the wrist, the thumb is identified, and joints land on fitted finger lines. If a mesh has mitten-style hands, the levels use the middle of the four fingers. Finger skin attaches only to its own chain, and knuckle skin to the first phalanx, so a curled finger stops dragging its neighbour. Retargeting aligns palm twist, the hand fully and the forearm by half, using palms measured from the source and target.
+
+The commit touched `fingers.py`, `hands.py`, `regions.py`, `weights.py` and the library aggregator, plus calibration and viewing scripts under `blender/autorig/dev`. A later commit that night closed small holes on ingest and added bleed diagnostics, and another early-morning tweak made skin clearly nearer an arm than the spine count as arm.
+
+## The villager becomes a Rigsmith unit
+
+The payoff showed up in Borderfell. The villager was the first unit I moved over: its Tripo model, rig and clips. The export splits the head off as `HeadBald` so `UnitView` can swap heads, and the braids and scarf from the older villager map across by their bounds, with a scale factor of 1.007 between the old bald head and the new one. The eight gear tools and loads came over with their authored LODs and atlas. Tools keep their grip through the old shoulder-to-wrist frame mapped onto the new one, and loads ride the Spine2 bone on the new back.
+
+The clips are the same Mixamo files as before: Breathing Idle, Walking, Carrying, Digging for work and mining, Working On Device, Pulling A Rope, Picking Up, Talking, Standing Draw Arrow and Dying. Attack is a 0.8 second window of Digging around the stroke, with the blow landing at 45%. `verify_models` passed for all 111 models. Earlier that morning, a bigger sweep put Rigsmith units carrying their weapons, with the scout joining them. A rebuild after a retarget fix followed, so clips end on their own last frame instead of a copy of the first.
+
+## Sliding feet
+
+Soldiers in Borderfell march at three to ten metres a second, roughly three of their own heights. Their walk clips covered under a metre a second at game scale and played at most 2.5x. The feet slid most of the way: about half for a warrior, three quarters for a champion.
+
+The fix was a Run clip per unit, chosen from the export's `runStride`, which records a Run's planted-foot speed beside the existing `walkStride`. `UnitView.RunStride` now plays a run at up to 3x and drops back to walking below 1.25x. The gap between the 1.5x switch-up and the 1.25x switch-down keeps a unit from flickering between clips at the threshold.
+
+Each unit got a clip that fits what it carries:
+
+- Warrior, spearman and bearguard use a sword-and-shield run
+- Archer and huntress sprint with a bow
+- Scout and berserker sprint with fists closed by their grip
+- Seer runs with the staff upright, and the skirmisher with the javelin raised
+- Villager and the caravan's trader use a slow run, with the pony trotting at his pace
+
+A loaded villager's Carry may now play up to 3.2x, since it needed 3.1x. I also made `UnitView` print an error, once per unit and clip, whenever the game asks for a clip a model lacks. Before that, a missing clip just left the unit standing frozen, and I had spent a while wondering why. Run loops on import through `build_models.LOOPING`, and a `--lineupwalk` scenario marches units across cleared ground with the camera following one, which is how I checked the feet. That commit touched 48 files and added about 22,800 lines, almost all of it regenerated model data. A hand grip fix later in the day rebuilt gripped units on a skeleton at rest.
+
+## Also that day
+
+Borderfell took 212 commits, and most weren't art.
+
+- AI trials: A long queue of `trials:` commits tested faction and plan variations. The turtle notes record that staying home still wins (+0.106 at v99, +0.090 at v100) with raids biting, and a pickier attacker lost to the shipped AI. I added `ai-duel` options like `--ai=lore_first=ID` and plan keys, `--unit=id.field=value` for trials, and a `--minutes=N` cutoff for the reports. The greed knob was too weak to tell apart, and I wrote that down in `docs/experiments.md`.
+- GPU sim parity: The hungry now fall together as in the game, with new mechanic-check cases, and villagers rally against the wilds as `UnitSystem.Rally` does.
+- Netcode groundwork: A desync recorder now keeps a client's inputs, a checkpoint a minute and its hashes, and re-simulates to the desync tick to write a dump. A move-check harness runs armies through a ramp on synthetic ground, with its baseline in the experiments doc.
+- Maps and visuals: Fair-map symmetry checks now cover deposits, richness and slots. Category zoom curves and a fog disc went behind the minimap, and storm fog softened into layered grey folds. The archer became a place-holding unit at replay version 102.
+- Models and audio: The caravan and pony models and textures were updated, and the audio mix picked up new bloodmoon music tracks while old ones were removed.
+- RigSmith polish: Offscreen thumbnails for every character, aspect-aware framing, a game export that splits a swappable head and authors part LODs with attack windows.
+- Sound Lab: Six commits: model research, a quality gate, prompt tuning from evidence, music take history and votes preserved across generation rounds, and a probe over which prompt words change melodies, rhythms and scales.
+- Austin's Elite: A fix for structured note boxes that dropped text typed but not committed with Enter, so attire and parking notes now save what the user typed.

@@ -1,0 +1,55 @@
+---
+title: "150 commits in one day: a Laravel API and an offline-first mobile app, built domain by domain"
+date: "2026-10-01"
+excerpt: "A staff app that has to work in a warehouse with no signal can't trust the network, so I built the API contract, outbox and rules engine to assume it."
+tags: ["Laravel", "ReactNative", "TypeScript", "Architecture", "OfflineFirst", "Testing"]
+author: "Ryan Dashwood"
+---
+A crew member standing in a basement loading dock with one bar of signal still has to check in, log hours and scan a bin. If the app treats the network as reliable, that person is the one who finds out it isn't. The Staff API and mobile rebuild for Austin's Elite, a Laravel 12 monorepo with an Expo app beside it, was designed around that moment. October 1 was the day most of it landed: 150 commits on one long-lived branch, roughly 290,000 added lines once schema, tests and generated output were counted.
+
+That number is misleading on its own. Most of it is mechanical. The interesting part is the order I built things in and why.
+
+## Contract first, then both sides against it
+
+The mobile app doesn't call the API with ad hoc fetches. A single `createApiClient` wraps `openapi-fetch`, generic over the generated paths type, so a renamed field is a compile error rather than a production bug. It adds the base URL, the bearer token from SecureStore, client and device headers, and an idempotency key on every write. A 429 honours `Retry-After`. 401 and 426 (upgrade required) trigger callbacks. Failures become a typed `ApiError` that keeps the server's message untouched, because the person reading that message is a staff member and I'd rather the API author one clear sentence than have the app paraphrase it.
+
+Until the API had a real contract to read, a temporary `schema.stub.ts` stood in for the generated types. Later that morning, a commit moved the mobile app onto the real contract, touching 32 files and removing the stub's assumptions. Building the client against a stub first felt backwards, but it let me write the offline machinery without waiting on the schema.
+
+Supporting libraries went in the same pass: monotonic UUIDv7 for client-generated ids, business-time-zone dates, money as integer cents, a key-value interface over MMKV, an injectable clock, and an in-process mock API that implements idempotency receipts and the version gate. The mock matters more than it sounds. It is what makes the offline tests honest.
+
+## The outbox is a state machine
+
+Offline writes go through a persisted outbox with an explicit state machine. A write is queued, sent, acknowledged, or parked for a reason a human can read. Because every write carries an idempotency key and the API stores receipts, replaying after a dropped connection is safe by construction, not by hoping the first attempt failed.
+
+After the server answers a saved write, the app refetches whatever that write changed. That small commit removed a class of stale-screen bugs where the outbox said "done" and the list still showed the old value. Maestro flows cover three journeys end to end: request a shift, check in offline, log hours. A later test walks a single bin through four phones, so handoffs between people are exercised and not just single-device paths.
+
+## Identity: boring on purpose
+
+The Identity domain was written early because everything depends on it. Users, roles, per-person grants and an append-only permission-changes ledger. Passwords use argon2id, with legacy SHA1 hashes stored wrapped and upgraded on the first successful sign-in, so no one is forced through a reset. Session tokens are opaque 256-bit values and only the SHA-256 is stored. Mobile sessions idle out at 60 days and hit an absolute limit at a year. Account status and an `auth_version` are checked on every request, which makes revocation immediate. Sign-in is rate limited per identifier and per IP.
+
+Authorization is a `PermissionEvaluator` with a fixed precedence: deny beats allow beats role. That one rule removes a lot of "why can this person see that" arguments. The server also returns an authorized-actions list, so the app hides buttons based on what the API says, not on duplicated role logic.
+
+## WorkSkills: a calculator with no database and no clock
+
+The most satisfying piece was the WorkSkills domain. It answers "where does this person stand on this skill": can work, training, or new to this, with holds and follow-ups. The standing calculator is a pure function over an append-only evidence ledger, the progress rules, the hire stage and the open follow-ups. It touches no database and reads no clock, so rebuilding standings from the ledger is deterministic and a test can pin any date it likes.
+
+Everything impure sits around it. Query classes read other domains' tables read-only and load evidence for many people and skills in a handful of queries rather than one per person. Whole-word shift title matching decides which work history counts toward a skill. The plain-language strings staff see are generated alongside the rules, so the explanation can't drift from the logic. A separate endpoint, `/v1/me/work-skills`, serves a person their own standing.
+
+## Equipment and the warehouse
+
+Equipment, the warehouse custody domain, was the largest single commit of the day at 137 files. Custody means every item or bin has exactly one holder at a time, handoffs are two-sided, and counts and issues are recorded rather than overwritten. Warehouse mode in the app followed: a board, packing, load out, returns, issues, scanning, handoffs and bins. Scheduled alerts and database-level guards backstop the application rules, so a bug in a controller can't create a bin held by two people.
+
+A review pass on payroll the same morning produced one of the more useful fixes: one read per calculation, locks on event hours, and revision-only checks, which stopped a calculation from reading half-updated data.
+
+## Why one branch and many small domains
+
+All of this landed on a single rebuild branch, but each domain arrived as its own merge: the Laravel API foundation, the crew lead console and staff directory, Equipment, Hiring. The pattern was code, then schema guards, then tests, then a domain doc recording rules, legacy sources, events, seams and deliberate deviations from the old system. The deviation list is the useful part. When the old Staff app does something odd, I either reproduce it on purpose or write down that I didn't, so a cutover review has a checklist instead of surprises.
+
+A lab environment backed this up, with seeded people and a guide for its logins, so any screen could be exercised against realistic data without touching production.
+
+## Also that day
+
+- Fog Relays (Game Farm) was integrated, with selectable battlefield locations, terrain, foliage and blast shading, then wind, cloud shadows and masonry debris. The pack picked up capture cleanup that preserves movie audio and a world-bounds helper so labels follow imported poses. I also wrote up several lessons from native lighting regressions as docs.
+- Borderfell had its legacy prototype history consolidated into main, and every building roof replaced and checked under native imports, with Linux and Windows release packages rebuilt afterward.
+- Niche Factory gained multitenancy: workspace, shared research and domain binding migrations, plus an architecture doc. It also moved to a managed deployment with database backups and a loopback readiness probe.
+- Fiction Codec made duplicate workspace names distinguishable in the project picker with a created-date suffix instead of exposing ids.

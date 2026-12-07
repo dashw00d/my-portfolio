@@ -1,0 +1,73 @@
+---
+title: "Comms Scaffold, Flat Hourly Rates, and Expiring Abandoned Interviews at Austin's Elite"
+date: "2026-11-17"
+excerpt: "A Go Comms service landed beside Staff, logged hours moved to one flat rate ladder, and abandoned hiring interviews learned to expire on their own."
+tags: ["Laravel", "Go", "Payroll", "Hiring Workflow", "Austin's Elite"]
+author: "Ryan Dashwood"
+---
+Payroll had two ways to explain the same hour. One path read an office bonus on top of a base rate, the other read a flat rate, and the two disagreed often enough that I stopped trusting either. The first commit of the day cut that knot, and the same commit opened a second front: a brand new Go service for calls and chat.
+
+All 28 commits went to the Austin's Elite monorepo, a Laravel 12 codebase with Staff, Public, and API apps. The day added up to roughly 55,000 inserted lines across about 750 file touches, though most of that came from one scaffold commit and a handful of large feature drops.
+
+## One flat rate for logged hours
+
+Logged hours are now priced by a single ladder (named `office-v6` in the policy). The order is explicit: the warehouse rate if the person has one, then a flat $23 for Warehouse staff, then the office rate, then a $30 standard fallback. First match wins.
+
+I also stopped reading `office_pay_bonus_cents` in any pay figure. That column stays in the schema for history, but no calculation touches it. Keeping the column while removing every reader is the cheap, reversible move.
+
+The migration is expand-only. It adds nullable `office_pay_rate_cents` and `warehouse_pay_rate_cents` columns to people, so nothing old breaks if a deploy rolls back. The changes rippled through `OfficeCompensationPolicy`, the `HourlyRate` value object, a new `RateSource` case, and the Postgres payroll source reader. Then came the tedious part: payroll oracle, characterization, and money-invariant tests all had expected figures that assumed the bonus. I updated those rather than loosening them, because a rate ladder that changes numbers silently is exactly what those tests exist to catch.
+
+## Staff opens a web session through the API
+
+The same commit adds `POST /v1/auth/staff-web-sessions`. Staff's server can use it to open an API session for a person it has already signed in, authenticated with a shared key held in `AE_STAFF_WEB_KEY`. Without it, the new Comms widget would need its own login inside a page where the person is already authenticated.
+
+The action lives in `OpenStaffWebSession.php`, with a controller, an OpenAPI entry in `openapi/v1/identity.yaml`, and a feature test of about 60 lines. The key matters because this endpoint turns a trusted server call into a user session. It's not something a browser should ever reach.
+
+## The Comms scaffold
+
+`apps/comms` is a Go skeleton with its own CI workflow. It's not deployed yet. The workflow only triggers on paths that matter (`apps/comms/**`, the mobile comms folder, and the check script) and runs against a Postgres 16 service container, matching the major version of the production database.
+
+Later commits hardened it quickly:
+
+- Presence is counted per live media connection, and a Live host gets about a minute to return before the show ends.
+- Staff sign-in is rechecked before joining calls or opening shared browsers, and media seats are revoked on sign-out.
+- Shared browsers and their viewers end when the host ends, leaves, or signs out.
+- Screencast is paced at 30 fps with immediate input feedback, and room closes retry after a restart.
+- Relay servers can be accepted by host name instead of only by address.
+
+That hardening commit was 102 files and about 8,100 inserted lines. Big, yes, but most of it is Go tests, widget code, and docs. The legacy migration runner also changed in that commit: it now commits per row instead of wrapping each whole entity in one transaction, so a bad row no longer rolls back a full entity.
+
+## Interviews without a standing link
+
+The hiring flow changed shape in the evening. Interview links used to travel in the booking email. Now the booking email has no link at all, and the link goes out through the email outbox 15 minutes before the interview. A link sitting in an inbox for days is a link someone can forward or reuse.
+
+The Meetings screen gained Copy link and Copy invite actions, and interviews are now scheduled from Hiring only. On the call side, staff who open a guest link join as themselves and can return to the site or end the meeting. Emoji reactions lost their limit and work full screen.
+
+The shared browser got simpler: it opens on a search page with no address prompt, drops the input and session limiters, and keeps new tabs inside the shared tab. Viewers acknowledge frames, so the sender stops flooding a slow viewer.
+
+## Expiring abandoned interviews
+
+The last commit of the day (64 files, about 2,800 inserted lines) deals with a failure that real hiring produces: someone books an interview and never shows. The meeting stays open forever, the application sits in a limbo stage, and the reminder machinery keeps firing.
+
+Comms now expires abandoned interviews. The server added `interview_expiry_test.go` (311 lines), a migration `0015_interview_expiry.sql`, and changes to the meetings store and server code. Staff's side grew a `HiringInterviewTools` service and controller, interview panel and wrap-up routes, and a reconciler rewrite. The reconciler matters because two systems now own pieces of one interview: Comms knows whether a call happened, Staff knows what the application means. Reconciliation compares the two and fixes drift, instead of trusting either side alone.
+
+The docs describe the page's part in a call. When a call screen opens or closes, the widget fires an `ae-comms-call` event that bubbles up, carrying a phase (`joined` or `closed`), whether the person was actually in the call, and a small meeting summary. Comms draws the call, the page can attach its own panel, and Comms never learns anything about the page's records. That boundary is the part I care most about.
+
+## Pay reviews join Needs attention
+
+Mid-afternoon I landed pay reviews in the office's Needs attention tray. Finishing new-hire training and 10-event reviews now show up there, with an urgent row for any review waiting a week or longer. There's a new `/pay-reviews` list, and each review has exactly one owner the office can take, give, or release.
+
+Each review shows how long it has waited, the worker's current rate, and the upcoming shifts that keep the rate they were booked at. The office picks every rate. Nothing is pre-selected, which was a deliberate rule: a default rate on a review screen is a decision made by whoever wrote the default.
+
+Approval runs through the existing graduation and review decisions, each with its own permission checks. A "Come back to it later" action sets a review aside until a date, with a reason, and it returns that day. Workers see only their own progress on the calendar (training shifts done, or events until their next review). They never see ratings, lead notes, the owner, or why a review waits. The migration adds a single additive `pay_review_owners` table, and `test-pay-reviews.php` covers about 266 lines of it.
+
+## Also that day
+
+- Private staff attendance and discipline records landed (24 files), with an `AttendanceController` timeline, call-in forms, and records visible only through an access object.
+- Staff directory got simplified around roles, with the tabs doubling as the role selector.
+- Event position forms now save directly, and staffing decisions for event requests got simpler.
+- Roster changes preserve call-ins, notes, and write-ups, and hiring reopen steps are atomic, rolling back refused bookings.
+- Staff navigation became responsive, with a Crew Stream card and unread counts for Comms.
+- A merge of the roles and attendance branch needed conflict resolution toward the new navigation and Comms interviews, and a flaky desk-switch lab test was made independent of starting desk and screen width.
+
+The pattern across all of it: one owner per decision, additive migrations, and a hard line between what Comms knows and what Staff knows.

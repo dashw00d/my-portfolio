@@ -1,0 +1,54 @@
+---
+title: "Porting Borderfell's Simulation to C# With a Byte-Identical Lockstep Gate, Then Training an AI Policy on It"
+date: "2026-10-09"
+excerpt: "A 39-run gate proved the C# sim matches Godot byte for byte, which made a 145-matches-per-minute trainer possible. The first learned policy gained 11 percent."
+tags: ["C#", "Godot", ".NET", "Game Dev", "Machine Learning", "Blender"]
+author: "Ryan Dashwood"
+---
+How do you know a port is correct? For a deterministic RTS simulation the answer is unusually crisp: run both versions with the same seed and the same commands, hash the state every tick, and compare the hash lines. Either they match or they don't. On Friday afternoon, a C# rewrite of Borderfell's core simulation went from an empty solution to a gate that passed 39 of 39 runs byte-identical to the GDScript original, in a little over two hours of wall clock.
+
+The reason for the port wasn't speed for its own sake. A plain .NET library with no engine attached can run many headless matches in parallel, and that is what AI training needs. The rest of the day, 118 commits in total, was mostly a visual makeover that I'll get to afterwards.
+
+## Building the gate before the port
+
+The first commit of the C# work changed no game file. It added the measuring instrument. `tests/port_trace.gd` writes one hash line per tick covering the whole state, its parts and the commands. `tools/port/export_defs.gd` dumps the definitions into `sim_cs/data/defs.json` with types preserved, so numbers don't silently turn from int to float. And `sim_cs/` holds a `net10.0` solution with no GodotSharp dependency and a trace comparer.
+
+Splitting the state hash into parts is the detail I'd repeat on any port. When a whole-state hash diverges at tick 4,812, you learn almost nothing. When the per-part hashes say "units match, food system differs", you know which file to open.
+
+Then came the unglamorous layer that decides whether byte-identical is even possible:
+
+- `GdHash` and `SimRng` matched against probes run inside the real engine, so hashing and random number draws behave like Godot's.
+- A "Gd semantics layer" reproduces GDScript behaviors that C# doesn't share, with leaves, entities and data classes locked to engine probes. That commit carried 250 tests.
+- A declare-then-fill plan: one pass declared every class in the core cycle with bodies set to `PortTodo`, which let several agents fill bodies in parallel against a compiling skeleton, each with its own build output directory via a `PORT_AGENT` variable.
+
+I like the declare pass because it turns "port 30,000 lines" into a checklist the compiler maintains. A missing body is a loud `PortTodo`, never a quiet omission.
+
+## The gate, and a crash it didn't expect
+
+The fill pass landed as one large commit, about 30,000 added lines, and the first gate result in its message was 15 of 15 byte-identical to Godot. A wider gate came next: 24 of 24, then 39 of 39, with a status table in the port guide marked complete.
+
+The wider run also surfaced a problem that had nothing to do with game logic. Under 16 threads the process crashed, and the cause was .NET 10's on-stack replacement in tiered JIT. The fix in that commit was to turn off tiered JIT and make the `Defs` load thread-safe. I wouldn't have found either by reading code; the crash only appeared once a trainer started running matches in parallel, which is a good argument for building the consumer of a port before declaring it finished.
+
+## A training hook that can't change the game
+
+With the gate green, I added a training hook: an `IChoicePolicy` interface in C#, off by default, plus an `Emberhold.Train` project with a vocabulary, an evolution-strategy trainer and an evaluator. On the GDScript side the equivalent is `Autoplayer.want_bias`, which is empty in normal play. The commit states the invariant I care about: with the hook empty, Godot traces are unchanged byte for byte. The same gate that proves the port also proves the hook is inert.
+
+A second check, `policy_check.gd`, proves that a learned table yields the same match in Godot as in C#. Without that, a policy trained on the fast engine could be quietly different from the policy a player faces.
+
+## What the first policy actually did
+
+The first trained policy is a bias table that nudges the scripted AI's choices. Against the scripted AI on 400 held-out matches it won 11 percent more, and 14.5 percent more at level 1.35. I filed it under `docs/ml` as a candidate, explicitly not accepted. A held-out set protects against overfitting, but 400 matches is still a small sample, and a win-rate number doesn't say whether the gain is a real strategy or an exploit. So I added `tools/dev/watch_policy.sh` and a `--watch` flag so I can see a learned policy play.
+
+I also tried a neural network policy, warm-started from the bias table. It showed no gain over the table, which is useful to know. Trainer throughput measured 145 matches per minute at 16 threads, and it is core-bound, so more threads would help and a smarter network wouldn't.
+
+## Meshy buildings and a visual polish pass
+
+The morning, before the port, was the visual side. Meshy-sourced buildings replaced scripted Blender builders, one group at a time. The Great Hearth came first: a long, low hall under a sod roof at 8.2 by 5.0 metres, with 2048 maps because 1024 reached only 62 pixels per metre. The Meshy source's fire pit was an empty ring, so a scripted coal bed was added and painted into mask G. Fire, lights and hall attach points became named empties that `BuildingView.anchor` reads, with the old constants kept as fallbacks. The scripted house and Great Hearth builders were then deleted, which is where much of the day's 459,000 deleted lines came from, along with Meshy downloads moved out of Git.
+
+Harbour kits followed through a new `emb_kit_src.py`. Triangle budgets after review: dock 3.6k, Harbor 6.2k, market quay 11.6k per placement at LOD0. A broader polish pass added a post grade after the tonemap, a volumetric crown normal field shared by every tree LOD, a rebuilt water view with shore waves and caustics, and tree LODs of 700, 220 and 110 that took forest scenery from 2.39 to about 1.74 ms.
+
+## Also that day
+
+Gameplay got a Northgard-style change: births are free and automatic, soldiers are trained from villagers so an army costs workers as well as food, and builders take the open spot nearest them. That last fix came from a Raven seed where a hunter's camp never built because the builder stood pressed against the footprint. Starvation damage dropped from 0.6 to 0.25 so a hungry villager takes about a winter to die, and across 16 strategy-lab matches hunger deaths fell from 386 to 50 with outcomes unchanged. Two doctrines, bear and serpent, still miss their opening-time bands at 8.0 and 7.8 minutes.
+
+On the client side, one Austin's Elite commit fixed a rule in the Laravel staffing app: reactivating an event or changing its pay no longer restores assignments that were cancelled when someone was fired.

@@ -1,0 +1,55 @@
+---
+title: "Making Rigsmith the source of truth for Borderfell unit clips and gear"
+date: "2026-10-25"
+excerpt: "The game and my character tool each held half of a unit's animation and weapon setup. I made Rigsmith own it and retired a hashed clip pack along the way."
+tags: ["rigsmith", "borderfell", "godot", "animation", "tooling", "sound-lab"]
+author: "Ryan Dashwood"
+---
+A unit in Borderfell was being described in two places, and they disagreed. The game's spec listed which clips a unit played and fitted weapons itself at export time. Rigsmith, my character pipeline, let me pick clips and line up gear by eye. What I saw in the viewer wasn't what the game got, and that gap is exactly where tilted spears and mistimed swings come from.
+
+Sunday's work was closing that gap, with the direction of authority flipped: Rigsmith decides, the game builds what it is handed.
+
+## The reverse trip first
+
+Before changing the export I needed the existing units inside Rigsmith. Those characters had been built from the game side, so their clips and gear lived only in the game's spec and built units. I wrote `tools/game_import.py`, the reverse of the game export, at roughly 480 lines.
+
+For each character it reads the spec and the built unit and does two things:
+
+- Gives the character the unit's clips under the game's names. The old clips used 12-hex pack ids, so the importer finds each one again in the named catalog by its Mixamo motion.
+- Turns every part the unit carries (weapons, shields, quivers, the villager's tools, spare heads, job wear) into a rigid garment on its bone, moved back from game space exactly, with the game's colour map. Tools the game draws bigger keep that scale about their grip.
+
+I also added a hide toggle to garments, the eye icon in the Outfit list. A hidden garment is kept but neither shown nor exported. The villager's job pieces come in hidden, except the forager's basket, because the game picks those by job.
+
+## Flipping the export
+
+The second Rigsmith change is the one that matters. The game export stopped taking clips from the game's spec and stopped fitting weapons on its own. Now:
+
+- Clips come from the character's animation set, by the names the game plays. The spec only lists names.
+- Clip scripts live in `src/engine/scripts.ts`, with a Scripts panel under the set. Hold fist, Blow timing and Pace are each switchable.
+- Gear is placed by one shared function in `src/engine/placement.ts` and rides its bone. Hidden garments stay out, except the pieces the game shows by job.
+
+The part I care most about is that the viewer and the export run the same script code. A parity check in `tools/dev/script_parity.ts` holds rotations within 0.1 degrees and lengths exact, and a cut keeps keys at both ends. When I scrub a clip in Rigsmith, I'm watching the code that produces the game's data, not a lookalike.
+
+The Borderfell side got the matching commit. Its `units.json` now holds only the game's side of a unit. The design note I wrote in the commit was blunt: pick clips and line up weapons in Rigsmith and have them go into the game exactly the same. A tilt or timing the game wants is a switchable script in Rigsmith, not something applied to every weapon.
+
+The new check immediately found four placements to fix in Rigsmith: the villager's logs sinking into his hips on Carry, the scout's spear through his foot on Attack, and the bearguard's hammer in his arm on Idle and his leg on Attack. Those bugs were always there. The old pipeline just had no way to say so.
+
+## Fitting gear in a pose
+
+A garment rides its bone through a node that holds its placement, and the gizmo moves that node. So I can fit gear while bound, at rest, or paused on any frame of a playing clip, instead of unbound and frozen. A Pose picker offers Rest, Rest with fists closed, or any clip with its scripts and the timeline.
+
+`game_import` also puts each part's own origin where it is held. A hand item gets its handle nearest the hand, so the gizmo sits in the fist and turning or sizing keeps the handle there. A `--repivot` flag does this for parts already placed, and nothing visibly moves because the position takes up the shift.
+
+One bug fell out of that. Switching a rigid garment from one hand to the other kept its rest placement, so it rode the new hand from where the old hand held it and swung the wrong way. The fix moves it into the other hand by turning it over its own plane of symmetry (its thinnest axis, like an axe blade) and across the body's middle. Together those make a plain turn, so the mesh is untouched. On the villager's axe the handle is exactly mirrored and every vertex lands within 0.6 percent of his height of a true mirror image.
+
+The server also now tells every open page when a character changes. Before, a stale tab could save its old copy back over an edit made by a tool or another tab.
+
+## Retiring the hashed pack
+
+Late that night the clip library went from a hashed pack to a complete named Mixamo collection at a pinned revision: 2,317 motions and 129 poses, downloaded with the publisher's SHA-256 hashes and converted under readable ids like `mixamo-<file name>`. `npm run library:sync` fetches, verifies and converts. `library:verify` checks every source hash, name, skeleton, fps and frame count. A second check loads and retargets every clip onto a test character and one of mine.
+
+Saved sets were migrated to the named ids and the old pack was deleted, which was a decision I had made that day: use only the ones with correct names. Deleting it had a cost. Every id in Borderfell's `units.json` pointed at nothing, and `tools/rigsmith/build.sh` failed on every unit. I matched all 30 ids by Mixamo motion, with durations and motion stats agreeing. Nothing was rebuilt, so the units in the game are as they were. A fresh export would move walk strides about 4 percent slower and some runs up to 14 percent faster for the scout, spearman, warrior, bearguard, berserker, seer and skirmisher. I left that to copy into the unit view at the next rebuild.
+
+## Also that day
+
+Sound Lab got a small but useful installer change. `install.py` now builds the web app into `soundlab/webapp` with `npm ci` and `npm run build` when Node 20.19 or newer is present and the build is missing or older than its sources, so a fresh clone gets `/app/`. A `--no-web` flag skips it, and without Node it says so and carries on. `doctor` reports a missing or stale build, and the README and AGENTS notes now cover a new machine's setup. I also scrubbed hardcoded home-directory paths out of tracked files.

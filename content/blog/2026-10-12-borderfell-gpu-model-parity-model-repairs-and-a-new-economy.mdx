@@ -1,0 +1,65 @@
+---
+title: "Borderfell: bringing the GPU model to parity and rewriting the clan economy"
+date: "2026-10-12"
+excerpt: "142 commits teaching a GPU model every mechanic of the exact sim, repairing Meshy models, then swapping the economy for cheap land and wood-lit regions."
+tags: ["csharp", "godot", "game-dev", "simulation", "borderfell"]
+author: "Ryan Dashwood"
+---
+The GPU model in Borderfell exists to answer one question fast: what happens if two clans play this ruleset a few thousand times? It's only useful if it agrees with the exact C# simulation the game runs. On 2026-10-12 I spent most of a very large day, 142 commits, closing the gap between the two, and by the afternoon I used it to justify a different economy.
+
+The rest of the day was a model-quality repair sweep and some notes for my future self. The balance rewrite is the most visible change, so I'll end there.
+
+## Parity first: food drift and the third builder
+
+The day opened with an army race breakthrough doc and a new `ParityTrace.cs`, 456 lines that track food metrics in both the exact sim and the model side by side. Trace tools earn their keep by finding bugs that no summary statistic would show.
+
+The first real catch was in the game itself. `UnitSystem.NearSpot` gave builder number i the i-th nearest open spot to where it stood, and that moved as the builder walked. The third builder chased its spot forever and never built, so a site went up at two builders' pace. The fix, `UnitSystem.BuildSpot`, gives each builder the nearest open spot that earlier builders haven't taken. A sim test, `BuildersTests.EveryBuilderBuilds`, covers 2, 3 and 4 builders, and the sim suite reached 469 passing.
+
+The model then got the matching behaviour. Idle villagers join unfinished buildings in their Hearth's region, up to `UnitSystem.IdleHelpers`. The build check dropped to 12 and 11 seconds from 15 and 14, and the caravan run's food stayed within 1 until 3:03.
+
+The second catch came from the trace too. At night the exact sim's wilds killed villagers and sent food workers fleeing. The model had them hitting buildings. Night pools now slay villagers in their region first, beasts leave buildings alone, and a re-targeting pack walks. Villagers at minute 16 moved from 0.8 to 0.5 in the parity comparison. The remaining late-game food gap turned out to be one sick farm worker, not the wilds, and a lost soldier traced to `CallForHelp`, which sent me to the next item.
+
+## Porting mechanics one at a time
+
+Each mechanic got its own commit, a check against the exact sim, and an agreement number. The pace was fast because the checks were already in place:
+
+- Roads and caravans: Roads are laid over a build time while both ends are held, then shorten their border's step to a fraction by `RoadSpeed`. Road-linked trainers outside the Hearth region train faster. Caravans walk to the market and back, and the check confirmed silver per trip exact. A second round replaced a flat walk with the plot's real path, so a caravan's first trip home went from 92 to 84 seconds in both.
+- Ships: Longships, crews, market trade and the Harbor came first, with five rounds home in both sims over 800 seconds at 72.9 and 73.0 silver. Later passes added landings and who starves.
+- The wilds: Barrows and dens, their guards, the clearing fight, spoils and dawn regrowth. Claims are now gated on a standing lair. The dusk stir stays off in the exact sim until it is modelled, which keeps the comparison honest.
+- Weather and omens, wonder and Saga victories, champions: Weather rolls each dawn with its own odds, and the check showed fights with champions agreeing 97.7 percent.
+- Walls: Palisade and stone, sally gates, breaching, fire arrows at night. The fight check by 24 fights each: no wall 91.7 percent, palisade by day 79.2, stone 62.5, palisade by night 87.5. The stone gap stayed open, and I noted that ranks don't explain it.
+- Veteran ranks and help: Kills per pool are shared, with rank bonuses on damage and health. Soldiers now answer a call for help across a border, and the help check agreed 4 of 4 on whether a call is answered.
+
+I also let a match config carry `rule_overrides`, so a training tool's match replays identically in the game. Without that, any tuned rule would silently diverge between training and playback.
+
+## The scripted AI stopped blocking itself
+
+The scripted AI had a quiet bug: a siege engine it couldn't crew or feed blocked the next engine and the Barracks' level. A ram it couldn't feed kept it from the mantlet forever. `SiegeAI.Next` now picks the first engine it can take, else the Barracks' level, else the blocked one. Before and after over 32 matches, mantlets went from 0.3 to 1.4 per match and rams from 1.2 to 1.0, while catapults and towers stayed at zero because of the Level 3 Hearth, 80 stone and crew food they need. Sim tests reached 470 passing. I also added an `ai-siege-trace` tool that prints the gates every few minutes.
+
+## Model repair in the background
+
+A parallel stream ran through the early morning, mostly in docs and Blender tooling: a model audit and review checkpoint, an inventory of every finding, a staged repair plan with completion criteria, and agent assignments per finding. A meshoptimizer assessment confirmed Godot uses triangle simplification rather than voxel remeshing, so I bounded structural kit simplification error to preserve contacts.
+
+The concrete fixes: a Meshy caravan and pony with sculpted siege crews and clean animation imports, shared silhouette and UV quality gates, LOD checks restricted to geometry actually used, canopy and ruins LODs verified at native distance, clan dressing shields rebuilt with circular rims and stable painted LODs, and a restored Mistwalker marker and Wild Hunt effects. I also kept Blender caches and review scratch out of Godot imports, which is the kind of thing you only notice when an import folder balloons.
+
+## A new economy, clan against clan
+
+By midday the model could run the balance sheet. I rewrote it as a land-aware plan that works the map region by region, with economy profiles compared side by side. The designer's proposal was claims at 30 food plus 10 per region, finite smaller deposits, forests at 900, no Hearth income, and 2 wood a minute a region to stay lit instead of silver upkeep.
+
+It landed that afternoon for versus, skirmish and co-op. The campaign keeps the old economy because its chapters rely on watchfires and Hearth income. Rules now read:
+
+```text
+rules.deposit_scale: stone x0.25, iron x0.48, silver x0.29, deer x0.755, forests x0.75
+rules.depleted_mult: 0
+rules.building_upkeep_mult: 0
+rules.region_fuel: 2 wood a minute per held region beyond home
+```
+
+Land stays lit while there is wood and every light goes out when there is none. The model mirrors the lit land and the cold, and `mechanic-check` stayed at 105 of 105. The scripted AI adapted: merchants for soldiers' silver, one trading post, woodcutters for the fires, a day's lit-land wood in reserve. Against itself it grows more, with 17 villagers, 12 regions and 30 buildings by minute 40 and no fires out, but fights far less because army silver is scarce. I left that as an open question rather than papering over it.
+
+## Also that day
+
+- New icon import batch for attacks, seasons, clans and effects (337 files), and a handoff doc for the 10-10 to 10-12 balance and GPU sessions.
+- Epic tallies for sieges, breaches, plunders and champion deeds, plus a `rest-war` report.
+- A league warband gene and an `--ai=K` option that seeds half the first generation from the scripted AI's openings.
+- Sickness modelled per building and snow taken off walks along roads.

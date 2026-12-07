@@ -1,0 +1,81 @@
+---
+title: "Borderfell Demo Viewer Gets an Auto Camera, and a Magic -1000 Gets Replaced"
+date: "2026-11-24"
+excerpt: "A 340-line auto camera and a shadowless hearth light made the Borderfell demo viewer watchable, and a hardcoded -1000 walk bonus became a real ordering rule."
+tags: ["Godot", "C#", "Game AI", "Borderfell"]
+author: "Ryan Dashwood"
+---
+A replay viewer that points at nothing is a bad demo. Borderfell's demo viewer could scrub a recorded match to any tick, but when a recording had no camera marks, the camera just sat where it was and the interesting fight happened off-screen. Tuesday morning I fixed that with a new `ViewerAutoCam.cs`, and that evening I removed a hack from the wing trainer placement code that I had been uneasy about for a day.
+
+Two commits, both in Borderfell, the Godot and C# PvP territory RTS. One was mostly viewer polish, the other was ten lines of logic that mattered more than their size suggests.
+
+## What the demo viewer is for
+
+The viewer exists because I wanted to watch recorded AI-versus-AI matches inside the actual game rather than in a separate tool. The design doc in `docs/demo_viewer.md` describes the screen: a full-width control strip under the resource bar with `-10s`, `-1s`, play and pause, `+1 tick`, `+1s` and `+10s` buttons and a speed selector. A collapsible left dock holds five workspaces, including a Library of demos and presets and an Asks list with an unanswered badge, plus a per-unit table showing what each unit is doing and when it was last told what. A collapsible right dock holds an inspector that shrinks when nothing is selected, so the event streams get the vertical space.
+
+That is a lot of interface, and none of it helps if the world view is pointed at an empty field.
+
+## The auto camera
+
+Recordings can carry authored camera marks. When they do, seeking to a moment calls `SceneCameraAt(Sim.Tick, true)` and the camera lands where the scene's author put it. When they don't, nothing took over. The commit adds `ViewerAutoCam.cs`, about 340 lines, and wires it into `Viewer.cs` at two points.
+
+The first is the per-frame update. If the viewer is in scene-camera mode, isn't currently seeking, and the recording has no camera marks, the auto camera advances with `UpdateAutoCam(delta)`. The second is the seek path. When a seek finishes, the old code unconditionally restored the scene camera. The new code branches:
+
+```csharp
+if (HasCameraMarks())
+    SceneCameraAt(Sim.Tick, true);
+else if (SceneCam)
+    UpdateAutoCam(0, forcePick: true);
+```
+
+The `forcePick: true` matters. After a jump to a new moment, the camera should choose a fresh subject immediately instead of easing from wherever it was before the jump, otherwise every scrub starts with a slow pan across the map.
+
+I also fixed a quiet cleanup bug in the same file. When the viewer closes, it now checks `IsInstanceValid` on the camera rig and turns `EdgePan` back on. The viewer takes edge scrolling away from the player while it is active, and before this change, leaving the viewer could leave the player in a match where the screen edges no longer panned.
+
+## One light instead of a shadow map
+
+The other visible change was the hearth fire in `BuildingView.cs`. The previous version used a broad warm pool of light where the town gathers round its fire at night, positioned via an anchor on the model. The replacement is a single shadowless light placed low in the woodpile's teepee, and it uses a projected light texture (a cookie) that was painted from the woodpile geometry with `emb_hearth_cookie.py`.
+
+The tradeoff is the usual one. A real shadow map per hearth, with many hearths in a night scene, is expensive. A cookie fakes the logs' shadows across everything the light touches, and the terrain separately lays the hall's own shadow on it through `HearthShadows`. No shadow map, and the look is close enough that I wouldn't want to pay for the real thing.
+
+Faking is also where crashes hide. `HearthShadows.Set` now returns early if the model or light is null, or if either isn't yet inside the scene tree. Viewers spawn and free buildings while seeking, so those objects can legitimately be half-alive for a frame, and a null check there is cheaper than a crash in the middle of a demo.
+
+## Smaller viewer fixes
+
+The remaining edits in that first commit were small but each fixed something I had hit while watching demos:
+
+- `ViewerTrack.cs` changed by 35 lines of tracking behaviour that the new camera depends on
+- `ViewerHud.cs` and `ViewerOpen.cs` took 14 and 13 lines of polish
+- `ViewerAsks.cs` and `ViewerPanels.cs` got one-line fixes
+- `ConquestBench.cs` in the GPU simulation project was touched too, with 67 lines changed, so the bench tool and the viewer stay compatible with the same recordings
+
+Total for the commit: 11 files, 479 insertions and 30 deletions, and 340 of those insertions are the one new file.
+
+## Replacing the -1000 bonus
+
+The evening commit was in `sim_cs/Emberhold.Gpu/Wings.cs`, and it's the one I'm glad I did. When the autoplayer picks land for a wing trainer, it ranks candidate regions by walking distance from home. To prefer regions that already have free plots, the old code subtracted 1000 from the walk distance of any region that qualified:
+
+```csharp
+float walk = at.Walk[d.Home[cm] * t.N + r] - (free >= 2 ? 1000f : 0f);
+```
+
+That works until it doesn't. It assumes every real walk distance is smaller than 1000, which is an unstated coupling between the pathing cost scale and a constant in a placement function. If a map grows or the cost units change, a distant region with free plots can lose to a near region that needs development, or the other way around, and nothing would flag it.
+
+The new code replaces the arithmetic trick with an explicit two-level ordering. Each candidate gets a boolean `ready`: at least two free plots in `TrainerLand`, or at least one in `TrainerRegion`. The comparison then says a ready region always beats a not-ready one, and only between equals does shortest walk decide. A `bestReady` flag tracks the incumbent:
+
+```csharp
+bool ready = Act.Plots(t, d, m, r) - Act.Used(t, d, m, r) >= 2;
+float walk = at.Walk[d.Home[cm] * t.N + r];
+if (best >= 0 && ((bestReady && !ready) || (bestReady == ready && walk >= far)))
+{
+    continue;
+}
+```
+
+This is the same behaviour as before on today's maps, written so it can't silently break on tomorrow's. It also reads like the rule it implements, which matters in a policy file that already carries a long tail of tuning constants.
+
+## Why the small commit matters more
+
+The day before, I had made the trainer site search refuse regions with no room for the wing itself. This commit is the other half of that fix: once the search only considers viable regions, the ranking among them has to be right. A bonus that can be outweighed by a large map is a latent bug in exactly the code that decides where armies get trained.
+
+Viewer work is the opposite kind of change. It is large, visible and forgiving. Policy ordering is small, invisible and unforgiving, and I'd rather spend an evening on the second kind.

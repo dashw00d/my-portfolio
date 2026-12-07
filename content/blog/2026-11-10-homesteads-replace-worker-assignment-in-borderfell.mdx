@@ -1,0 +1,68 @@
+---
+title: "Homesteads Replace Worker Assignment in Borderfell: 451 Commits Across Rules, AI, HUD and a Vocabulary Rename"
+date: "2026-11-10"
+excerpt: "Borderfell moved from assigned workers to house-owned crews in a 451-commit day, deleting the economy forecast and renaming core concepts without changing a saved name."
+tags: ["Godot", "C#", "Game Design", "Refactoring", "Python"]
+author: "Ryan Dashwood"
+---
+Players shouldn't have to micromanage villagers. That was the premise behind the homesteads rework, and on Tuesday it stopped being a design note and became code across the sim, the AI, the GPU model, and the HUD. Borderfell logged 451 commits that day, which is only possible when the design has already been agreed and the work is mostly mechanical consequence.
+
+The rule is simple to say. Land is taken by a house, and a house's people staff the works around it. Nobody assigns anybody.
+
+## What a homestead changes
+
+Before this, a player claimed land by walking onto it, then assigned workers, sent builders, and moved idle villagers to work with Shift+U. Every one of those verbs was a place where the sim, the UI, the AI, and the net layer each held their own opinion.
+
+The sim side came first. The shared rules gained `Homestead.Crew`, `FreeBed`, `FireBurns`, a settle gate, and a `Claims()` hook on the place facts. I shipped that hook returning false everywhere, so nothing played differently until the later slices flipped it on. That pattern, adding the seam dark and enabling it later, kept 451 commits from becoming one giant unreviewable switch.
+
+The HUD followed. The card's minus and plus, Send a builder, the roster's send-to-work and vacancy cue, the food hint's assign, and rally onto a work are all gone. A villager right-clicked onto a work is told "Its house staffs it." A work's card now has a crew row with Shut or Open and one line saying who runs it, or why it is short, shut, or idle (`Sim.CrewWhy`). Houses, the Hearth, and a Steading show a homestead card (`SelectionPanel.Homestead.cs`). The zone card's Claim became Build a House, gated on `Sim.CanSettle`, and the claim journey bar and the Claimers group were deleted outright.
+
+That one HUD commit was `+825/-899`. Most of the win is subtraction.
+
+## Teaching the AI to settle by houses
+
+The AI was the harder consumer. `Planner.cs` had grown a whole economic forecast: `Values`, `Score`, `Worth`, `PlanBuy`, `RepeatBundle`, `KeepMines`, `HandFor`, market lots, and more. Homesteads make most of that moot, because the expensive question "which villagers should work where" no longer exists.
+
+So the planner lost the forecast and stopped calling `Core/EconomyModel`. It kept `BuildUp`, `Site`, `Buy`, and the reserves. Two new behaviours replaced it: `NextHouse` and `LodeItem` take land only by a house, in a region `Sim.CanSettle` allows, with one rising at a time. `Site` and `FirstWork` put works only where a house has free hands. `Brain.Fires` and `ShutSpent` handle the new fire and shut orders. `Autoplayer.Cmd` dropped colonize, assign, and unassign, and strips builders from place and upgrade orders except a house's one builder on new land.
+
+Two small helper queries, `FreeHands` and `SettlingIn`, gave the planner what it needed without reaching into sim internals. A founding builder's walk in the GPU model was also changed to stop at the side of the site's own plot, so the model and the core agree about where a builder stands.
+
+Later in the day, the CPU AI learned the war chest and resting food land, and its sea play changed: the lode's Mine leaves the dock's plot, a beach town counts as a silver goal, and the planner keeps the last shore plot for the dock. Those changes made AI play differ, so batch E's one `Replay.Version` bump landed at 255, with `Snapshot.Version` 61, and the golden was re-taken. DetMath stayed the same and the 40 maps checked out.
+
+## Deleting the economy forecast
+
+The forecast removal deserves its own entry because it was the largest dead-code cleanup of the day. Cleanup 2 removed `Core/EconomyModel*.cs` and everything only it used: the AI's Pull numbers, `units.idle_helpers`, `Sim.ClaimSpot`, three ship sums, and `Pressure.Stay` and `Arrival` with their device-test lines. Even the comments were scrubbed so that nothing still speaks of a forecast. Cleanup 6 later removed the watchfire (its def, view cases, harness steps, and genome alphabet entry), and cleanup 10 reseated the raven and bear clans where tools still defaulted to the removed wolf and stag.
+
+I'd rather delete a concept completely than leave a tombstone. A half-removed system is how a stale constant ends up deciding behaviour six months later.
+
+## War as wear, rest and sacking
+
+The war rework ran in parallel batches, each with a contract. Units now carry wear and loot, bands rest, and regions can be sacked. The supply rule and the forward camp were deleted, with temporary `WAR-SHIM` markers left for other lanes' readers (`SupplyRules`, `Tile.Hold`, `Drift`, `RoomNights`) so nothing broke while those lanes caught up.
+
+The HUD got a Rest layer on the war map (`TacticsMode.Rest`): each town's food, healer, and smithy marks, bands ringed by wear, regions being sacked, loot piles, and links. The Demo Viewer reads out a unit's wear, dents, loot, and rest, plus a region's sack: who, the clock, the pace, and the rate.
+
+A few tuning knobs shipped as named constants rather than magic numbers: a sack held for `war.sack_most` (120 s) burns, and the night's dead turn a band home only when a match for it (`war.dead_odds 3`). The match also lost its Reckoning: Night N is just a night, with no last-night phase, and the scoreboard says seats standing.
+
+## One vocabulary
+
+By evening the code had two vocabularies fighting each other: the old claim and worker words and the new house words. The evening rename fixed that.
+
+- A villager's Home (was `SimUnit.House`).
+- A ship's Dock (was `SimUnit.Home`).
+- A work's Crew (was `SimBuilding.Workers`), with `Places()` replacing `WorkersMax`.
+
+The renames ran through the Snapshot saved-name table, plus helpers like `HomeIds`, `IsHome`, `HomeAt`, `HomeGone`, `StageHome`, `HomeStaffs`, and `PresentCrew`. `Sim.Claims.cs` folded into `Sim.Homesteads.cs`, and `Autoplayer.Claims.cs` folded into `Autoplayer.Homesteads.cs`. The constraint that mattered: no saved, sent, or hashed name changed. Renames that alter a serialised name break replays and netcode, so the table maps new names onto the old saved ones. After the docs and CODEMAP were updated, the handoff note recorded that game, net, and GPU parity each ran once and passed.
+
+## The guide card
+
+One quieter UI change belonged to the same philosophy. A single FirstPlay card now shows the next thing to do with its keys and one quiet why-line. The checklist, its completion cards, and the hint cards are deleted, a net `+864/-2585`. Its steps come from the rules: house, food work, lodge, second house, wood for the night, Trading Post, Barracks, first soldier, a warband of three, a tower, the first march. It lights the control to press and draws nothing over the world. A close button hides it for good, and the match menu and Settings bring it back.
+
+## Austin's Elite, Live Gallery, quadgen
+
+**Austin's Elite** (Laravel 12 monorepo) had six commits. The event Venue step had a "No venues match" box floating over the creation cards and staying pinned while the page scrolled, so an owner couldn't see how to set up an event at a private home. Results now sit in the page, Enter in search no longer saves, and a miss offers both paths. "No venue required" gained an optional "Where staff go" address that staff see with a Map button. A related bug copied the old venue's name and address back during a save when moving an event off a venue. Payroll reviewers also got a Logged hours tab on the Pay Calendar showing hours by pay week, hours only, without pay.
+
+A test-runner bug was a good reminder about anchors. The simulator picked scenarios with a pattern ending in the id, so `missing-rate` also ran `direct-missing-rate` against the same prepared database. Matching the whole title fixed it.
+
+**Live Gallery** is a new single-file, stdlib-only Python server that watches folders and shows new images and 3D models in the browser. It uses inotify on Linux and polling elsewhere, with thumbnails, an orbit viewer for glb, gltf, obj, stl, ply, and fbx, zoom and pan, and follow and pause modes. A second commit made watched folders chips and stopped the `/` filter shortcut from firing while typing.
+
+**quadgen** added four optional quality guards, all default off, so defaults and cache keys stay put: `core.stiffen_guard` returns the best round when a loop ends past twice its best flips plus 10, `core.repair_seeds=cells` seeds a patch from broken cells so valid quads beside a hole survive, `smooth.input_rounds` averages relax size and metric over quad edges, and `adaptive.fan_interp` interpolates each heatmap sample's triangle fan change. The findings note says A, B, and C together are a candidate, while D misses the syringe quad budget.

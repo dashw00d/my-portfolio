@@ -1,0 +1,65 @@
+---
+title: "Shrinking GPU thread memory from 35 KB to 312 bytes, then an overnight MLP farm that got OOM-killed"
+date: "2026-10-27"
+excerpt: "A PTX rewrite stopped ILGPU copying lookup tables into every thread, and the training farm I built on top of it ate 42.7 GB of RAM and took my session down."
+tags: ["gpu", "csharp", "godot", "machine-learning", "laravel"]
+author: "Ryan Dashwood"
+---
+The economy kernel in Borderfell's simulator was using 255 registers per thread and 35 KB of local memory per thread. That's not a number a GPU forgives. Occupancy collapses, the card sits mostly idle waiting on memory, and every extra match in a batch costs nearly as much as the first. I had already been chasing speed for days, and this was the biggest piece left on the table.
+
+## Why every thread was carrying its own tables
+
+The simulator runs thirty-minute war matches on the GPU through ILGPU. The kernels read three big lookup structures, `Tab`, `Dev` and `ActTab`, and ILGPU was copying all three into each thread's local memory on every launch. The data never changed during a match, so each thread was paying to own a private copy of something every thread only reads.
+
+The fix is a new file, `PtxParams.cs`, about 500 lines, that `KernelCache` applies to every kernel as it loads. It rewrites the generated PTX so that a copy's place is read straight from the kernel parameter instead of being materialized locally.
+
+Two details cost me the most time:
+
+- A function has to be handed the parameter's generic address made fresh at each use. When I kept one address across calls, the kernel faulted.
+- Every rewrite is proven over the entry's branches, or the kernel is left exactly as it was. A rewrite I can't prove doesn't ship.
+
+That second rule is a tradeoff. It means some kernels may never benefit, but a wrong rewrite would give me silently different simulations, and the whole point of this simulator is that its results are trusted. There's a test file for it, `PtxParamsTests.cs`, at 155 lines, and a small script `tools/gpu/kernel_occupancy.py` to read the numbers back.
+
+## What it bought
+
+The numbers from the commit:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Economy kernel registers | 255 | 112 |
+| Local memory per thread | 35 KB | 312 bytes |
+| 16,000 thirty-minute war matches | 33.1 s | 27.8 s |
+| 32,000 matches | 51.7 s | 41.7 s |
+
+So roughly 16 percent on the smaller batch and 19 percent on the larger one. The same change added two exact savings in vision: a sighting no longer works out the share of a rival where no foe stands, and the memory's every-region snapshot check is skipped once all regions are taken. The 200 war builds still play the same, which is the check I care about more than the timings.
+
+## Planning the next phases around a flat cost curve
+
+Right after that I rewrote the plan in `training_pipeline.md`. The finding that changed the plan: a phase costs the card about the same at 500 matches or 25,000, because the time is each thread's own chain of work rather than the total volume. So the right move is fewer phases with more matches in each, not many small batches. The war search had been feeding the card around 20 small batches a generation, which wastes that flat cost. Phase two became every valley and layout in one launch, and a new seventh phase put an MLP and a GRU on the GPU's own data.
+
+## Building the models and the farm
+
+By early morning there were two new scripts. `decision_mlp.py` trains MLPs on the forked decisions, with every fold, learning rate, share and seed trained at once on the card as one set of tensors with full-batch AdamW. `decision_gru.py` runs a GRU over each decision's match so far, next to the same network on the decision's record alone. On the first war export the MLP was a little better than the linear model.
+
+Then `farm.py`: an overnight farm that reads a plan again before each stage, runs each stage's pilot through the existing `gated.py`, does the run, writes a done marker, and retrains the MLP on every export so far. I also changed the decisions export to play every valley's builds together, then every valley's forks, which cut a small five-valley export from 4.2 to 1.7 minutes with every file byte-identical.
+
+The early result, on the larger export: the MLP at 2.008 held-out loss against 2.045 for the linear model, and its greedy pick beat the build's own. It was also steeply data-limited, which is why I wanted the farm in the first place.
+
+## The OOM kill
+
+The farm didn't survive its first night. One export outgrew the machine's memory, hit 42.7 GB, and the kernel's OOM killer fired at 02:18. It took the farm and my session with it. I found out in the morning.
+
+The repairs, in order:
+
+1. Each farm stage now runs inside `tools/dev/guard.sh`, which boxes memory and hours, and the whole farm runs in its own systemd unit so a runaway stage can't take my session with it.
+2. The decisions export now runs valleys in passes held under 8 GB of live memory, with a full collection after each phase and batch.
+3. Each export's .NET heap is capped below its box with `DOTNET_GCHeapHardLimit`, set through `--heap-gb=24`, because the collector had been letting the working set grow far past what was live.
+4. The process's own memory (live heap, committed, resident set) is printed in its pass, builds and forks lines, so the next failure is visible before it kills anything.
+5. The MLP retrains in the background after each export while the card keeps farming, and trains in groups that fit the card, halved on its out-of-memory. An export beside it holds 9 GB, and 40 networks on 26,000 decisions had needed more.
+
+By evening the farm had produced 27 exports and 159,470 forked decisions. A 3 by 256 network picks +0.091 and is still rising with the data. I wrote that up in `build_study.md`, along with what went wrong, and updated the notes for what comes next.
+
+## Also that day
+
+- RigSmith: two commits. The first improved auto-rig fitting: finger chains now fit at edited wrists and detected fingers match placed joints, heat skinning is validated, painted weights survive, and weight normalization is hardened, with a new `test_heat.py`. A second evening commit continued on weights and surface handling.
+- Austin's Elite: two commits on the Laravel 12 staff app. Events with a crew of two or more and no Lead now ask "Who leads this event?" under Needs attention, with the pop-up pre-picking a spot whose name sounds like the lead. Venue and client logins no longer see or change the Lead and Solo boxes, and unticking a flag no longer opens a staffing review task.

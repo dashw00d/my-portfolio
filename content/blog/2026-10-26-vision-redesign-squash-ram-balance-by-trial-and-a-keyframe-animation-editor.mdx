@@ -1,0 +1,55 @@
+---
+title: "A vision redesign squash, ram balance by trial, and a keyframe animation editor"
+date: "2026-10-26"
+excerpt: "A 138-commit branch landed as one squash, rams got retuned from 25 blows to 6, and Rigsmith learned to pose a clip, key it and save it back to the library."
+tags: ["borderfell", "rigsmith", "godot", "game-balance", "animation", "gpu-sim"]
+author: "Ryan Dashwood"
+---
+Monday had 218 commits, which sounds like chaos until you notice that 138 of them were one branch collapsed into a single squash. The vision-redesign branch had been accumulating since the 24th, and I landed it as one commit with the pre-merge state tagged and every original commit still on the branch. The rest of the day split between Borderfell balance work and a pile of Rigsmith animation tooling that I had been wanting for weeks.
+
+## What the squash carried
+
+The headline was the vision and scouting redesign. Vision is now classic: units and buildings see, the terrain is known from the start, and there's no exploration gate. Scouts take damage and hide. Recon and sentinel orders exist, alarms belong to a team, and night and fire count as light. Scouts also got a survival rulebook: look from a clear distance, stay out of armed buildings' and lairs' reach, find safe ways round guarded border middles, and be careful in fog.
+
+Several economy rules moved with it. Night no longer affects income, the Great Hearth lights only its own region, rain puts every fire out at any hour, buildings burn a flat fuel amount, and watchfires burn 4 wood a minute. One generator fix: where a start's walk to its nearest dock region is longer than two regions, it opens the one-tier cliff that shortens the walk most, and the map check names the remaining cases.
+
+The same squash included the GPU build study tooling: build search on the CPU, and on the GPU, scores for economy, upgrades, endings and war, plus a decision recorder and a weights player. I also added a standing rule to the agent notes that CPU simulations the designer didn't ask for must not be run, since training and balance belong on the GPU sim and the core sim.
+
+The baseline was a separate problem. Its snapshot had never been re-taken after the merged play changes, and the champions were still at infantry speeds. I re-took the static part, bumped the replay version to 196, and `check.sh` reported the baseline identical. The determinism file stays untaken because it's a CPU run, waiting on the designer's go.
+
+## Balancing rams by trial instead of by feel
+
+I built a balance trial into the core sim's fight harness. Each side is sized to equal value from a table of worth, so a spearman pairing is judged on cost, not headcount. A separate `unit_cost.py` prices every unit, defence and upgrade in villager-minutes, split into goods, buildings, claims, upkeep, scarcity, exposure and time. It plays nothing. It only writes the values file the trial reads.
+
+To make single fights debuggable I split the fight runner into a stage step and a per-tick step, with the old run reproducing exactly the same results. Then `--cell` plays one named matchup and a trails mode draws that same fight tick by tick.
+
+The first real finding was about rams. A ram's blow counted at 1.0 against both timber and stone, so a palisade took 5 blows and a stone wall 25. The designer's instruction was that wood should fall in 2 or 3 hits and stone in 6 or 7. I added a ram-specific wall multiplier of 2.5 for timber and 4.5 for stone. Counts landed at 2 and 6 by default, with the Bear's walls taking 3 and 8 and the Wolf's ram 2 and 5. Catapults keep the old multiplier. Both sims read it, because the GPU's breach table is built from the same shared function.
+
+The first full balance pass was then a bundle: horses can fight, spears a bit softer, towers shoot as two archers, champions at their price. Each number went in as a variant, and the final set was confirmed across every trial section, 1,320 fights.
+
+## GPU parity for siege and ships
+
+Training only means something if the GPU model plays the same game as the real sim. Two commits moved siege and ships over. The siege rules became one shared source with `CanStrike`, `DeployTime`, `PackTime`, `UnitShare` and `BreachMult`, compiled into the model's tables. The model now plays the ballista (shoots at once, soldiers and ships only, never a building) and the trebuchet as a second deploying line beside the catapult. Axes get over a shield wall's rim through a shield hook.
+
+Ships followed. Each ship has a kind with health, armour, blow, pace, crew and a deck reach. A fire ship torches a hostile ship in its water, with a burn that the rain puts out, or a hostile dock for extra damage, and is spent. The Shipwright and the fire ship slip are wings the model plays now. Each commit ships with its own tests, including device kernel checks against the shared rules.
+
+## Rigsmith: painting weights on the posed body
+
+On the Rigsmith side the first piece was Fix weights. Skin that is pulled by the wrong bone only shows up in motion, so you pause a test clip on the bad frame and paint on the body as it stands. The heal operation marks the problem skin and refills its weights smoothly from the good skin around it. The numbers I measured:
+
+- A patch given to the wrong bone on the horse's belly dropped from 231 percent stretch to 18.5 percent, against about 16 percent before the problem.
+- The spearman's back went from 145 percent to 5.7 percent, against 6.1 before.
+
+Add, remove and smooth work by hand with undo, seam vertices are treated as one point, and a vertex holds four bones at most. Edits are stored by vertex and bone name, so a re-rig puts them back. I also tried a pose-fitting auto-correct and left it out. On the horse it moved the stretch by about 1 percent either way, which isn't worth the extra code.
+
+## Rigsmith: a keyframe editor with real joint limits
+
+The animation editor came in two parts. The engine first. I measured each joint's range of motion on real data: the 2,446 named Mixamo captures, about 131k frames, plus the horse's 13 template clips. Against a published range-of-motion chart the library tracks closely. Elbow reads 144 against 150, knee 147 against 150, head turn 82 against 80. The wrist measured 85 against 60, so I capped it at 70.
+
+On top of that sit limits, a two-bone reach that bends the middle joint, hip movement for crouches and jumps with the feet kept planted, and a floor rule so no ankle or toe goes below its rest height. Keys tween with cubic Catmull-Rom tangents, and one-shots ease out of the first key and into the last.
+
+Then the editor. You scrub, drag a hand, foot or head and the limb reaches there, or click a joint and use the gizmo. Letting go keys every bone the drag moved. Saving takes the edit back off the character onto the base clip's skeleton. A library clip retargeted to the Archer and back matches the original to under 0.5 degrees on every bone. In a headless browser test on the Archer, a hand dragged 16 cm up at mid-clip saved as a clip whose hand sat 17.6 cm up, easing in and out, with every other joint matching the base to 0.0 cm.
+
+## Also that day
+
+The evening's review fixes on Rigsmith were the unglamorous kind: new clip ids are reserved before any await so concurrent saves can't collide, creature catalog writes go through the save queue, hips offset and ground lift now use the bone parent's own up direction, mirror naming swaps Left/Right, `_l`/`_r` and `.L`/`.R` pairs, and a gizmo click with no movement still commits so playback is released. In Borderfell, I added Rigsmith slot and ground tuning for units, since the Mixamo clips sink feet 1 to 4 percent of height and the game had been lifting them back every frame.

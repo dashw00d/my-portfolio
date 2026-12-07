@@ -1,0 +1,62 @@
+---
+title: "A network soak for lockstep desyncs, deterministic maths, and a cartographic war map"
+date: "2026-10-16"
+excerpt: "A lossy loopback line, a two-client soak that names the desynced field, libm calls banished from the sim, and a parchment war map for squad commands."
+tags: ["borderfell", "godot", "lockstep", "netcode", "csharp", "game-dev"]
+author: "Ryan Dashwood"
+---
+A lockstep RTS has one failure that matters more than any other: two clients disagree about the state of the world and nobody can say why. Borderfell is heading toward PvP, so on Friday I spent the first half of the day making that failure loud, reproducible and nameable. Then I spent the second half on the opposite end of the stack, giving players a way to command groups of soldiers on a map that looks like it was drawn by a cartographer. The day was 144 commits, all in Borderfell.
+
+## A lossy line you can run in one process
+
+Real networks lose packets, jitter and resend. My test transport did none of that, which meant every bug it could find was already a bug I wouldn't have. `LoopbackTransport` now behaves like a reliable link over a lossy line. A message waits its lag, measured in polls, plus up to a jitter allowance, plus a resend delay for every time it is lost. A sender's messages arrive in the order sent, so anything behind a loss waits for it, the same head-of-line blocking you get on ENet.
+
+Its randomness comes from its own `System.Random` with a seed, never the sim's, so the line can misbehave without touching determinism. It numbers each message per sender and counts anything delivered out of order, alongside sends and losses. `RttTo` reports the simulated round trip as lag plus half the jitter, doubled, at 50 ms a tick. That lets `PickDelay` size the input delay the way it does on ENet: 6 ticks at lag 2 and jitter 1, 8 ticks at lag 4. With lag alone it delivers on the same poll as before, so existing tests didn't move.
+
+## NetSoak: a host and a guest in one process
+
+`NetSoak` ports two tests from the old GDScript `net_test.gd`, `test_match` and `test_rejoin`, into C#. Each peer is its own `NetSession`, pumped by hand. They meet over the loopback hub or over ENet on localhost, go through the lobby, start, and each build a sim the way `Main.BuildMatch` does. Each clan is played by the AI through `Lockstep.Submit`, so the soak exercises the real input path rather than a stub. Each minute's state hash is kept and compared.
+
+The guest can also leave, so its clan goes to the AI, and then come back on a fresh connection under the same name. The host's snapshot arrives in compressed 3000-byte chunks. That path is the one most likely to hide an unsynced field, which is why it is in the soak.
+
+The part I care about most is what happens on a mismatch. Each client writes a dump once its lockstep sees the hashes part, and `SnapshotDiff` of the two names the exact field. To prove that works, a forced desync gives the guest's sim one extra food for a clan at a chosen tick. Both take a checkpoint there, the guest's after the change. The two dumps are deleted once the field is named, unless I ask to keep them. A real desync's dumps are always kept.
+
+I exposed all of it as a `soak` verb on the game API, with matches, minutes, transport, port, lag, jitter, loss, resend, drop and rejoin times, seed, clan, `force_desync` and a keep-dumps flag. Each match prints a `SOAK {json}` line, and a `net_soak.jsonl` script now runs in the eye smoke suite. The commit was 682 added lines over 5 files, with `NetSoak.cs` alone at 552.
+
+## Wiring the recorder into the lockstep
+
+The soak drove `DesyncRecorder` by hand, because the recorder wasn't in `Lockstep` yet. The next commit fixed that. `Lockstep` now owns a recorder. `Apply` keeps its bookkeeping and hands each tick's drops, rejoins and batch to `Recorder.Record`, then feeds the sim whatever that returns. The consequence is useful: the record is exactly what the sim was fed, so a dump re-simulates exactly what ran.
+
+`AfterStep` calls the recorder first and exchanges the hash it kept, so the state is hashed once per hash tick as before. After a desync, the first `AfterStep` writes the dump once, prints its full path, and raises `NetSession.Desync(tick, path)`. The path is empty when nothing could be written, for instance after the session has left or on an exception, which gets a warning and never stops the match. The HUD note names the file, and tooling runs write to `user://tooling/desync`.
+
+I measured the write at 0.1 to 0.3 seconds, once, at minute 30, on the game thread. That's acceptable for a one-time event that already means the match is broken. Two cheaper decisions kept it from costing more elsewhere. The game already encodes a snapshot each minute for replay capture, so it now hands those bytes to the record instead of capturing a second time, and `AfterStep` takes its own capture only when none was given. A rejoiner's record begins from the host's resume snapshot. The soak then checks that each client's record repeats its match.
+
+## Removing libm from the sim
+
+Cross-machine determinism dies quietly when `sin` or `pow` come from the platform. `GdMath`'s sin, cos, atan, atan2, exp, log and pow are now `DetMath`'s, computed in double and rounded to float32, with a tanh added. I deleted `tan`, `asin` and `acos`, since nothing called them, along with their probe groups. `Vec2`'s angle, from-angle, angle-to and rotated go through the same path.
+
+Eleven raw calls were left in the sim: claim price and firewood, the map's riches and trees, five logs in `WarSense`, and two tanh in `WarModel`. All now go through `GdMath`. `pow` multiplies out any power but y equal to 2. `NoLibmTests` is switched on and scans whole files, including a call buried inside an interpolated string's hole, which is exactly where a stray `Math.Pow` would hide. The engine's answers are checked within 1 ulp, and claim prices didn't move, which mattered because lore and plot prices depend on them. The replay version went to 107, and the port guide's rule 13 and its lockstep gate were retired.
+
+## Terrain rules and the AI's group tactics
+
+By afternoon I moved to the AI. The warband's bows now take any explored high ground beside their target, a cliff top first and otherwise a ramp top beside its mouth. The old overlook only seldom fired, because most targets have no cliff, which a 6-match probe showed. Bands now route around chokes a rival holds, unless the band is twice the hold. Three terrain rules landed with it:
+
+- Sight reaches 0.25 farther a tier above the land looked at
+- A blade in a formation's flank or back, beyond 60 degrees, strikes at 1.3 and shows gold on the hit
+- A clan's soldier in a forest is unseen by rivals beyond 10 m
+
+Ships now form groups of their own, never with the land's. I deleted the GuardPost trial because it was no better. Sim tests passed at 654, and replays moved to 118.
+
+## Intents, chat and the war map
+
+The player-facing half came next. Groups can now carry an intent: guard, hold, ambush, scout, raid or retreat. The `intent` command goes through `GroupSystem.Give` and is carried once a second. A guard never picks or keeps a foe off its ground. Stance became how far a group acts alone, and a threatened intent group calls its team. The AI keeps its plain-move ramp hold, because as hold intents they measured worse, about 2.5 points on the mean over 100 paired matches.
+
+Chat got a first pass: a `ChatPanel` replaces the HUD's line edit, with a passive view of recent lines over the minimap, a frosted pane on Enter, history, and slash commands from one table (`/team`, `/all`, `/ping`, `/gift` checked by `Sim.Check`, `/help`) with Tab completion.
+
+Then the war map. `TacticsMode` replaces the tilted camera with a cartographic screen. `CartoMap` bakes the land once per match, and a shader draws it at screen resolution with hill shading, contours, cliffs as rock walls and dashed borders, with glyphs stamped from Codex-generated sheets. The warbands sit at left and orders at right, and a selection's plan is drawn with its real path through `WorldMap.FindPath`. A `regroup` command and an intent's `via` stops joined it, with sim tests at 666. Hours later I restyled it from a designer's atlas mock: grass, dirt, bog, sand and sea tiles, beaches, a dark teal sea with foam, thin cream borders and the unknown under dark haze.
+
+## Also that day
+
+- Fair maps: Mirroring a naval valley had split the water into one sea per side, so no ship could reach the rival. The Fjords' sea now crosses the heart and grows to 12 mirrored regions. `map-check` measures routes against the straight way between starts, and 800 of 800 maps (seeds 1 to 400, two and four clans) pass. Probe answers were re-recorded by a new `probes-record` command, and replay moved to version 106.
+- Far sight: A scout's far sight is now measured in hex space, so from a border it always sees the region beyond.
+- Docs and roadmap: The PvP roadmap statuses and experiment notes were updated alongside each phase.

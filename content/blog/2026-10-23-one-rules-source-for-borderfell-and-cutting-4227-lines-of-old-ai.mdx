@@ -1,0 +1,73 @@
+---
+title: "One Rules Source for Borderfell's Game and GPU Model, and Cutting 4,227 Lines of Old AI"
+date: "2026-10-23"
+excerpt: "Borderfell's C# core and its CUDA model each kept their own copy of the rules, so I merged them into one source, shrank the kernels, and deleted the old AI."
+tags: ["Borderfell", "Godot", "C#", "CUDA", "Game AI", "Sound Lab"]
+author: "Ryan Dashwood"
+---
+Borderfell had two implementations of its own rules. The Godot/C# game core knew what a legal claim, a blow's damage multiplier or a trade price was, and the GPU model I use for balance studies kept hand-written copies of the same logic so it could run thousands of matches in parallel. Every time I tuned a number in one, the other drifted. Finding 47 in my study log was exactly that kind of bug: a claim ranking that behaved differently depending on which side you asked. On October 23 I spent most of the day, 25 commits in the repo, making the rules exist once.
+
+## Why two copies were a problem
+
+The study loop is the point of the GPU model. I change the economy, run a batch of builds against each other on CUDA, and read the result as if it described the real game. If the model's idea of "can this clan place a building here" differs even slightly from the core's, the study answers a question about a different game.
+
+The rule I wrote into `docs/one_rules_source.md` was blunt: a rule lives in `Emberhold.Rules`, and both sides call it. The code and folders still say Emberhold while the player sees Borderfell, so that is the project name you'll see in paths.
+
+The first commits of the day went through the economy one slice at a time: the GPU model on shared rules, then prices and the blow, then winter yields (which also fixed a stale Winter Stores value in the model), then the market and the land's timber in `Market.cs` and `Land.cs`, then rank factors and defence volleys, seasons, and finally ships and caravans. Each was small, between 8 and 22 files, and each kept the golden hashes unchanged. That unchanged hash was my only proof that the move was a pure refactor, so I didn't batch anything that could change behaviour.
+
+## Gates as functions over lazy facts
+
+The biggest piece was the action gates: claim, place, level, develop, train, lore and feast. `Emberhold.Rules/Gates.cs` now holds each check in the game's own order and returns a code, with `Ok` meaning allowed. The core turns the code into player-facing words (`CanColonize`, `CanPlace`, `CanUpgrade`, `CheckTrain`). The model asks only whether the code is `Ok`.
+
+The trick is how the checks read their data. Each side supplies a small facts struct (an `IClaimFacts`, an `IPlaceFacts` and so on), and each fact is only read once the checks before it pass. That keeps the GPU path from fetching things it doesn't need. It also gives me a compile-time guarantee I wanted: a new gate is a new fact, and neither side builds until it supplies one. The model's own `trade_hearth` slot and its private hearth levels went away, replaced by `GateRules` from the single loader.
+
+There was one constraint that shaped the code. A frame marked `NoInlining` that held the model's tables made the study run out of CUDA memory, so the gates are inlined.
+
+## The kernels that ran out of memory
+
+That memory issue was the next commit's whole story. The study had been running out of CUDA memory next to another job, and the cause was local memory per thread. The model's device functions were passing the big tables by value, and the gates' facts held copies of them.
+
+The fix was mechanical but wide: the device functions take `Tab`, `Dev` and `ActTab` as `in` parameters, 488 signatures in all, and the gates' facts are built once (`Act.Gated`) and passed `in` as well. I measured stack use per thread with a new `Emberhold.Gpu` `stack` helper:
+
+| Kernel | Before | After |
+| --- | --- | --- |
+| minute | 118 KB | 9.6 KB |
+| economy | 57 KB | 27 KB |
+| orders | 25 KB | 38 KB |
+
+Orders got bigger because that is where the gates' facts now live, which I accepted. The same commit fixed finding 47: `Prereq.ClaimFor` now ranks every region the rules allow and then pays for the best one or saves toward it. Before, it ranked only the affordable regions, so a clan short on food would claim a worse region instead of waiting for the right one.
+
+A later commit hit a different GPU wall. The clan-second flags were bools, and CUDA's PTX compile failed on those fields, so they became ints.
+
+## Cutting the old AI
+
+Once the Brain (the newer AI that plays through the GPU model's forecast) became the game's AI in the switch commit, the old AI's player was dead weight. I didn't want to delete by hand, so I built a whole-repo reference graph: one Roslyn compilation covering the core, the tools, the GPU project, the tests and the game, every reference resolved, with fields, constructors and overrides kept.
+
+It found 4,227 of the old AI's 18,826 lines unreachable. That covered its loop (`Update`, `ThinkHome`, `ThinkWar`), its war, defence, orders, siege, raids and opening decisions. `Autoplayer` stopped being a seat (`IAiSeat`) and became the Brain's body, holding the routines, memory and knobs that `ai.json` sets.
+
+Before the cut I moved everything that still read the old AI onto the Brain:
+
+- The lab's AI sides and the demo reels' performer
+- The viewer's wants, the dev tool mode and the war log's AI reads
+- Save loading, which now refuses a save that seats the old AI
+
+The tests that stepped the old AI as a player now play the Brain. Twenty-five behaviour tests that only made sense for the old AI were deleted, along with the GPU's `ai-siege-trace` and `ai-sea-trace`. The result was 54 files touched and about 6,348 lines removed, the golden hashes unchanged because nothing that plays was cut, and `tools/gpu/quick.sh` showed kernel parity with the Brain driving: food 15.2 against 16.1 a minute, wood 65.3 against 65.4. A small follow-up fixed the trails tool, which had been pointed at the Brain bodies it already listed, so every clan appeared twice and the decisions strip crashed on the duplicate.
+
+## The study's rules land in the game
+
+At 08:38 the biggest commit of the day, 110 files, moved the findings of the GPU economy study into the real rules, in data and in the one source for both sides. A trading post worker makes 1 silver a minute (2 and 3 at higher levels) and each silver burns 3 food. Goods are never sold for silver. Mercenaries need a clan longship. The army's silver cost is halved, with soldiers at 4, raiders at 5 and champions at 50. Villagers eat 4.5 instead of 6, and foraging past a land's cap is soft, scaling as the cap times the square root of pickers over cap.
+
+The cut made the Brain's forecast stupid in one place. A lodge alone or a post alone was worth nothing to the army's bundle, and a clan foraged for four minutes with its wood at 7. `EconomyModel.Policy` now staffs or raises the maker of whatever good the army's bundle waits on longest. Against main over seeds 1 to 6, villagers born rose to 29.6 a clan (from 27.4) while soldiers raised fell to 15.8 (from 19.4), with pushes at 5 to 10 minutes. It also surfaced a save bug: a rushing body's `PlanOverride`, `FirstPush` and `Must` weren't being saved. I also removed 108 dead AI knobs from `ai.json`.
+
+## Sound Lab and the game's music
+
+In the evening the work moved to Sound Lab, my local Stable Audio 3 lab for game audio. Its Game page can now play the manifest the game would actually have, with nothing the lab adds on top. Votes became the deciding input: a song's verdict is its latest thumb wherever it was given, and a thumbs down replaces an earlier thumbs up. Transitions go through bridges the Mixer's judge passes, and 59% of scene changes now use one where none did. A disliked cut had stayed walkable (one of 179), which contradicted the Mixer's promise that the walk wouldn't take it again, so the graph and manifest now leave them out.
+
+Then Borderfell took the result. At 20:30 I replaced the game's music with Sound Lab's sync folder: 114 songs, 179.6 MB of mellow and intense audio, and a manifest. `SoundLabWalk.cs` is a line-for-line port of `walk.js`, and with the same seed it walks identical steps: 2,000 matched for seeds 7, 42 and 2026. `SoundLabMusic.cs` plays on the audio frame clock, crossing songs over two beats on the bar line and handing the bass over with per-song buses and shelf filters.
+
+## Also that day
+
+- Fixed ink flicker on sub-pixel detail in Borderfell's renderer: a fold needs both faces two pixels wide, and an outline a gap two pixels wide.
+- Updated `AGENTS.md` so main is the trunk and every branch bases on it, and wrote `docs/rl_training.md`, the plan to train the AI by reinforcement learning on the GPU model.
+- Made the Sound Lab manifest compare by content rather than by set order, so the Game page stopped calling an unchanged manifest changed.
+- Started PoE2 Build Engine: an initial commit, then a Linux headless Path of Building runtime with audit fixes (stale broker state, worker pool restarts, cross-origin rejection), then a build viewer app that opens an unseen build in about 0.6 s.

@@ -1,0 +1,56 @@
+---
+title: "Putting memory guards and an audit trail around sculptgen's research experiments"
+date: "2026-11-15"
+excerpt: "Sculptgen got memory-cap and session-guard scripts, a run-check-fix agent workflow, 30-odd audit docs, and a CRM LoRA fine-tune measured against an 8-bit depth floor."
+tags: ["sculptgen", "Python", "3D Pipeline", "Research", "LoRA"]
+author: "Ryan Dashwood"
+---
+Meshes with 3.3 million faces will take a workstation down if you let them. After a week of experiments that each loaded something enormous, I stopped trusting myself to remember a memory limit by hand and spent Sunday putting a guard rail under every research job in sculptgen. The rest of the day went into finding out which of the last two weeks of results I could actually still believe.
+
+## Three small scripts that cap everything
+
+The first commit added three tools under `bin/`:
+
+- `bin/cap`, a short wrapper that runs a command under a memory limit (`bin/cap -m SIZE COMMAND`).
+- `bin/guard`, a session check. `bin/guard pre` has to pass before anything starts, and if it prints FAIL nothing runs.
+- `bin/meshstat`, with a small `meshstat.py` behind it, for facts about a mesh without loading it carelessly.
+
+The numbers explain the paranoia. The IDOL reference meshes have 3.3 million faces, while the ground truth has about 1 million. `meshstat` caps itself with `MESHSTAT_CAP=2G`, so it must not be wrapped in `bin/cap`, because the nested scope fails. Earlier in the week every job also ran under `systemd-run --user --scope` with `MemoryMax` set and swap disabled, and `bin/cap` is the same idea made short enough to type at the start of every command.
+
+GPU work got the same treatment: one GPU job at a time, behind a shared lock file, with a `flock -w 3600` so a second job waits instead of fighting for VRAM.
+
+## A run-check-fix workflow
+
+The same commit added `.claude/workflows/run-check-fix.js`, a workflow for one stage of one experiment. It has three phases:
+
+1. Run: an agent builds and runs the stage under `bin/guard` and `bin/cap`.
+2. Check: a second agent verifies it independently, looking at memory, inputs, sheets, numbers and scope.
+3. Fix: a third repairs only what the check found, for at most `maxFix` rounds (default 2).
+
+The part I care about most is the rule text I wrote for the run agent. It must open and look at every input and say what it saw. It must open every sheet it produces and judge it harshly before reporting. It must not tune settings to rescue a method: "a result that says a method doesn't work is a valid result." Outputs stay inside the experiment folder, with scripts beside a `README.md`, big files under `out/`, small JPEG sheets under `sheets/` and numbers in `results.json`. Nothing under `src/`, `tests/` or `docs/` is touched.
+
+Both agents return structured JSON, so the checker can reject a run for a `bug`, `safety`, `evidence`, `docs` or `scope` defect, and it must report each job's peak memory and whether anything heavy ran uncapped.
+
+## Closing the stitch direction
+
+The same commit recorded the closed stitch direction. A research bundle landed under `docs/research/` with a catalog of 88 entries (`catalog.csv`, `catalog.json`), a `bibliography.bib`, `SHA256SUMS.txt`, and a long note on shape stitch and repair from multi-view splats. I also moved my older notes into `docs/research/notes/` and added `docs/LICENCES.md` entries, 177 lines in all, so every model or paper I might depend on has a recorded licence before it gets near the pipeline. A later commit added the TexVerse licence limits and its download status.
+
+Housekeeping went the other way. I deleted the archived installer packages and the Saturday handoff zip, which had been committed as a 321 KB binary. By evening `.gitignore` also excluded `docs/research/papers/**/*.pdf` and `*.deb`: the catalog, READMEs and checksums are committed, and the PDFs stay on disk.
+
+## Auditing my own results
+
+The second and third commits were documentation, but they were the point of the day. I added about 30 files under `docs/audit/`, among them `EXPERIMENT_INVENTORY.md` (339 lines), `CHILD_THREAD_INVENTORY.md`, `BLANK_VERDICT_TRIAGE.md`, `CANDIDATE_DECISIONS.md`, `SCORE_CONTRACTS.md` and reviews for depth fusion, paint projection, multi-view conditioning and Hi3D evidence. The aim was lineage: for each claim, which experiment produced it, which score contract applied, and what was still undecided.
+
+That kind of audit pays for itself quickly. It turned up places where a doc described a plan as if it were a result. One audit passage had said a small LoRA loop was only planned, since the upstream training dependencies weren't installed. By the next snapshot a separate loop and smoke run existed, so I rewrote the sentence to say what was true at each point instead of letting stale wording stand. Another entry notes that the shared job pool's `memory.max` still read 24 GiB while a TexVerse download service was holding about 11.3 GiB, which is the sort of detail that explains a mysterious OOM a week later.
+
+## The CRM fine-tune and the depth floor
+
+The experiment that got the most attention was `20261115_crm_finetune_viability`: can I fine-tune CRM, the six-view generator, with a LoRA on clean TexVerse assets? The training pool is 1,218 clean assets, six views and six coordinate maps each. Upstream training dependencies were missing, so `train_lora.py` implements a custom loop. It reads already-framed 256 px files that were made by Lanczos downsampling and composited onto grey, a small but real difference from baseline sampling, which composites at 512 first. I recorded that mismatch rather than waving it away.
+
+The split matters too. The `quick25.txt` IDs all sit inside `eval100.txt` and none is in `train_lora.txt`. If I keep looking at those 25 to pick steps or checkpoints, they stop being a test set and become validation, so the audit says so. A four-step smoke run saved a checkpoint, then a zero-initialized sampling parity check ran. The late commit documents a stopped overfit gate with a loss plot and sample sheet.
+
+The most useful number was a floor. An ideal 8-bit encode and decode of the truth has a median depth error of .00243. The stock baseline sits at .07420, so quantization explains a sliver of the error, not the bulk of it.
+
+## Visual hull for top and bottom
+
+The last experiment was `hull_topbottom.py`: use a visual hull from the four side views to predict the missing top and bottom, to see whether it closes the gap between grey and true. I also saved two references for the next stage, Render4Completion (depth completion with a U-Net and view pooling) and Matryoshka Networks (nested depth layers, MIT code). Both are candidates only if the hull falls short, and I noted that a learned model would be written from scratch.

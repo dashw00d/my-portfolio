@@ -1,0 +1,53 @@
+---
+title: "Remaking 120 stale build files, a Lead role and email automations in a Laravel 12 API, and a bind-pose fix"
+date: "2026-10-30"
+excerpt: "A GPU study that scored every army at zero turned out to be 120 files naming regions that no longer existed, plus a Laravel role port and a one-line pose fix."
+tags: ["godot", "csharp", "laravel", "rigsmith", "game-dev"]
+author: "Ryan Dashwood"
+---
+The Borderfell build study was reporting an army of zero for every build, and the price limit was binding every single minute. That looks like a balance problem. It was not. The files the study replayed had been written against a map that no longer existed, so every order that named a region was being refused.
+
+The day had three arcs: that study repair in Borderfell, two ports into the Austin's Elite Laravel 12 API, and a small RigSmith preview bug. Borderfell had 122 of the 156 commits, Austin's Elite 33, RigSmith 1.
+
+## Why the study scored army zero
+
+The fixed builds under `tools/gpu/quick/builds` were 120 files. They named seed 700001's fjords as the calculator had made them on 2026-10-22, which meant 127 regions and the seat's Hearth at region 21. The vision redesign's map from 2026-10-24 has 217 regions and the Hearth at 70.
+
+So every region-named order was refused. That happened on the GPU and in the exact replay alike, which is the point of lockstep: both sides agreed on the wrong answer. The choices pass had also removed four lores the files relied on (Deep Mines, Mead Hall, Silver Roads, Master Craftsmen) and one forging, `tools_1`. With no woodcutter, trading post or barracks standing, no silver came and no army was raised.
+
+I checked one thing before blaming the model. The same builds' genomes, played by `steps-check`, raised armies on both sides. So the model was fine and the inputs were stale. The old binary also scored zero on main before the territory merge, so this predated the redesign's worst effects.
+
+## Study-migrate
+
+The fix is a command, `Emberhold.Gpu study-migrate`, in a new `StudyMigrate.cs` of 234 lines. It reads each file's orders as a genome, minus what its knobs make: houses, claims, feasts and the opener's scout. The hands and knobs stay the file's. Gone ids are mapped to today's nearest through a `Renamed` table. Then the genome is played on the GPU from the file's own start with the look-ahead and no drop for waiting, and the orders its clan actually gave are written back as the new orders.
+
+The old outcome isn't thrown away. The changes, what wasn't given, and the calculator's old outcome sit under each file's `migrated` key, so I can see what moved. All 120 files' steps were given, with `tools_1` dropped because every forging left needs the Armoury on an iron lode. `docs/build_study.md` documents the command.
+
+After running `quick.sh`, the check, parity and measure steps pass. The study itself, which isn't an accepted gate yet, moved off its stale last run:
+
+- 119 of 120 builds, mean gap 3.93, worst 9.2
+- Rank correlation 0.155, which is weak and I'm not pretending otherwise
+- Army mean 5.6 (range 2.2 to 10.5), no build at 0, no order dropped
+- The price limit still binds most minutes (p 3262, f 219, r 70, t 49 of 3600)
+
+Most builds' armies still fall to 0 after minute 20 as their food runs out, on both sides, which `steps-check` confirms. That's a real finding about the economy and I'd rather have it than a green number built on refused orders.
+
+## Two ports into the Laravel API
+
+The Austin's Elite work was porting behaviour the live Staff product already had into the Laravel 12 API rebuild. I keep it at the design level here since it is client work.
+
+The first was a permanent Lead role. The role list follows the five staff types, with Provisional as the new-hire stage. The live role differs from the core staff role by one permission, the one that lists the whole crew of any event, and the migration also grants the directory view the warehouse role already carries. A permanent lead holds staff too, so crew mode still works, and the crew lead flag still comes only from leading an event. The office roster reports each person's roles and filters by role and group. The order was contract first: the role, the roster fields and the query filters went into the API contract, and the mobile types were regenerated from it.
+
+The second was email automations. In live, every automatic email is an automation the office can turn on or off, move, readdress and copy. The API had hard-coded every schedule and recipient. The port adds two tables via an expand migration, one built-in row per email kind plus the office's copies. A runner schedules each enabled automation at its cron in Central time instead of a fixed 09:00 reminder.
+
+One detail is worth keeping. The built-in rows are created the first time the automations are read, from today's defaults. The scheduler reads without writing, because every artisan command resolves the schedule, and a write on that path would have made routine commands mutate the database.
+
+## A bind-pose bug in library previews
+
+The smallest change of the day was five lines in RigSmith's `PreviewRenderer.ts`. Library cards showed characters with bent legs and feet off the ground whenever a clip was playing, while the clips themselves played true.
+
+The cause was that the preview cloned the character as it stood. With a clip playing, that pose was captured as the rest, so every card retargeted onto it. The fix calls `skeleton.pose()` on the first skinned mesh before the rest is read, which resets the clone to the bind pose, as `CharacterView.setRename` already did. On the three hosted examples the bind matches the rest to 6e-7.
+
+## Also that day
+
+Late in the day I removed dead code across the core and the AI: members nothing called, and the AI table keys only they read. Afterwards the Gaels got their placeholder rule, where the dead don't hunt them and their villagers stay hidden in the dark. A UI polish pass fixed rough spots seen in the real game, such as a region gauge that still said "100 grip" after grip was removed and a market grid that slid every row by a cell. The evening ended with the economy forecast brought up to the territory rules and checked against the core: 11 of 16 milestones land within 60 seconds or 15 percent, which is the number I'll try to move next.

@@ -1,0 +1,64 @@
+---
+title: "Rewriting Borderfell's Economy Without Clocks, Then Repainting Every Model Through Blender and Meshy"
+date: "2026-10-08"
+excerpt: "A 116-commit Borderfell day: night gates replaced by a food-and-iron economy, then a textured Blender pipeline and a Meshy ingest path for sculpted units."
+tags: ["Godot", "Blender", "Game Dev", "Python", "3D Pipeline", "Procedural Generation"]
+author: "Ryan Dashwood"
+---
+Borderfell had a pacing problem hiding inside its rules. Champions, stone walls and the higher lore tiers were all unlocked by the clock: night 3 here, night 5 there. A clock gate is easy to build and miserable to play against, because nothing you do changes when you get the thing. Thursday started with an economy rework that deleted those gates, and it ended with me feeding AI-generated 3D meshes through a Blender pipeline so the game could stop looking like gray boxes. Between them, 116 commits landed in one repo.
+
+The two halves look unrelated, but they share a discipline. Each one is a contract written down first, in a doc, then implemented in slices with a test count at the bottom of every commit.
+
+## Taking the clocks out
+
+The rework lives in `docs/economy_rework.md`, and by early morning slices 3 and 4 were in. The headline is that every night gate is gone. Champions are called at the Great Hearth for food and iron from the first day. Stone walls are gated by stone alone. Lore tiers open by depth inside their own branch, and rune stones count from the start once a Rune Ward stands in the held region (a warded stone pays 1 silver per minute).
+
+That swaps a time gate for a resource gate, which means a player can reach the strong thing early by committing to it. The cost is that I now have to produce the resources somewhere, so slice 4 added the supply chain:
+
+- The Barracks trains warriors and spearmen, and a new Archery Range trains archers.
+- Mines work iron veins.
+- A smithy forges Tools, Weapons, Armor and Bows from iron, one at a time, faster with two smiths.
+- Four retired lores gave way to the smithy, and the branches were reshuffled so each has three tiers.
+
+Slices 5 and 6 added depth on top. Buildings rise to Level 2 (stone) and Level 3 (stone plus silver, needing Hearth Level 2) in place while they work. Producers gain a worker and 15 percent per level, houses gain housing, towers gain range and damage. The dock's Level 2 is the Harbor, which ties back to the ships from the day before. The Great Hearth levels up for stone and food, and each level is a choice between two halls (Mead or Shield, Rune or War). Archers can garrison watchtowers for extra volleys, and the Hearth shoots back with villagers sheltered inside. A Skald's Hall produces lore points, more in a sacred grove, and lores are priced in them.
+
+Each slice bumped the save and replay versions (saves v9 then v10, replays v47 then v48), and the test count at that point read 1133 plus 78 net tests. The wilds went in too: dens, day raids, night packs, the fallen rising, and the Wild Hunt, with matching view and UI work for wolves, bears and ghouls. Later in the day the AI got a second pass with savings goals and a rule that land never stalls an opening.
+
+## The art problem
+
+Mechanically the game was filling out, but it still read as programmer art. The afternoon was a proposal-first push on a textured model pipeline, and I deliberately marked several commits as proposals awaiting my own review: an art bible with concept sheets, a model texture generator, and six shared trim sheets (planks and logs, stone courses, thatch and turf and shingle, cloth and leather and rope, iron and gold and bone, and the dead). Each trim has albedo, normal and ORM maps.
+
+The Blender side, Phase 0, is opt-in per model through `emb_textured.register()`. That detail matters for risk: unregistered models build byte-identical, so the old pipeline keeps working while I prove the new one on scratch models. The pieces:
+
+1. Primitives carry analytic UVs, and `emb_uv` unwraps and packs them in unique, trim-sheet or mixed mode.
+2. `emb_bake` bakes deterministic Cycles guides (normal, AO, curvature, material id, position, flat colour, masks, UV layout).
+3. `emb_lod` writes LOD1 and LOD2 meshes.
+4. `emb_texture_pack` packs albedo, normal, ORM and mask with provenance.
+5. `build_models.py` gained `--bake`, `--pack` and `--lods`.
+
+A separate checker validates UVs, padding, tangents, LODs, maps, mask and budgets. Budgets came from the closest gameplay zoom: buildings at 80 pixels per metre, rocks at 128, with kits at 1024 or 2048. The first real pilots were a Blender palisade kit, which replaced the shipped palisade, and pine and rock pilots that share conifer and rock atlases. By evening one commit migrated buildings and kits to textured Blender models, touching 345 files.
+
+## Letting an agent stop, and writing down where it stopped
+
+One commit is purely operational and worth mentioning because it reflects how I actually work with agents. Mid-afternoon the agents doing the model makeover hit their usage limit. Instead of letting that state evaporate, I wrote a handoff: a WIP snapshot ref, per-area status, and a rescue of a ComfyUI trial from `/tmp`. The Comfy gen-3D trial itself was stopped by me, and its commit records findings so far, the final sheets, complete scripts and workflows, and archive hashes. The trial notes even correct themselves: the posed wolf came from `rig_test.py`, not UniRig, and the pine produced no mesh.
+
+I don't trust a result I can't reproduce, so the evidence images and captures are archived with sha256 files rather than left as screenshots.
+
+## Meshy ingest and the sculpted roster
+
+The most interesting late change was a policy flip. `AGENTS.md` first allowed committed Meshy sources for organic models (units, creatures, figures), then widened to any model that looks better from Meshy, trees first. Hand-built Blender primitives are fine for walls and huts, but they never made a convincing wolf.
+
+`tools/blender/emb_sculpt.py` (about 1,500 lines) turns a committed Meshy source into a game unit inside `build_models.py`. Sources live in `assets/src3d/<name>/` with the downloaded `source.glb`, the input images and a `provenance.json` carrying a sha256. The ingest then:
+
+- Normalises the mesh to today's height and cleans it,
+- Builds a 12-bone skeleton from a per-subject joint table, with the A-pose rest retargeted from the existing clips' figure,
+- Computes smooth heat weights, with a voxel-proxy fallback,
+- Packs fresh UV charts at the texel target,
+- Resamples Meshy's maps into albedo, normal, ORM and mask, putting clan magenta into mask R (by hue, with albedo neutralised) and glow into mask G,
+- Re-seats the Gear meshes and writes LODs at 45 and 15 percent.
+
+Encoding the clan colour and glow as mask channels is what lets a sculpted model still be tinted per clan at runtime. Once the villager passed review, the roster followed in quick succession: wolf, skirmisher, bear, draugr, archer, herald, brute, wraith and bearguard. Weapons and shields stay as scripted props so they can be swapped. Budgets were tightened for VRAM, with sculpted line units and animals at 1024 and 200 pixels per metre while the villager, champions and bosses keep 2048.
+
+## Also that day
+
+Workshop got its story rules, book planner and entity workflow commit, about 8,900 lines across 69 files. A small product-hunter commit added the ClaudeHunt research workflow, with hunt scripts, agent prompts and recorded run results. Borderfell also gained a skirmish loading smoothness probe, and a fix so a deferred retexture of a model freed in the same frame no longer throws conversion errors.

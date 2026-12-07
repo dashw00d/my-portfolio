@@ -1,0 +1,65 @@
+---
+title: "Sculptgen Shape Stage: Scoping Extra Views So a Back Picture Stops Doubling the Cottage"
+date: "2026-11-13"
+excerpt: "A back view doubled the cottage until I scoped extra pictures to the shape stages only. Plus a measured Shape-to-Refine ratio and a sheet-driven multi-view default."
+tags: ["sculptgen", "TRELLIS", "3D", "Experiments", "Python"]
+author: "Ryan Dashwood"
+---
+Give TRELLIS.2 a back view of a cottage and it returns a cottage with two fronts. That was the finding from a 42-arm experiment, and it drove most of what I committed in the early hours of 2026-11-13. Four sculptgen commits, about 20,000 added lines, almost all of it docs, evidence and experiment records.
+
+The interesting part is why the extra picture hurt, and where I could let it help instead.
+
+## Why a back view doubled the building
+
+TRELLIS runs in stages. A sparse structure stage decides roughly where occupied voxels sit, then the shape stages refine the geometry inside that structure. If the extra picture is handed to every stage, the sparse structure is sampled with two conflicting opinions about where the front is. For the cottage, that meant two buildings, even when the back picture was an exact render.
+
+The fix is a setting, `[shape] views_scope = "shape"`, implemented in `worker/trellis_views.py`. The sparse structure is sampled from the front alone, and extra pictures reach the shape stages only. Scoped like that, the cottage stays one building and the back follows the picture. Buildings now take `["front", "back"]`.
+
+The same commit raised `ss_steps` and `shape_steps` from 6 to 12, because that setting produced the cleanest cottage of the 42 arms. I also set the character head pass to `ref_density` 1.6 from the previous day's experiment, and removed five tests that had pinned the old defaults. Removing tests on purpose deserves a sentence: they asserted values I had just measured to be worse, and the owner's decision, not an accident, changed them.
+
+## The measured Shape-to-Refine ratio
+
+The other early commit replaced a guess with numbers. Refine's Hi3D look needs a grid, and the grid should relate to the mesh Shape produced. I measured cells per feature and step ratios on analytic test shapes and on the barber, in `experiments/20261113_broad_strokes`.
+
+Findings recorded in `docs/REFINE_RULE.md`:
+
+| Question | Result |
+|---|---|
+| Smallest feature a look keeps | about 3 cells across; at 2.5 cells only 10 to 21 of 23 dots survive, smeared |
+| Where features land | the mesh decides; a mesh one cell off the picture stays one cell off |
+| Seed noise | dot relief moves up to 0.3 and position up to 5 px between seeds |
+| Step from a TRELLIS 768 mesh | grid 96 is step 1.07 and erased the cottage's panes and logs |
+
+The practical result: a whole Hi3D look at step 0.55 from the Shape mesh's cell (grid 122 from a TRELLIS 512 mesh) beat the fixed grid 96 on all three seeds for the barber. The seed count is the lesson. Seed noise is large enough that judging from one run is a coin flip, so the docs now say never to.
+
+The owner's decision, recorded in the handoff: one whole look at the ratio's grid is the default, and region refine becomes a later, optional step. A tiling approach that ran the whole object in tiles at every level was dropped, with its code snapshot kept under `experiments/refine_rule`.
+
+I also recovered 58 Hi3D write-ups from an older project's history and disk, redacted machine paths, and indexed them under `docs/evidence/hi3d`. That evidence had been scattered, and several of my current rules trace back to it.
+
+## An opt-in multi-view backend
+
+The second commit added `pixal3d-mv`, an opt-in shape backend in `worker/pixal3d_mv.py`. It uses Pixal3D's multi-view model with one camera per sheet view. Sheets are drawn, not rendered, so a `normalise` option puts every outline on the frame centre at one height and sets camera distance from the widest outline.
+
+I checked it on the orientation jig through `sculptgen shape`:
+
+- The raw mesh is already y up with front at +Z and the viewer's right at +X, so it needs no axis change (TRELLIS.2's is z up).
+- The closed jig measures 1.057 x 2 x 0.941 against a true 1.037 x 2 x 0.930.
+- The post and nose land correctly from all four sides.
+- One view alone guessed the depth 8% too deep, and front plus back alone gave a slab 0.16 deep. The depth comes from the side views.
+
+The docs also say what it does wrong. Views are projected through the object, not onto its surface, so a marking on one face mixes with the mirror image of the opposite face's. The model averages views without outlier handling, so a view that disagrees (the cabin sheet's invented dormer) shows up. It is proven on the jig only, with no real asset or character run. Shape took 85 to 150 s, 7.6 GB peak on the card and about 43 s to load.
+
+One dependency detail: the NAF upsampler relies on NATTEN's attention, whose compiled flex attention doesn't build on torch 2.8. `deps/naf/src/layers/attentions.py` carries an exact replacement, `_cell_attention`, where every query pixel of one low-resolution cell attends to the same 9 x 9 block of cells. I didn't compare it number for number with NATTEN, and the doc says so.
+
+## Paint: a Q8 sheet and patch detail
+
+The third commit rebuilt the paint chain around a Q8 Lightning sheet. Buildings get one 768 sheet, skip the bottom view, divide out the light, then detail each surface spot once (2 steps, 16 px band), about 81 s on the cabin. Characters keep a body sheet, a head sheet and per-view Klein detail, and unseen spots take the nearest painted colour. Native colour stays available behind `paint.chain.native`. A paint speed plan was written down but not started, along with the failed turbo-leak and HyperSD trials, kept under `experiments/` so I don't repeat them.
+
+## Shape from the user's sheet
+
+The last commit, at 04:08, made the sheet an input. `--sheet DIR` (job key `sheet`) copies front, back, left and right into `art/sheet/`, and nothing in Shape or Refine generates one. The Shape default is TRELLIS.2 at 512, 12 + 12 steps, seed 7. With a sheet, it uses the ComfyUI-Trellis2 multi-view method (`run_multiview`, `views_scope = "blend"`) with two changes of mine:
+
+1. One shared unconditioned pass, batched, which cut 55.5 s to 39.4 s.
+2. One shared scale for all views. TRELLIS's per-view crop made side views about 20% larger and merged the walls.
+
+Buildings dropped the 768 cascade and the preserve-Refine path, so every kind gets one whole Hi3D look on the ratio's grid. The cell budget is 80,000, Hi3D's voxelizer limit, and the worker steps down if the voxelizer refuses. The Hi3D worker needs `expandable_segments`. A clean four-view cottage sheet now lives in `examples/cottage_sheet`, and `experiments/20261113_cabin_sheet` holds every run and number.

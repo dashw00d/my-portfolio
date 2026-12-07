@@ -1,0 +1,73 @@
+---
+title: "A Standalone Rust CLI for quadgen and Making Borderfell Wings Check for Room"
+date: "2026-11-23"
+excerpt: "quadgen got a native Rust workspace, a remesh.percent knob and a simpler Blender panel, while Borderfell's AI stopped raising wing trainers with no room for the wing."
+tags: ["Rust", "Blender", "Mesh Processing", "Godot", "Game AI"]
+author: "Ryan Dashwood"
+---
+quadgen had one real distribution problem: every stage lived in Python, and a Blender add-on that shells out to a Python program is only as portable as that Python environment. The fix I shipped on Monday was a standalone native Rust workspace that covers every quad and Godot stage, plus a single new setting, `remesh.percent`, that finally lets a human say "a bit denser" without guessing a quad count.
+
+It was a big commit. 116 files, roughly 69,700 lines added, and almost all of that is new Rust.
+
+## Why quadgen needed a native binary
+
+The add-on in `addon/quadgen_blender` is deliberately a thin bridge. It sends the active mesh to the quadgen program in the background, shows progress in the panel, and brings the result back as a new object. That design only works if the program on the other end starts reliably and runs fast. A pure-Python pipeline with numpy-heavy stages is neither small to ship nor trivial to package.
+
+So I added a Cargo workspace under `rust/` split along the same seams as the pipeline:
+
+- `quadgen-core`: mesh IO, a k-d tree, linear algebra, `.npy` reading, parameters, QEM decimation, device selection and the pipeline driver
+- `quadgen-volume`: the volumetric stages
+- `quadgen-game`: baking, fidelity checks, game-mesh preparation and glTF export
+- `quadgen-quads`: the quad extraction stages
+- `quadgen-cli`: a single `main.rs` of about 790 lines that parses arguments and drives the rest
+
+The core crate carries its own copies of `quad_params.json` (about 3,000 lines) and `game_params.json` so the binary doesn't need the Python tree beside it. The two biggest files in the game crate are `bake.rs` at roughly 1,870 lines and `meshio.rs` in core at roughly 1,280.
+
+## Stage-cache parity is the whole point
+
+A port like this is easy to get 95% right and impossible to trust. The Python pipeline caches each stage into a work folder, and the add-on depends on that: change one setting and the stages before it are reused. If the Rust CLI wrote a different cache layout, a user switching between the two programs would silently recompute everything or, worse, reuse stale data.
+
+So the commit insists on stage-cache parity, and the verification is a test rather than a promise. `tests/test_rust_cli.py` exercises the native binary against the Python behaviour, and `packaging/build.py` gained a `--rust` mode so the binary is built as part of packaging. Shipping 2,200 lines of `Cargo.lock` also means shipping a pile of third-party licenses, so `packaging/notices.py` was extended to generate the license notice from the lockfile instead of me maintaining one by hand.
+
+I also touched the existing native layer in `native/src` (`bake_img.rs`, `bake_tex.rs`, `qem.rs`) with small edits so both worlds agree on what they produce.
+
+## A percent knob instead of a quad count
+
+The old UI asked for an absolute quad count, with a "suggest" button that estimated one. That's a poor control for someone who just wants this mesh somewhat denser or lighter. The new parameter is `remesh.percent`, a scale from 25 to 400 percent with a default of 100.
+
+The constraint I held to: 100 percent must change nothing. Existing defaults, and the `--preset parts` path, behave exactly as before. The percent value scales the target the pipeline would have chosen on its own, and a `.modeling-budget.json` file caches that computed budget so a re-run doesn't recompute it. `quadgen/pipeline.py` took the biggest Python change (about 50 lines), with smaller edits in `params.py` and `modeling.py`, and the same setting exists in the Rust CLI.
+
+From the add-on, the command line now looks like this:
+
+```python
+cmd.append('--modeling' if s.modeling_detail else '--no-modeling')
+if s.use_exact_quads:
+    cmd += ['--quads', str(s.quads)]
+elif s.quad_percent != 100:
+    cmd += ['--set', f'remesh.percent={s.quad_percent}']
+```
+
+An exact count is still available. It is now an explicit opt-in flag, `use_exact_quads`, that flips on automatically when the user presses Suggest or picks a preset quad count, so the two controls never fight.
+
+## A simpler Blender panel
+
+The add-on moved to version 0.3.0. The main panel is now a Model dropdown, a Quads percent slider, Mirror X, Y and Z toggles, and the Textured controls. Everything expert-level (exact quad count, adaptive size, voxel size, gap closing) moved into a collapsed Advanced drawer.
+
+One small detail needed care. The result card reports the target quad count, and with a percent-driven run the add-on no longer knows that number up front. `ops.py` now reads it back from the run's `run.json`, preferring the effective `remesh.target_quads` and falling back to the recorded setting, so the card still shows a real figure. I updated `addon/test_addon.py` and `test_addon_game.py`, added `tests/test_modeling_detail.py`, and wrote up the change in `docs/CLI.md` and `docs/FINDINGS.md`.
+
+## Borderfell: a wing trainer needs somewhere to go
+
+The other commit that day was a much smaller one in Borderfell, the Godot and C# PvP territory RTS. It touched eight files in the GPU-side brain policy, and the main bug was a planning failure.
+
+The autoplayer can raise a trainer for a wing of its army. Before this change, the site search that picked land for that trainer didn't ask whether the wing itself would have room. A trainer could be placed on a region with one free plot, and then the wing it exists to train had nowhere to be built. The new `wingRoom` parameter on the site search skips any region where `Wings.WingRoom` says no, meaning the region needs a second free plot or developable room.
+
+Two supporting changes keep the GPU brain honest:
+
+- A new tunable, `dark_press_edge` (0.65 in `data/ai.json`), scales the war edge for a stalking clan's dusk and night press outside Push posture. The GPU policy table grew a matching `R_DarkPressEdge` slot and `R_EEnd` moved up by one so the layout stays contiguous.
+- `ConquestBench` now throws a clear error if `--against-ai` is combined with `--mode=matrix`, since that mode never supported it and used to ignore the flag quietly.
+
+Adding a parameter to a GPU policy table is the kind of change where one forgotten line causes silent garbage, so the CPU-side value is written into the table explicitly with `S(BrainPolicy.R_DarkPressEdge, Autoplayer.DarkPressEdge)` next to the other war edges.
+
+## Also that day
+
+Both commits landed within three minutes of each other just after midnight. The interesting part of the quadgen one is that a port, a parameter and a UI simplification shipped together with tests covering the seams between them.
