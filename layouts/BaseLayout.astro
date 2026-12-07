@@ -25,6 +25,7 @@ interface Props {
   privatePage?: boolean;
   showNav?: boolean;
   showFooter?: boolean;
+  bodyClass?: string;
 }
 
 const {
@@ -45,6 +46,7 @@ const {
   privatePage = false,
   showNav = true,
   showFooter = true,
+  bodyClass,
 } = Astro.props;
 
 const normalizedPath = path === "/" ? "/" : path.replace(/\/$/, "");
@@ -119,7 +121,7 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       </>
     )}
   </head>
-  <body>
+  <body class={bodyClass}>
     {showNav && <Navigation client:load />}
     <slot />
     {showFooter && <Footer />}

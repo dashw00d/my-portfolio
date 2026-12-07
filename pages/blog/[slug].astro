@@ -40,6 +40,10 @@ if (!post) {
   return Astro.redirect("/404/");
 }
 
+const theme = post.theme ?? "default";
+const isPoe2 = theme === "poe2";
+const showNav = !post.hideHeader;
+
 const modules = import.meta.glob<{ default: unknown }>("../../content/blog/*.mdx");
 const modulePath = Object.keys(modules).find((path) => path.endsWith(`/${slug}.mdx`));
 
@@ -117,22 +121,41 @@ const jsonLd = [
   prevUrl={previousPost ? `${SITE_URL}/blog/${previousPost.slug}` : null}
   nextUrl={nextPost ? `${SITE_URL}/blog/${nextPost.slug}` : null}
   jsonLd={jsonLd}
+  showNav={showNav}
+  bodyClass={isPoe2 ? "blog-theme-poe2" : undefined}
 >
-  <main class="min-h-screen bg-gradient-to-b from-white via-brand-50/20 to-white py-20 text-zinc-900">
-    <BlogPostLayout title={post.title} date={post.date} tags={post.tags} readingTime={post.readingTime}>
+  <main
+    class={isPoe2
+      ? "poe2-page min-h-screen pb-16 pt-2"
+      : "min-h-screen bg-gradient-to-b from-white via-brand-50/20 to-white py-20 text-zinc-900"}
+  >
+    <BlogPostLayout
+      title={post.title}
+      date={post.date}
+      tags={post.tags}
+      readingTime={post.readingTime}
+      theme={theme}
+      hideHeader={Boolean(post.hideHeader)}
+    >
       <Content />
     </BlogPostLayout>
 
     {(previousPost || nextPost) && (
-      <section class="mx-auto mt-10 grid max-w-3xl gap-4 px-6 md:grid-cols-2">
+      <section
+        class={isPoe2
+          ? "mx-auto mt-10 grid max-w-5xl gap-4 px-5 py-0 sm:px-8 md:grid-cols-2"
+          : "mx-auto mt-10 grid max-w-3xl gap-4 px-6 md:grid-cols-2"}
+      >
         <div>
           {nextPost ? (
             <a
               href={`/blog/${nextPost.slug}/`}
-              class="block rounded-xl border border-zinc-200 bg-white/80 p-4 transition hover:border-brand-300 hover:shadow-sm"
+              class={isPoe2
+                ? "block rounded-xl border border-[#3a2d1f] bg-[#14110f] p-4 transition hover:border-[#c99e56]"
+                : "block rounded-xl border border-zinc-200 bg-white/80 p-4 transition hover:border-brand-300 hover:shadow-sm"}
             >
-              <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Newer post</p>
-              <p class="mt-1 text-sm font-semibold text-zinc-900">{nextPost.title}</p>
+              <p class={isPoe2 ? "text-xs font-semibold uppercase tracking-wide text-[#a39480]" : "text-xs font-semibold uppercase tracking-wide text-zinc-500"}>Newer post</p>
+              <p class={isPoe2 ? "mt-1 text-sm font-semibold text-[#ebe0cc]" : "mt-1 text-sm font-semibold text-zinc-900"}>{nextPost.title}</p>
             </a>
           ) : null}
         </div>
@@ -140,10 +163,12 @@ const jsonLd = [
           {previousPost ? (
             <a
               href={`/blog/${previousPost.slug}/`}
-              class="block rounded-xl border border-zinc-200 bg-white/80 p-4 text-right transition hover:border-brand-300 hover:shadow-sm"
+              class={isPoe2
+                ? "block rounded-xl border border-[#3a2d1f] bg-[#14110f] p-4 text-right transition hover:border-[#c99e56]"
+                : "block rounded-xl border border-zinc-200 bg-white/80 p-4 text-right transition hover:border-brand-300 hover:shadow-sm"}
             >
-              <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Older post</p>
-              <p class="mt-1 text-sm font-semibold text-zinc-900">{previousPost.title}</p>
+              <p class={isPoe2 ? "text-xs font-semibold uppercase tracking-wide text-[#a39480]" : "text-xs font-semibold uppercase tracking-wide text-zinc-500"}>Older post</p>
+              <p class={isPoe2 ? "mt-1 text-sm font-semibold text-[#ebe0cc]" : "mt-1 text-sm font-semibold text-zinc-900"}>{previousPost.title}</p>
             </a>
           ) : null}
         </div>

@@ -11,6 +11,8 @@ const blog = defineCollection({
     author: z.string().optional().default(""),
     description: z.string().optional(),
     featured: z.boolean().optional(),
+    theme: z.enum(["default", "poe2"]).optional().default("default"),
+    hideHeader: z.boolean().optional().default(false),
   }),
 });
 

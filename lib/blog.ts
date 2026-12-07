@@ -8,6 +8,8 @@ const blogDirectory = path.join(process.cwd(), "content/blog");
 
 export { normalizeTag, tagToSlug, POSTS_PER_PAGE };
 
+export type BlogTheme = "default" | "poe2";
+
 export interface BlogPost {
   slug: string;
   title: string;
@@ -17,6 +19,8 @@ export interface BlogPost {
   author: string;
   content: string;
   readingTime?: number;
+  theme?: BlogTheme;
+  hideHeader?: boolean;
 }
 
 export interface BlogPostMeta {
@@ -27,6 +31,8 @@ export interface BlogPostMeta {
   tags: string[];
   author: string;
   readingTime?: number;
+  theme?: BlogTheme;
+  hideHeader?: boolean;
 }
 
 export interface TagCount {
@@ -78,6 +84,8 @@ export function getAllPosts(): BlogPostMeta[] {
       tags: data.tags || [],
       author: data.author || "",
       readingTime: calculateReadingTime(content),
+      theme: data.theme === "poe2" ? "poe2" : "default",
+      hideHeader: Boolean(data.hideHeader),
     };
   });
 
@@ -105,6 +113,8 @@ export function getPostBySlug(slug: string): BlogPost | null {
       author: data.author || "",
       content,
       readingTime: calculateReadingTime(content),
+      theme: data.theme === "poe2" ? "poe2" : "default",
+      hideHeader: Boolean(data.hideHeader),
     };
   } catch (error) {
     return null;
