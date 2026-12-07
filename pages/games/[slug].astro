@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { playtests, type Playtest } from "../../lib/playtests";
+import { isComingSoon, playtests, type Playtest } from "../../lib/playtests";
 import { SITE_URL } from "../../lib/site";
 
 export function getStaticPaths() {
@@ -16,9 +16,14 @@ interface Props {
 
 const { game } = Astro.props as Props;
 const imgBase = `/games/play/${game.slug}`;
-const winUrl = `${game.downloadBase}${game.windowsFile}`;
-const linUrl = `${game.downloadBase}${game.linuxFile}`;
-const linuxBin = game.linuxBin ?? `${game.slug}-launcher`;
+const comingSoon = isComingSoon(game);
+const downloadBase = !comingSoon && game.downloadBase ? game.downloadBase : "";
+const windowsFile = !comingSoon && game.windowsFile ? game.windowsFile : "";
+const linuxFile = !comingSoon && game.linuxFile ? game.linuxFile : "";
+const hasDownload = Boolean(downloadBase && windowsFile && linuxFile);
+const winUrl = hasDownload ? `${downloadBase}${windowsFile}` : "";
+const linUrl = hasDownload ? `${downloadBase}${linuxFile}` : "";
+const linuxBin = hasDownload ? (game.linuxBin ?? `${game.slug}-launcher`) : "";
 const pagePath = `/games/${game.slug}/`;
 const ogImage = `${SITE_URL}${imgBase}/${game.og}`;
 
@@ -33,28 +38,36 @@ const jsonLd = {
   operatingSystem: "Windows, Linux",
   applicationCategory: "Game",
   author: { "@type": "Person", name: "Ryan Stefan", url: SITE_URL },
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-    availability: "https://schema.org/InStock",
-  },
+  ...(hasDownload
+    ? {
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+        },
+      }
+    : {}),
 };
 
-const clientConfig = {
-  title: game.title,
-  downloadBase: game.downloadBase,
-  windowsFile: game.windowsFile,
-  linuxFile: game.linuxFile,
-  linuxBin,
-};
+const clientConfig = hasDownload
+  ? {
+      title: game.title,
+      downloadBase,
+      windowsFile,
+      linuxFile,
+      linuxBin,
+    }
+  : null;
 ---
 
 <BaseLayout
-  title={`${game.title} — Free Playtest | Ryan Stefan`}
-  description={game.tagline}
+  title={comingSoon ? `${game.title} — Coming Soon | Ryan Stefan` : `${game.title} — Free Playtest | Ryan Stefan`}
+  description={comingSoon ? `${game.tagline} Coming soon for Windows and Linux.` : game.tagline}
   path={pagePath}
-  keywords={`${game.title}, ${game.genre}, free playtest, indie game, Windows, Linux, Ryan Stefan`}
+  keywords={comingSoon
+    ? `${game.title}, ${game.genre}, coming soon, indie game, Windows, Linux, Ryan Stefan`
+    : `${game.title}, ${game.genre}, free playtest, indie game, Windows, Linux, Ryan Stefan`}
   ogImage={ogImage}
   robots={game.listed ? undefined : "noindex, nofollow"}
   jsonLd={jsonLd}
@@ -74,7 +87,11 @@ const clientConfig = {
             <span aria-hidden="true">←</span> All games
           </a>
           <div class="hidden items-center gap-5 text-xs font-semibold uppercase tracking-wider text-zinc-500 sm:flex">
-            <a href="#download" class="transition hover:text-brand-800">Download</a>
+            {hasDownload ? (
+              <a href="#download" class="transition hover:text-brand-800">Download</a>
+            ) : (
+              <a href="#status" class="transition hover:text-brand-800">Status</a>
+            )}
             {game.shots.length > 0 && (
               <a href="#screenshots" class="transition hover:text-brand-800">Screenshots</a>
             )}
@@ -102,7 +119,7 @@ const clientConfig = {
               class="inline-flex items-center gap-2 rounded-full bg-[#151836]/85 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.18em] backdrop-blur-sm"
               style={`color:${game.accent}; border: 1px solid color-mix(in srgb, ${game.accent} 45%, transparent);`}
             >
-              Free Playtest · {game.genre}
+              {comingSoon ? `Coming Soon · ${game.genre}` : `Free Playtest · ${game.genre}`}
             </p>
 
             {game.logo ? (
@@ -132,170 +149,216 @@ const clientConfig = {
                   {fact}
                 </li>
               ))}
-              <li
-                data-hero-version
-                hidden
-                class="rounded-full px-3 py-1 font-bold backdrop-blur-sm"
-                style={`color:${game.accent}; background: color-mix(in srgb, ${game.accent} 20%, rgba(21,24,54,0.65)); border: 1px solid color-mix(in srgb, ${game.accent} 50%, transparent);`}
-              ></li>
+              {hasDownload && (
+                <li
+                  data-hero-version
+                  hidden
+                  class="rounded-full px-3 py-1 font-bold backdrop-blur-sm"
+                  style={`color:${game.accent}; background: color-mix(in srgb, ${game.accent} 20%, rgba(21,24,54,0.65)); border: 1px solid color-mix(in srgb, ${game.accent} 50%, transparent);`}
+                ></li>
+              )}
             </ul>
 
-            <div class="mt-7 flex flex-wrap items-center gap-3">
+            {hasDownload ? (
+              <>
+                <div class="mt-7 flex flex-wrap items-center gap-3">
+                  <a
+                    href={winUrl}
+                    download={windowsFile}
+                    data-hero-primary
+                    class="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-[var(--pt-accent)] px-6 py-3 text-sm font-extrabold text-[#1e2148] shadow-lg transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pt-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+                  >
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                      <path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" />
+                    </svg>
+                    <span data-hero-primary-label>Download for Windows</span>
+                    <span data-hero-primary-meta class="border-l border-[#1e2148]/25 pl-2.5 text-xs font-bold opacity-80">
+                      64-bit
+                    </span>
+                  </a>
+
+                  <a
+                    href={linUrl}
+                    download={linuxFile}
+                    data-hero-secondary
+                    class="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-[#151836]/75 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-[#252a5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+                  >
+                    <span data-hero-secondary-label>Linux (x86-64)</span>
+                    <span data-hero-secondary-meta hidden class="border-l border-white/25 pl-2 text-xs opacity-80"></span>
+                  </a>
+                </div>
+
+                <p data-os-note hidden class="mt-4 text-sm font-medium text-[#ffdf85]"></p>
+              </>
+            ) : (
+              <div class="mt-7 flex flex-wrap items-center gap-3">
+                <span
+                  class="inline-flex min-h-12 items-center rounded-xl px-5 py-3 text-sm font-extrabold backdrop-blur-sm"
+                  style={`color:${game.accent}; background: color-mix(in srgb, ${game.accent} 18%, rgba(21,24,54,0.85)); border: 1px solid color-mix(in srgb, ${game.accent} 45%, transparent);`}
+                >
+                  Coming Soon · Windows &amp; Linux
+                </span>
+                {game.shots.length > 0 && (
+                  <a
+                    href="#screenshots"
+                    class="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-[#151836]/75 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-[#252a5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+                  >
+                    View screenshots <span aria-hidden="true">↓</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {hasDownload ? (
+      <section id="download" class="px-6 py-10" aria-labelledby="pt-dl-title">
+        <div class="mx-auto max-w-6xl">
+          <div class="max-w-2xl">
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#2b2f6b]">Download</p>
+            <h2 id="pt-dl-title" class="mt-1 text-3xl font-black tracking-tight text-brand-950 md:text-4xl">
+              Get the {game.title} launcher
+            </h2>
+            <p data-release-line class="mt-3 text-base leading-relaxed text-zinc-600">
+              One small file installs {game.title}, keeps every new playtest build up to date automatically, and never touches your saves.
+            </p>
+          </div>
+
+          {game.needs.length > 0 && (
+            <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-4 text-sm text-zinc-800 shadow-sm">
+              <strong class="font-bold text-[#7a4f00]">Before you play:</strong>
+              <ul class="mt-1.5 list-disc space-y-1 pl-5 text-zinc-700">
+                {game.needs.map((need) => (
+                  <li>{need}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div data-platforms class="mt-6 grid gap-6 md:grid-cols-2">
+            <article
+              data-os="windows"
+              class="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-soft transition sm:p-7"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-2xl font-extrabold text-brand-950">Windows</h3>
+                <span
+                  data-badge="windows"
+                  class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-600"
+                >
+                  Win 10/11 · 64-bit
+                </span>
+              </div>
+
               <a
                 href={winUrl}
-                download={game.windowsFile}
-                data-hero-primary
-                class="inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-[var(--pt-accent)] px-6 py-3 text-sm font-extrabold text-[#1e2148] shadow-lg transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pt-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+                download={windowsFile}
+                data-file="windows"
+                class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]"
               >
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-                  <path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" />
-                </svg>
-                <span data-hero-primary-label>Download for Windows</span>
-                <span data-hero-primary-meta class="border-l border-[#1e2148]/25 pl-2.5 text-xs font-bold opacity-80">
-                  64-bit
-                </span>
+                <span>Download for Windows</span>
+                <span data-size="windows" hidden class="border-l border-current pl-2.5 text-xs opacity-75"></span>
               </a>
+
+              <ol class="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-600">
+                <li>
+                  Run <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">{windowsFile}</code>. It installs for your user — no admin needed.
+                </li>
+                <li>
+                  <strong class="font-bold text-zinc-900">Windows SmartScreen:</strong> Windows may say it protected your PC because the launcher is not code-signed yet. Choose <strong class="font-bold text-zinc-900">More info</strong>, then <strong class="font-bold text-zinc-900">Run anyway</strong>.
+                </li>
+                <li>
+                  Press <strong class="font-bold text-zinc-900">Install</strong><span data-game-size="windows"></span>, then <strong class="font-bold text-zinc-900">Play</strong>.
+                </li>
+              </ol>
+
+              <p data-sum="windows" hidden class="mt-5 break-all border-t border-zinc-100 pt-3 font-mono text-[11px] text-zinc-400"></p>
+            </article>
+
+            <article
+              data-os="linux"
+              class="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-soft transition sm:p-7"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-2xl font-extrabold text-brand-950">Linux</h3>
+                <span
+                  data-badge="linux"
+                  class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-600"
+                >
+                  64-bit (x86-64)
+                </span>
+              </div>
 
               <a
                 href={linUrl}
-                download={game.linuxFile}
-                data-hero-secondary
-                class="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-[#151836]/75 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-[#252a5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2148]"
+                download={linuxFile}
+                data-file="linux"
+                class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]"
               >
-                <span data-hero-secondary-label>Linux (x86-64)</span>
-                <span data-hero-secondary-meta hidden class="border-l border-white/25 pl-2 text-xs opacity-80"></span>
+                <span>Download for Linux</span>
+                <span data-size="linux" hidden class="border-l border-current pl-2.5 text-xs opacity-75"></span>
+              </a>
+
+              <ol class="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-600">
+                <li>
+                  Extract: <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">tar -xzf {linuxFile}</code>
+                </li>
+                <li>
+                  Run <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">./{linuxBin}</code>. It installs itself and adds {game.title} to your applications menu.
+                </li>
+                <li>
+                  Press <strong class="font-bold text-zinc-900">Install</strong><span data-game-size="linux"></span>, then <strong class="font-bold text-zinc-900">Play</strong>.
+                </li>
+              </ol>
+
+              <p data-sum="linux" hidden class="mt-5 break-all border-t border-zinc-100 pt-3 font-mono text-[11px] text-zinc-400"></p>
+            </article>
+          </div>
+
+          <!-- Live release notes from latest.json -->
+          <div
+            data-notes
+            hidden
+            class="mt-6 rounded-3xl border border-brand-100 bg-white p-6 shadow-soft sm:p-7"
+          >
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Latest playtest notes</p>
+            <div class="mt-2 flex flex-wrap items-baseline gap-3">
+              <span
+                data-notes-ver
+                class="rounded-full bg-[#1e2148] px-3 py-0.5 font-mono text-xs font-bold text-[var(--pt-accent)]"
+              ></span>
+              <h3 data-notes-title class="text-xl font-extrabold text-brand-950"></h3>
+              <span data-notes-date class="ml-auto font-mono text-xs text-zinc-400"></span>
+            </div>
+            <ul data-notes-list class="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-600"></ul>
+          </div>
+        </div>
+      </section>
+    ) : (
+      <section id="status" class="px-6 py-10" aria-labelledby="pt-status-title">
+        <div class="mx-auto max-w-6xl">
+          <div class="rounded-3xl border border-zinc-200 bg-white p-7 shadow-soft sm:p-9">
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#2b2f6b]">Playtest Status</p>
+            <h2 id="pt-status-title" class="mt-1 text-3xl font-black tracking-tight text-brand-950 md:text-4xl">
+              Coming soon
+            </h2>
+            <p class="mt-3 max-w-2xl text-base leading-relaxed text-zinc-600">
+              {game.comingSoonNote ?? `${game.title} is still in development. Public Windows and Linux playtest builds aren't out yet — check back soon.`}
+            </p>
+            <div class="mt-6">
+              <a
+                href="/games/"
+                class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-100 px-5 py-2.5 text-sm font-bold text-zinc-800 transition hover:bg-zinc-200/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e2148] focus-visible:ring-offset-2"
+              >
+                Browse all games <span aria-hidden="true">→</span>
               </a>
             </div>
-
-            <p data-os-note hidden class="mt-4 text-sm font-medium text-[#ffdf85]"></p>
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- Download section -->
-    <section id="download" class="px-6 py-10" aria-labelledby="pt-dl-title">
-      <div class="mx-auto max-w-6xl">
-        <div class="max-w-2xl">
-          <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#2b2f6b]">Download</p>
-          <h2 id="pt-dl-title" class="mt-1 text-3xl font-black tracking-tight text-brand-950 md:text-4xl">
-            Get the {game.title} launcher
-          </h2>
-          <p data-release-line class="mt-3 text-base leading-relaxed text-zinc-600">
-            One small file installs {game.title}, keeps every new playtest build up to date automatically, and never touches your saves.
-          </p>
-        </div>
-
-        {game.needs.length > 0 && (
-          <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-4 text-sm text-zinc-800 shadow-sm">
-            <strong class="font-bold text-[#7a4f00]">Before you play:</strong>
-            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-zinc-700">
-              {game.needs.map((need) => (
-                <li>{need}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div data-platforms class="mt-6 grid gap-6 md:grid-cols-2">
-          <article
-            data-os="windows"
-            class="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-soft transition sm:p-7"
-          >
-            <div class="flex items-center justify-between gap-3">
-              <h3 class="text-2xl font-extrabold text-brand-950">Windows</h3>
-              <span
-                data-badge="windows"
-                class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-600"
-              >
-                Win 10/11 · 64-bit
-              </span>
-            </div>
-
-            <a
-              href={winUrl}
-              download={game.windowsFile}
-              data-file="windows"
-              class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]"
-            >
-              <span>Download for Windows</span>
-              <span data-size="windows" hidden class="border-l border-current pl-2.5 text-xs opacity-75"></span>
-            </a>
-
-            <ol class="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-600">
-              <li>
-                Run <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">{game.windowsFile}</code>. It installs for your user — no admin needed.
-              </li>
-              <li>
-                <strong class="font-bold text-zinc-900">Windows SmartScreen:</strong> Windows may say it protected your PC because the launcher is not code-signed yet. Choose <strong class="font-bold text-zinc-900">More info</strong>, then <strong class="font-bold text-zinc-900">Run anyway</strong>.
-              </li>
-              <li>
-                Press <strong class="font-bold text-zinc-900">Install</strong><span data-game-size="windows"></span>, then <strong class="font-bold text-zinc-900">Play</strong>.
-              </li>
-            </ol>
-
-            <p data-sum="windows" hidden class="mt-5 break-all border-t border-zinc-100 pt-3 font-mono text-[11px] text-zinc-400"></p>
-          </article>
-
-          <article
-            data-os="linux"
-            class="flex flex-col rounded-3xl border border-zinc-200 bg-white p-6 shadow-soft transition sm:p-7"
-          >
-            <div class="flex items-center justify-between gap-3">
-              <h3 class="text-2xl font-extrabold text-brand-950">Linux</h3>
-              <span
-                data-badge="linux"
-                class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-600"
-              >
-                64-bit (x86-64)
-              </span>
-            </div>
-
-            <a
-              href={linUrl}
-              download={game.linuxFile}
-              data-file="linux"
-              class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]"
-            >
-              <span>Download for Linux</span>
-              <span data-size="linux" hidden class="border-l border-current pl-2.5 text-xs opacity-75"></span>
-            </a>
-
-            <ol class="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-zinc-600">
-              <li>
-                Extract: <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">tar -xzf {game.linuxFile}</code>
-              </li>
-              <li>
-                Run <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-900 ring-1 ring-zinc-200">./{linuxBin}</code>. It installs itself and adds {game.title} to your applications menu.
-              </li>
-              <li>
-                Press <strong class="font-bold text-zinc-900">Install</strong><span data-game-size="linux"></span>, then <strong class="font-bold text-zinc-900">Play</strong>.
-              </li>
-            </ol>
-
-            <p data-sum="linux" hidden class="mt-5 break-all border-t border-zinc-100 pt-3 font-mono text-[11px] text-zinc-400"></p>
-          </article>
-        </div>
-
-        <!-- Live release notes from latest.json -->
-        <div
-          data-notes
-          hidden
-          class="mt-6 rounded-3xl border border-brand-100 bg-white p-6 shadow-soft sm:p-7"
-        >
-          <p class="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Latest playtest notes</p>
-          <div class="mt-2 flex flex-wrap items-baseline gap-3">
-            <span
-              data-notes-ver
-              class="rounded-full bg-[#1e2148] px-3 py-0.5 font-mono text-xs font-bold text-[var(--pt-accent)]"
-            ></span>
-            <h3 data-notes-title class="text-xl font-extrabold text-brand-950"></h3>
-            <span data-notes-date class="ml-auto font-mono text-xs text-zinc-400"></span>
-          </div>
-          <ul data-notes-list class="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-600"></ul>
-        </div>
-      </div>
-    </section>
+      </section>
+    )}
 
     <!-- Screenshots gallery -->
     {game.shots.length > 0 && (
@@ -303,7 +366,7 @@ const clientConfig = {
         <div class="mx-auto max-w-6xl">
           <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#2b2f6b]">In-game captures</p>
           <h2 id="pt-shots-title" class="mt-1 text-3xl font-black tracking-tight text-brand-950">
-            From the playtest
+            {comingSoon ? "Early screenshots" : "From the playtest"}
           </h2>
           <div class="mt-6 grid gap-5 sm:grid-cols-3">
             {game.shots.map((shot, idx) => (
@@ -349,7 +412,7 @@ const clientConfig = {
     </dialog>
   </main>
 
-  <script type="application/json" id="pt-config" set:html={JSON.stringify(clientConfig)} />
+  {clientConfig && <script type="application/json" id="pt-config" set:html={JSON.stringify(clientConfig)} />}
 </BaseLayout>
 
 <style>
@@ -382,163 +445,166 @@ const clientConfig = {
     notes?: Array<{ version: string; date: string; title: string; items: string[] }>;
   }
 
-  const cfg: PlaytestConfig = JSON.parse(document.getElementById("pt-config")?.textContent ?? "{}");
-  const ua = navigator.userAgent;
-  const navWithUad = navigator as Navigator & { userAgentData?: { platform?: string } };
-  const plat = navWithUad.userAgentData?.platform || navigator.platform || "";
-  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-  const os = isMobile
-    ? "mobile"
-    : /Win/i.test(plat + ua)
-      ? "windows"
-      : /Mac/i.test(plat + ua)
-        ? "mac"
-        : /Linux|X11/i.test(plat + ua)
-          ? "linux"
-          : "other";
-  const detected: "windows" | "linux" | null = os === "windows" || os === "linux" ? os : null;
+  const cfgEl = document.getElementById("pt-config");
+  if (cfgEl?.textContent) {
+    const cfg: PlaytestConfig = JSON.parse(cfgEl.textContent);
+    const ua = navigator.userAgent;
+    const navWithUad = navigator as Navigator & { userAgentData?: { platform?: string } };
+    const plat = navWithUad.userAgentData?.platform || navigator.platform || "";
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const os = isMobile
+      ? "mobile"
+      : /Win/i.test(plat + ua)
+        ? "windows"
+        : /Mac/i.test(plat + ua)
+          ? "mac"
+          : /Linux|X11/i.test(plat + ua)
+            ? "linux"
+            : "other";
+    const detected: "windows" | "linux" | null = os === "windows" || os === "linux" ? os : null;
 
-  const fmtSize = (n: number) =>
-    n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} KB`;
-  const fmtDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    const fmtSize = (n: number) =>
+      n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} KB`;
+    const fmtDate = (iso: string) =>
+      new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-  const osNote = document.querySelector<HTMLElement>("[data-os-note]");
-  if (osNote) {
-    if (os === "mac") {
-      osNote.hidden = false;
-      osNote.textContent = `${cfg.title} runs on Windows and Linux; there is no Mac version yet.`;
-    } else if (isMobile) {
-      osNote.hidden = false;
-      osNote.textContent = `${cfg.title} is a PC game — open this page on a Windows or Linux computer to download it.`;
-    }
-  }
-
-  const setPicked = (osKey: "windows" | "linux") => {
-    const other: "windows" | "linux" = osKey === "windows" ? "linux" : "windows";
-    const card = document.querySelector<HTMLElement>(`[data-os="${osKey}"]`);
-    const otherCard = document.querySelector<HTMLElement>(`[data-os="${other}"]`);
-    const grid = document.querySelector<HTMLElement>("[data-platforms]");
-    if (card && grid) {
-      card.classList.remove("border-zinc-200");
-      card.classList.add("border-2", "border-[#1e2148]", "shadow-soft-lg");
-      grid.prepend(card);
-    }
-    const badge = document.querySelector<HTMLElement>(`[data-badge="${osKey}"]`);
-    if (badge) {
-      badge.className = "rounded-full bg-[#1e2148] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--pt-accent)]";
-      badge.textContent = osKey === "windows" ? "Detected · Win 10/11" : "Detected · 64-bit";
+    const osNote = document.querySelector<HTMLElement>("[data-os-note]");
+    if (osNote) {
+      if (os === "mac") {
+        osNote.hidden = false;
+        osNote.textContent = `${cfg.title} runs on Windows and Linux; there is no Mac version yet.`;
+      } else if (isMobile) {
+        osNote.hidden = false;
+        osNote.textContent = `${cfg.title} is a PC game — open this page on a Windows or Linux computer to download it.`;
+      }
     }
 
-    const btn = card?.querySelector<HTMLAnchorElement>(`[data-file="${osKey}"]`);
-    const otherBtn = otherCard?.querySelector<HTMLAnchorElement>(`[data-file="${other}"]`);
-    if (btn) {
-      btn.className =
-        "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[var(--pt-accent)] px-5 py-3 text-sm font-extrabold text-[#1e2148] shadow-sm transition hover:brightness-105";
-    }
-    if (otherBtn) {
-      otherBtn.className =
-        "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]";
-    }
+    const setPicked = (osKey: "windows" | "linux") => {
+      const other: "windows" | "linux" = osKey === "windows" ? "linux" : "windows";
+      const card = document.querySelector<HTMLElement>(`[data-os="${osKey}"]`);
+      const otherCard = document.querySelector<HTMLElement>(`[data-os="${other}"]`);
+      const grid = document.querySelector<HTMLElement>("[data-platforms]");
+      if (card && grid) {
+        card.classList.remove("border-zinc-200");
+        card.classList.add("border-2", "border-[#1e2148]", "shadow-soft-lg");
+        grid.prepend(card);
+      }
+      const badge = document.querySelector<HTMLElement>(`[data-badge="${osKey}"]`);
+      if (badge) {
+        badge.className = "rounded-full bg-[#1e2148] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--pt-accent)]";
+        badge.textContent = osKey === "windows" ? "Detected · Win 10/11" : "Detected · 64-bit";
+      }
 
-    const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
-    const heroPriLbl = document.querySelector<HTMLElement>("[data-hero-primary-label]");
-    const heroSec = document.querySelector<HTMLAnchorElement>("[data-hero-secondary]");
-    const heroSecLbl = document.querySelector<HTMLElement>("[data-hero-secondary-label]");
-    if (osKey === "linux" && heroPri && heroPriLbl && heroSec && heroSecLbl) {
-      heroPri.href = `${cfg.downloadBase}${cfg.linuxFile}`;
-      heroPri.download = cfg.linuxFile;
-      heroPriLbl.textContent = "Download for Linux";
-      heroSec.href = `${cfg.downloadBase}${cfg.windowsFile}`;
-      heroSec.download = cfg.windowsFile;
-      heroSecLbl.textContent = "Windows (64-bit)";
-    }
-  };
+      const btn = card?.querySelector<HTMLAnchorElement>(`[data-file="${osKey}"]`);
+      const otherBtn = otherCard?.querySelector<HTMLAnchorElement>(`[data-file="${other}"]`);
+      if (btn) {
+        btn.className =
+          "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[var(--pt-accent)] px-5 py-3 text-sm font-extrabold text-[#1e2148] shadow-sm transition hover:brightness-105";
+      }
+      if (otherBtn) {
+        otherBtn.className =
+          "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#1e2148] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#2b2f6b]";
+      }
 
-  setPicked(detected ?? "windows");
+      const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
+      const heroPriLbl = document.querySelector<HTMLElement>("[data-hero-primary-label]");
+      const heroSec = document.querySelector<HTMLAnchorElement>("[data-hero-secondary]");
+      const heroSecLbl = document.querySelector<HTMLElement>("[data-hero-secondary-label]");
+      if (osKey === "linux" && heroPri && heroPriLbl && heroSec && heroSecLbl) {
+        heroPri.href = `${cfg.downloadBase}${cfg.linuxFile}`;
+        heroPri.download = cfg.linuxFile;
+        heroPriLbl.textContent = "Download for Linux";
+        heroSec.href = `${cfg.downloadBase}${cfg.windowsFile}`;
+        heroSec.download = cfg.windowsFile;
+        heroSecLbl.textContent = "Windows (64-bit)";
+      }
+    };
 
-  if (cfg.downloadBase) {
-    fetch(`${cfg.downloadBase}latest.json`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-      .then((rel: LatestRelease) => {
-        const primaryOs: "windows" | "linux" = detected ?? "windows";
-        const secondaryOs: "windows" | "linux" = primaryOs === "windows" ? "linux" : "windows";
-        const heroVer = document.querySelector<HTMLElement>("[data-hero-version]");
-        if (heroVer && rel.version) {
-          heroVer.textContent = `v${rel.version}`;
-          heroVer.hidden = false;
-        }
-        const relLine = document.querySelector<HTMLElement>("[data-release-line]");
-        if (relLine && rel.version && rel.published) {
-          relLine.textContent = `Version ${rel.version}, ${fmtDate(rel.published)}. One small file installs ${cfg.title}, keeps playtest builds up to date automatically, and never touches your saves.`;
-        }
+    setPicked(detected ?? "windows");
 
-        for (const p of ["windows", "linux"] as const) {
-          const info = rel.launcher?.[p];
-          if (!info) continue;
-          const url = `${cfg.downloadBase}${info.file}?v=${info.sha256.slice(0, 10)}`;
-          const a = document.querySelector<HTMLAnchorElement>(`[data-file="${p}"]`);
-          if (a) {
-            a.href = url;
-            a.download = info.file;
+    if (cfg.downloadBase) {
+      fetch(`${cfg.downloadBase}latest.json`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+        .then((rel: LatestRelease) => {
+          const primaryOs: "windows" | "linux" = detected ?? "windows";
+          const secondaryOs: "windows" | "linux" = primaryOs === "windows" ? "linux" : "windows";
+          const heroVer = document.querySelector<HTMLElement>("[data-hero-version]");
+          if (heroVer && rel.version) {
+            heroVer.textContent = `v${rel.version}`;
+            heroVer.hidden = false;
           }
-          const sz = document.querySelector<HTMLElement>(`[data-size="${p}"]`);
-          if (sz) {
-            sz.textContent = fmtSize(info.size);
-            sz.hidden = false;
+          const relLine = document.querySelector<HTMLElement>("[data-release-line]");
+          if (relLine && rel.version && rel.published) {
+            relLine.textContent = `Version ${rel.version}, ${fmtDate(rel.published)}. One small file installs ${cfg.title}, keeps playtest builds up to date automatically, and never touches your saves.`;
           }
-          const sum = document.querySelector<HTMLElement>(`[data-sum="${p}"]`);
-          if (sum) {
-            sum.textContent = `SHA-256 ${info.sha256}`;
-            sum.hidden = false;
-          }
-          const gInfo = rel.game?.[p];
-          const gSz = document.querySelector<HTMLElement>(`[data-game-size="${p}"]`);
-          if (gInfo && gSz) gSz.textContent = ` (about ${fmtSize(gInfo.downloadBytes)} download)`;
-        }
 
-        const priInfo = rel.launcher?.[primaryOs];
-        const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
-        const heroPriMeta = document.querySelector<HTMLElement>("[data-hero-primary-meta]");
-        if (priInfo && heroPri && heroPriMeta) {
-          heroPri.href = `${cfg.downloadBase}${priInfo.file}?v=${priInfo.sha256.slice(0, 10)}`;
-          heroPri.download = priInfo.file;
-          heroPriMeta.textContent = `${fmtSize(priInfo.size)} · v${rel.version}`;
-        }
-        const secInfo = rel.launcher?.[secondaryOs];
-        const heroSec = document.querySelector<HTMLAnchorElement>("[data-hero-secondary]");
-        const heroSecMeta = document.querySelector<HTMLElement>("[data-hero-secondary-meta]");
-        if (secInfo && heroSec && heroSecMeta) {
-          heroSec.href = `${cfg.downloadBase}${secInfo.file}?v=${secInfo.sha256.slice(0, 10)}`;
-          heroSec.download = secInfo.file;
-          heroSecMeta.textContent = fmtSize(secInfo.size);
-          heroSecMeta.hidden = false;
-        }
-
-        const topNote = rel.notes?.[0];
-        const notesBox = document.querySelector<HTMLElement>("[data-notes]");
-        if (topNote && notesBox) {
-          const vEl = notesBox.querySelector<HTMLElement>("[data-notes-ver]");
-          const tEl = notesBox.querySelector<HTMLElement>("[data-notes-title]");
-          const dEl = notesBox.querySelector<HTMLElement>("[data-notes-date]");
-          const lEl = notesBox.querySelector<HTMLElement>("[data-notes-list]");
-          if (vEl) vEl.textContent = `v${topNote.version}`;
-          if (tEl) tEl.textContent = topNote.title;
-          if (dEl) dEl.textContent = topNote.date;
-          if (lEl) {
-            lEl.innerHTML = "";
-            for (const item of topNote.items) {
-              const li = document.createElement("li");
-              li.textContent = item;
-              lEl.appendChild(li);
+          for (const p of ["windows", "linux"] as const) {
+            const info = rel.launcher?.[p];
+            if (!info) continue;
+            const url = `${cfg.downloadBase}${info.file}?v=${info.sha256.slice(0, 10)}`;
+            const a = document.querySelector<HTMLAnchorElement>(`[data-file="${p}"]`);
+            if (a) {
+              a.href = url;
+              a.download = info.file;
             }
+            const sz = document.querySelector<HTMLElement>(`[data-size="${p}"]`);
+            if (sz) {
+              sz.textContent = fmtSize(info.size);
+              sz.hidden = false;
+            }
+            const sum = document.querySelector<HTMLElement>(`[data-sum="${p}"]`);
+            if (sum) {
+              sum.textContent = `SHA-256 ${info.sha256}`;
+              sum.hidden = false;
+            }
+            const gInfo = rel.game?.[p];
+            const gSz = document.querySelector<HTMLElement>(`[data-game-size="${p}"]`);
+            if (gInfo && gSz) gSz.textContent = ` (about ${fmtSize(gInfo.downloadBytes)} download)`;
           }
-          notesBox.hidden = false;
-        }
-      })
-      .catch(() => {
-        // Static CDN download links remain wired even if latest.json fails.
-      });
+
+          const priInfo = rel.launcher?.[primaryOs];
+          const heroPri = document.querySelector<HTMLAnchorElement>("[data-hero-primary]");
+          const heroPriMeta = document.querySelector<HTMLElement>("[data-hero-primary-meta]");
+          if (priInfo && heroPri && heroPriMeta) {
+            heroPri.href = `${cfg.downloadBase}${priInfo.file}?v=${priInfo.sha256.slice(0, 10)}`;
+            heroPri.download = priInfo.file;
+            heroPriMeta.textContent = `${fmtSize(priInfo.size)} · v${rel.version}`;
+          }
+          const secInfo = rel.launcher?.[secondaryOs];
+          const heroSec = document.querySelector<HTMLAnchorElement>("[data-hero-secondary]");
+          const heroSecMeta = document.querySelector<HTMLElement>("[data-hero-secondary-meta]");
+          if (secInfo && heroSec && heroSecMeta) {
+            heroSec.href = `${cfg.downloadBase}${secInfo.file}?v=${secInfo.sha256.slice(0, 10)}`;
+            heroSec.download = secInfo.file;
+            heroSecMeta.textContent = fmtSize(secInfo.size);
+            heroSecMeta.hidden = false;
+          }
+
+          const topNote = rel.notes?.[0];
+          const notesBox = document.querySelector<HTMLElement>("[data-notes]");
+          if (topNote && notesBox) {
+            const vEl = notesBox.querySelector<HTMLElement>("[data-notes-ver]");
+            const tEl = notesBox.querySelector<HTMLElement>("[data-notes-title]");
+            const dEl = notesBox.querySelector<HTMLElement>("[data-notes-date]");
+            const lEl = notesBox.querySelector<HTMLElement>("[data-notes-list]");
+            if (vEl) vEl.textContent = `v${topNote.version}`;
+            if (tEl) tEl.textContent = topNote.title;
+            if (dEl) dEl.textContent = topNote.date;
+            if (lEl) {
+              lEl.innerHTML = "";
+              for (const item of topNote.items) {
+                const li = document.createElement("li");
+                li.textContent = item;
+                lEl.appendChild(li);
+              }
+            }
+            notesBox.hidden = false;
+          }
+        })
+        .catch(() => {
+          // Static CDN download links remain wired even if latest.json fails.
+        });
+    }
   }
 
   const lb = document.querySelector<HTMLDialogElement>("[data-lightbox]");

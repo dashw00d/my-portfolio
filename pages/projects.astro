@@ -2,7 +2,10 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Contact from "../components/Contact";
 import CustomBuildCta from "../components/CustomBuildCta";
+import { isComingSoon, listedPlaytests } from "../lib/playtests";
 import { SITE_URL } from "../lib/site";
+
+const hasLivePlaytests = listedPlaytests.some((p) => !isComingSoon(p));
 
 const liveProjects = [
   {
@@ -220,12 +223,16 @@ const jsonLd = {
           />
           <div class="relative bg-gradient-to-r from-[#16193b]/95 via-[#16193b]/80 to-transparent p-8 md:p-12">
             <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#ffc83d]">Indie Games · Windows &amp; Linux</p>
-            <h2 id="playable-games-heading" class="mt-3 max-w-xl text-3xl font-black md:text-4xl">Play Borderfell &amp; Scrumble</h2>
+            <h2 id="playable-games-heading" class="mt-3 max-w-xl text-3xl font-black md:text-4xl">
+              {hasLivePlaytests ? "Play Borderfell & Scrumble" : "Borderfell & Scrumble"}
+            </h2>
             <p class="mt-3 max-w-xl text-base leading-relaxed text-[#dde2ff]">
-              Playable indie games with auto-updating launchers — install one and switch to the others straight from inside.
+              {hasLivePlaytests
+                ? "Playable indie games with auto-updating launchers — install one and switch to the others straight from inside."
+                : "Play Borderfell now on Windows and Linux with an auto-updating launcher, and preview Scrumble ahead of its upcoming playtest."}
             </p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#ffc83d]">
-              Browse playable games <span aria-hidden="true" class="transition group-hover:translate-x-1">→</span>
+              {hasLivePlaytests ? "Browse playable games" : "Browse games"} <span aria-hidden="true" class="transition group-hover:translate-x-1">→</span>
             </span>
           </div>
         </a>

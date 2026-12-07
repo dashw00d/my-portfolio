@@ -1,12 +1,17 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { AV1_TYPE, H264_TYPE, games, media } from "../../lib/games";
-import { listedPlaytests } from "../../lib/playtests";
+import { isComingSoon, listedPlaytests } from "../../lib/playtests";
 import { SITE_URL } from "../../lib/site";
 
-const title = "Games | Playable Indie Games by Ryan Stefan";
-const description =
-  "Download and play Borderfell and Scrumble on Windows and Linux. Auto-updating launchers — install one game and switch to the others from inside.";
+const hasLivePlaytests = listedPlaytests.some((p) => !isComingSoon(p));
+
+const title = hasLivePlaytests
+  ? "Games | Playable Indie Games by Ryan Stefan"
+  : "Games | Indie Games by Ryan Stefan";
+const description = hasLivePlaytests
+  ? "Download and play Borderfell and Scrumble on Windows and Linux. Auto-updating launchers — install one game and switch to the others from inside."
+  : "Play Borderfell now on Windows and Linux, and preview upcoming indie games including Scrumble and A Most Unfortunate Dynasty.";
 
 const dynasty = games.find((g) => g.slug === "dynasty");
 const dynastyMedia = dynasty ? media(dynasty.slug) : null;
@@ -53,7 +58,9 @@ const jsonLd = {
   title={title}
   description={description}
   path="/games/"
-  keywords="indie games, Borderfell, Scrumble, Windows, Linux, free playtest, co-op roguelike, strategy survival, Ryan Stefan"
+  keywords={hasLivePlaytests
+    ? "indie games, Borderfell, Scrumble, Windows, Linux, free playtest, co-op roguelike, strategy survival, Ryan Stefan"
+    : "indie games, Borderfell, Scrumble, coming soon, Windows, Linux, co-op roguelike, strategy survival, Ryan Stefan"}
   ogImage={`${SITE_URL}/games/play/scrumble/og.jpg`}
   jsonLd={jsonLd}
 >
@@ -71,10 +78,12 @@ const jsonLd = {
             Indie Games · Windows &amp; Linux
           </p>
           <h1 id="games-heading" class="mt-4 text-4xl font-black tracking-tight text-brand-950 md:text-6xl">
-            Playable games
+            {hasLivePlaytests ? "Playable games" : "Indie games"}
           </h1>
           <p class="mt-4 text-base leading-relaxed text-zinc-600 md:text-lg">
-            Download an auto-updating launcher for Windows or Linux — install one game and switch to the others straight from inside.
+            {hasLivePlaytests
+              ? "Download an auto-updating launcher for Windows or Linux — install one game and switch to the others straight from inside."
+              : "Play Borderfell now on Windows or Linux with an auto-updating launcher, or preview what's coming next."}
           </p>
         </div>
 
@@ -138,78 +147,95 @@ const jsonLd = {
           </article>
 
           <!-- Listed playtests (Scrumble, etc.) -->
-          {listedPlaytests.map((p) => (
-            <article class="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg">
-              <a
-                href={`/games/${p.slug}/`}
-                class="relative block aspect-[16/9] w-full overflow-hidden bg-[#1e2148]"
-              >
-                <img
-                  src={`/games/play/${p.slug}/${p.hero}`}
-                  alt={`${p.title} painted alpine landscape`}
-                  class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#181b3e]/90 via-[#181b3e]/15 to-transparent"></div>
-                <span
-                  class="absolute right-4 top-4 rounded-full bg-[#1e2148]/90 px-3 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur-sm"
-                  style={`color:${p.accent}; border: 1px solid color-mix(in srgb, ${p.accent} 45%, transparent);`}
+          {listedPlaytests.map((p) => {
+            const comingSoon = isComingSoon(p);
+            return (
+              <article class="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg">
+                <a
+                  href={`/games/${p.slug}/`}
+                  class="relative block aspect-[16/9] w-full overflow-hidden bg-[#1e2148]"
                 >
-                  Free Playtest
-                </span>
-                {p.logo ? (
                   <img
-                    src={`/games/play/${p.slug}/${p.logo}`}
-                    alt={p.title}
-                    class="absolute bottom-3 left-5 h-16 w-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)] sm:h-[4.5rem]"
+                    src={`/games/play/${p.slug}/${p.hero}`}
+                    alt={`${p.title} painted alpine landscape`}
+                    class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                   />
-                ) : (
-                  <span class="absolute bottom-4 left-5 text-3xl font-black text-white drop-shadow">
-                    {p.title}
-                  </span>
-                )}
-              </a>
-
-              <div class="flex flex-1 flex-col gap-4 p-6 sm:p-7">
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#2b2f6b]">
-                    {p.genre}
-                  </p>
-                  <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-brand-950">
-                    {p.title}
-                  </h2>
-                  <p class="mt-1 text-base font-semibold text-zinc-800">
-                    {p.tagline}
-                  </p>
-                </div>
-                <p class="text-sm leading-relaxed text-zinc-600">
-                  {p.blurb}
-                </p>
-                <ul class="flex flex-wrap gap-2 text-xs font-semibold text-zinc-700">
-                  {p.facts.slice(0, 3).map((fact, idx) => (
-                    <li
-                      class={
-                        idx === 0
-                          ? "rounded-full bg-[#eef0fb] px-3 py-1 text-[#1e2148] ring-1 ring-[#c9cef0]"
-                          : "rounded-full bg-zinc-100 px-3 py-1"
-                      }
-                    >
-                      {fact}
-                    </li>
-                  ))}
-                </ul>
-                <div class="mt-auto flex items-center justify-between gap-4 border-t border-zinc-100 pt-5">
-                  <span class="font-mono text-xs text-zinc-500">/games/{p.slug}/</span>
-                  <a
-                    href={`/games/${p.slug}/`}
-                    style={`background:${p.accent};`}
-                    class="inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold text-[#1e2148] shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e2148] focus-visible:ring-offset-2"
+                  <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#181b3e]/90 via-[#181b3e]/15 to-transparent"></div>
+                  <span
+                    class="absolute right-4 top-4 rounded-full bg-[#1e2148]/90 px-3 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur-sm"
+                    style={`color:${p.accent}; border: 1px solid color-mix(in srgb, ${p.accent} 45%, transparent);`}
                   >
-                    Get {p.title} <span aria-hidden="true">→</span>
-                  </a>
+                    {comingSoon ? "Coming Soon" : "Free Playtest"}
+                  </span>
+                  {p.logo ? (
+                    <img
+                      src={`/games/play/${p.slug}/${p.logo}`}
+                      alt={p.title}
+                      class="absolute bottom-3 left-5 h-16 w-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)] sm:h-[4.5rem]"
+                    />
+                  ) : (
+                    <span class="absolute bottom-4 left-5 text-3xl font-black text-white drop-shadow">
+                      {p.title}
+                    </span>
+                  )}
+                </a>
+
+                <div class="flex flex-1 flex-col gap-4 p-6 sm:p-7">
+                  <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#2b2f6b]">
+                      {p.genre}
+                    </p>
+                    <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-brand-950">
+                      {p.title}
+                    </h2>
+                    <p class="mt-1 text-base font-semibold text-zinc-800">
+                      {p.tagline}
+                    </p>
+                  </div>
+                  <p class="text-sm leading-relaxed text-zinc-600">
+                    {p.blurb}
+                  </p>
+                  <ul class="flex flex-wrap gap-2 text-xs font-semibold text-zinc-700">
+                    {p.facts.slice(0, 3).map((fact, idx) => (
+                      <li
+                        class={
+                          idx === 0
+                            ? "rounded-full bg-[#eef0fb] px-3 py-1 text-[#1e2148] ring-1 ring-[#c9cef0]"
+                            : "rounded-full bg-zinc-100 px-3 py-1"
+                        }
+                      >
+                        {fact}
+                      </li>
+                    ))}
+                  </ul>
+                  <div class="mt-auto flex items-center justify-between gap-4 border-t border-zinc-100 pt-5">
+                    {comingSoon ? (
+                      <>
+                        <span class="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500">Coming soon</span>
+                        <a
+                          href={`/games/${p.slug}/`}
+                          class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-100 px-5 py-2.5 text-sm font-bold text-zinc-800 transition hover:bg-zinc-200/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e2148] focus-visible:ring-offset-2"
+                        >
+                          Preview {p.title} <span aria-hidden="true">→</span>
+                        </a>
+                      </>
+                    ) : (
+                      <>
+                        <span class="font-mono text-xs text-zinc-500">/games/{p.slug}/</span>
+                        <a
+                          href={`/games/${p.slug}/`}
+                          style={`background:${p.accent};`}
+                          class="inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold text-[#1e2148] shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e2148] focus-visible:ring-offset-2"
+                        >
+                          Get {p.title} <span aria-hidden="true">→</span>
+                        </a>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

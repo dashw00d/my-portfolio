@@ -1,7 +1,11 @@
+export type PlaytestStatus = "live" | "coming-soon";
+
 export interface Playtest {
   schema: number;
   slug: string;
   title: string;
+  status?: PlaytestStatus;
+  comingSoonNote?: string;
   tagline: string;
   blurb: string;
   genre: string;
@@ -13,11 +17,14 @@ export interface Playtest {
   og: string;
   shots: string[];
   listed: boolean;
-  downloadBase: string;
-  windowsFile: string;
-  linuxFile: string;
+  downloadBase?: string;
+  windowsFile?: string;
+  linuxFile?: string;
   linuxBin?: string;
 }
+
+export const isComingSoon = (item: Playtest): boolean =>
+  item.status === "coming-soon" || !item.downloadBase;
 
 const modules = import.meta.glob<{ default?: Playtest } & Partial<Playtest>>(
   "../data/playtests/*.json",
