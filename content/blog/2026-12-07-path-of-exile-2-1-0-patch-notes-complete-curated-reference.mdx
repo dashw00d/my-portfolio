@@ -1,0 +1,1808 @@
+---
+title: "Path of Exile 2 (1.0) Patch Notes: Complete Curated Reference"
+date: "2026-12-07"
+excerpt: "Complete cross-referenced Path of Exile 2 1.0 guide: Acts 5-6, Duelist & Shadow, Conquerors of Wraeclast, Ascendancies, Passives, Gems, Items, and QoL."
+tags: ["Path of Exile 2", "Patch Notes", "PoE2 1.0", "Gaming", "ARPG"]
+author: "Ryan Dashwood"
+---
+
+> **Status & Provenance (December 7, 2026 Morning PST):** Grinding Gear Games' official English Version 1.0.0 forum post on [pathofexile.com/forum/view-forum/2212](https://www.pathofexile.com/forum/view-forum/2212) is pending release later today ahead of the **December 11, 2026 (11:00 AM PST / 7:00 PM UTC)** full launch. This curated reference cross-references the pre-release Chinese client draft ([PoE2DB US](https://poe2db.tw/us/Version_1.0.0), [PoE2DB CN](https://poe2db.tw/cn/Version_1.0.0), and the [GitHub English terminology translation](https://github.com/jackietieu/path-of-exile-2-1.0-patch-notes-en)) with confirmed official [Maxroll](https://maxroll.gg/poe2/news/everything-new-in-path-of-exile-2-1-0) and ExileCon 2026 reveals. Where back-translated names differ across sources, PoE2DB US names lead and GitHub EN (`GH:`) or Chinese draft aliases appear inline.
+
+## Table of Contents
+
+- [Executive Summary and Meta-Defining Shifts](#executive-summary-and-meta-defining-shifts)
+- [Confirmed 1.0 Reveals, Teasers, and Hidden ExileCon Changes](#confirmed-10-reveals-teasers-and-hidden-exilecon-changes)
+  - [Campaign Completion (Acts 5 & 6) and Classes (Duelist, Shadow)](#campaign-completion-acts-5--6-and-classes-duelist-shadow)
+  - [Conquerors of Wraeclast and Endgame](#conquerors-of-wraeclast-and-endgame)
+  - [Quality of Life](#quality-of-life)
+  - [Native Apple Silicon Mac Client](#native-apple-silicon-mac-client)
+  - [Hidden ExileCon 2026 System Shifts](#hidden-exilecon-2026-system-shifts)
+- [Full Six-Act Campaign](#full-six-act-campaign)
+- [New Content and Features](#new-content-and-features)
+  - [New Classes and Ascendancies](#new-classes-and-ascendancies)
+  - [New Weapon Types](#new-weapon-types)
+  - [New Active and Spirit Skills (51 Listed)](#new-active-and-spirit-skills-51-listed)
+  - [New Support Gems (80 Listed)](#new-support-gems-80-listed)
+  - [New Unique Items and Base Types](#new-unique-items-and-base-types)
+  - [Platform, Account, and Client Additions](#platform-account-and-client-additions)
+- [The Conquerors of Wraeclast League](#the-conquerors-of-wraeclast-league)
+  - [Story and Army Play](#story-and-army-play)
+  - [Castles, Crafting, and Commanders](#castles-crafting-and-commanders)
+  - [Challenges and League Versions](#challenges-and-league-versions)
+- [Endgame Changes](#endgame-changes)
+  - [Atlas Progression and League Content](#atlas-progression-and-league-content)
+  - [Boss Fragments and Failable Maps](#boss-fragments-and-failable-maps)
+  - [Doryani's Atlas Options](#doryanis-atlas-options)
+  - [Spirit-Releasing Atlas Passives](#spirit-releasing-atlas-passives)
+- [League Content Changes](#league-content-changes)
+- [General Changes and Improvements](#general-changes-and-improvements)
+  - [Quests, Crafting, and Gems](#quests-crafting-and-gems)
+  - [Login](#login)
+  - [Graphics and Audio](#graphics-and-audio)
+  - [Wording](#wording)
+- [Player Changes](#player-changes)
+  - [Defenses and Damage Taken](#defenses-and-damage-taken)
+  - [Corrupted Blood](#corrupted-blood)
+  - [Critical Strikes](#critical-strikes)
+  - [Ailments](#ailments)
+  - [Charms, Minions, and Combo](#charms-minions-and-combo)
+  - [Dual Wielding](#dual-wielding)
+  - [Movement and Animation-Driven Movement](#movement-and-animation-driven-movement)
+- [Ascendancy Changes](#ascendancy-changes)
+  - [Infiltrator (Shadow) [Official Reveal]](#infiltrator-shadow-official-reveal)
+  - [Oracle](#oracle)
+  - [Tactician](#tactician)
+  - [Witchhunter](#witchhunter)
+  - [Blood Mage](#blood-mage)
+  - [Infernalist](#infernalist)
+  - [Acolyte of Chayula](#acolyte-of-chayula)
+  - [Gemling Legionnaire: Advanced Thaumaturgy Quality Updates](#gemling-legionnaire-advanced-thaumaturgy-quality-updates)
+- [Passive Skill Tree Changes](#passive-skill-tree-changes)
+  - [Headline Structural Shifts](#headline-structural-shifts)
+  - [Tree Reset and New Keystones](#tree-reset-and-new-keystones)
+  - [New Passive Clusters by Class Area](#new-passive-clusters-by-class-area)
+  - [Flask Passives](#flask-passives)
+  - [Critical Strike, Accuracy, and Ailment Overhaul](#critical-strike-accuracy-and-ailment-overhaul)
+  - [Charges and "Recently" Conditions](#charges-and-recently-conditions)
+  - [Speed and Offense Notables](#speed-and-offense-notables)
+  - [Defenses, Companions, and Banners](#defenses-companions-and-banners)
+  - [Small Passives](#small-passives)
+- [Active Skill Changes](#active-skill-changes)
+  - [Crossbow, Grenade & Gunpowder Skills](#crossbow-grenade--gunpowder-skills)
+  - [Bow & Projectile Skills](#bow--projectile-skills)
+  - [Melee, Mace & Slam Skills](#melee-mace--slam-skills)
+  - [Spear & Wind Skills](#spear--wind-skills)
+  - [Banners, Warcries, Totems & Ancestral Spirits](#banners-warcries-totems--ancestral-spirits)
+  - [Minion, Chaos & Poison Skills](#minion-chaos--poison-skills)
+  - [Elemental, Spell & Utility Skills](#elemental-spell--utility-skills)
+- [Support Gem Changes](#support-gem-changes)
+  - [General Support Mechanics](#general-support-mechanics)
+  - [Triggered Skills & Explosions](#triggered-skills--explosions)
+  - [Damage & Multipliers](#damage--multipliers)
+  - [Elemental, Exposure & Conversion](#elemental-exposure--conversion)
+  - [Ailments & Damage over Time](#ailments--damage-over-time)
+  - [Armour Break, Stun & Endurance](#armour-break-stun--endurance)
+  - [Removed, Restored & Converted Support Gems](#removed-restored--converted-support-gems)
+  - [Attacks, Melee & Crossbow Supports](#attacks-melee--crossbow-supports)
+  - [Projectiles & Chaining Supports](#projectiles--chaining-supports)
+  - [Area, Ground & Hazard Supports](#area-ground--hazard-supports)
+  - [Cooldowns, Costs & Speed Supports](#cooldowns-costs--speed-supports)
+  - [Minions, Totems, Banners & Remnant Supports](#minions-totems-banners--remnant-supports)
+  - [Defense, Resources & Utility Supports](#defense-resources--utility-supports)
+  - [Warcries, Lineage & Renamed Supports](#warcries-lineage--renamed-supports)
+- [Unique Item Changes](#unique-item-changes)
+  - [Weapons and Offhands](#weapons-and-offhands)
+  - [Armour, Belts, and Accessories](#armour-belts-and-accessories)
+  - [Jewels, Charms, and Flasks](#jewels-charms-and-flasks)
+- [Item, Weapon, and Base Type Changes](#item-weapon-and-base-type-changes)
+  - [General Item Notes](#general-item-notes)
+  - [Rune Changes](#rune-changes)
+  - [Spears](#spears)
+  - [One-Handed Maces](#one-handed-maces)
+  - [Two-Handed Maces](#two-handed-maces)
+  - [Quarterstaves](#quarterstaves)
+  - [Crossbows](#crossbows)
+  - [Base Type Level Requirements & Implicits](#base-type-level-requirements--implicits)
+  - [Item Modifier & Jewel Changes](#item-modifier--jewel-changes)
+- [Monster Changes](#monster-changes)
+- [Quest Changes](#quest-changes)
+- [User Interface Changes](#user-interface-changes)
+- [Microtransaction Changes](#microtransaction-changes)
+- [Bug Fixes](#bug-fixes)
+- [Draft Caveats and Translation Notes](#draft-caveats-and-translation-notes)
+  - [Tencent Chinese Client Draft Caveats](#tencent-chinese-client-draft-caveats)
+  - [Naming Resolutions (PoE2DB US Preferred, GitHub EN Alias Noted)](#naming-resolutions-poe2db-us-preferred-github-en-alias-noted)
+- [Source Directory and Official Tracking Channels](#source-directory-and-official-tracking-channels)
+  - [Leaked and Translated 1.0 Patch Notes](#leaked-and-translated-10-patch-notes)
+  - [Known and Confirmed 1.0 Changes and Teasers](#known-and-confirmed-10-changes-and-teasers)
+  - [Official Patch Notes Channels (Dec 7 PST)](#official-patch-notes-channels-dec-7-pst)
+  - [Additional Maxroll 1.0 Reveal Pages Consulted](#additional-maxroll-10-reveal-pages-consulted)
+
+## Executive Summary and Meta-Defining Shifts
+
+Badges: `[Official Reveal]` = GGG livestream, ExileCon 2026, or official announcements. `[CN Draft Leak]` = Version 1.0.0 notes from the Tencent client backend (mirrored on PoE2DB), translated to English. Numbers marked as leak may change in the final official English post. Names follow PoE2DB US where they differ from literal back-translations.
+
+| # | Shift | Detail | Source |
+|---|-------|--------|--------|
+| 1 | Acts 5 and 6 | Full six-act campaign, 24+ areas, 18 new Unique Bosses, 20+ elite Rare encounters | `[Official Reveal]` |
+| 2 | Duelist and Shadow | Two new classes (10 total), Swords and Daggers, Stealth, Traps, Knight/Master-at-Arms, Assassin/Infiltrator | `[Official Reveal]` |
+| 3 | Conquerors of Wraeclast league | Three factions, armies, 100+ castles, Warrick, first-ever Challenges | `[Official Reveal]` |
+| 4 | Atlas shrink | Atlas Passive Tree condensed from roughly 300+ nodes to about 70, direct travel to League Mechanic hubs | `[Official Reveal]` |
+| 5 | Commander automation | Commanders clear Waystone maps with troops, up to 3 Tablets per run | `[Official Reveal]` |
+| 6 | Crit chance off the tree | Generic critical strike chance stripped from the Passive Skill Tree; crit moves to weapons, gear, skills, Ascendancies | `[Official Reveal]` |
+| 7 | Jewel sockets in clusters | About 18 highway sockets become about 60 sockets behind Notable clusters | `[Official Reveal]` |
+| 8 | 6 Charm Slots | Maximum Charm Slots 3 to 6 | `[CN Draft Leak]` |
+| 9 | Corrupted Blood rework | Extra Life loss on damage, doubles Life loss, accumulates to half Maximum Life | `[CN Draft Leak]` |
+| 10 | Ailment retuning | Poison base 3s, no Chance to Poison from tree/jewels, Impale max stacks 60 to 20, Freeze/Pin multi-consume | `[CN Draft Leak]` |
+| 11 | Critical Weakness retune | +1% total Critical Hit Chance, 8s duration, 10 stacks max | `[CN Draft Leak]` |
+| 12 | Fractured reforging and Runeforging | Reforge unwanted mods into Fractured mods; new Runeforging currencies | `[Official Reveal]` |
+| 13 | Pinnacle Boss Atlas points | 6 to 3 Atlas Passive points per League Pinnacle Boss (Expedition excluded) | `[CN Draft Leak]` |
+| 14 | Quality of Life | Death Recap, Active Pause, controller hotswapping, dual-account couch co-op, partial stack trading | `[Official Reveal]` |
+| 15 | Native Mac client and performance | Apple Silicon client with cross-play, roughly 25% CPU uplift, lower memory use | `[Official Reveal]` |
+
+## Confirmed 1.0 Reveals, Teasers, and Hidden ExileCon Changes
+
+Launch date: December 11, 2026, 11:00 AM PST (7:00 PM UTC) on PC (Standalone, Steam, Epic), Mac, PlayStation 5, and Xbox Series X/S, with realm downtime starting 12 hours prior. Official English patch notes were targeted for December 7, 2026 PST and were not yet live when this was compiled. Forbidden Rites 0.5.5 shipped no balance changes, so the last real balance pass was 0.5 (May 29, 2026), and sweeping meta changes are expected.
+
+### Campaign Completion (Acts 5 & 6) and Classes (Duelist, Shadow)
+
+- Act 5 returns players to Oriath with the goal of opening a large gate so the Wraeclast army can storm the city; the Twilight Order and the Beast are the final threats. `[Official Reveal]`
+- Acts 5 and 6 contain 24 areas, from twisted slums to rich estates, 18 new Bosses with multiple phases, and 20+ Rare encounters that could nearly be full Boss fights. `[Official Reveal]`
+- Act 5 and 6 will have mechanics that show you where to go, so repeat playthroughs are faster. Champion Rare monsters are part of the campaign and might be added to the endgame. `[Official Reveal]`
+- Duelist (Strength/Dexterity): Swords, rapid slashes, bleeds, lightning fits the fast pace. Ascendancies: Knight and Master-at-Arms (the CN back-translation reads "Weapon Master"; Master-at-Arms is the ExileCon name). `[Official Reveal]`
+  - Knight Ascendancy Notable recruits a Squire who equips regular items and any melee weapon. The Squire counts as a minion. The team might add naming the Squire.
+  - Another Ascendancy Notable summons an ethereal Chariot that collides with the first monster hit and drops a Warbanner of choice at the impact area.
+  - A Duelist shield skill was attempted but did not work out. Duelist inspiration partly came from the Count Geonor boss.
+- Shadow (Dexterity/Intelligence): Daggers, Traps, rapid mobility, blade retrieval, shares the Monk start on the Passive Skill Tree. Ascendancies: Assassin and Infiltrator. `[Official Reveal]`
+  - Impale enemies with blade skills, then rip out the blades for new effects. Blade Vortex pulls in nearby blades and spins them around you. Returning skills include Ethereal Knives. 8 new Trap skills are built for combos (for example Gas Trap, Concussive Trap to spread the cloud, Fire Trap to detonate it).
+  - Stealth: a rapid dash (Shroud, dagger only, though other ways to enter Stealth exist) turns you into smoke. It has a cooldown that resets on every kill. Monsters outside a certain range cannot see you. Bigger monsters have a larger detection radius; stepping into the red cone breaks Stealth. Entering Stealth resets your Trap cooldowns, and cooldowns freeze while in Stealth. The on-screen shadow effect may still change. Backstab-style directional combat was scrapped.
+  - A new detonate skill detonates your Traps on demand.
+  - Infiltrator Ascendancy nodes revealed (December 3 Maxroll preview): **Expert Planning**, **Stolen Sight**, **Perfect Crime** (`Scapegoat` Shade trigger), **Target: Maligaro's Workshop** (Spectral Impales + `Neurotoxin` crowd control), **Target: The Lord's Labyrinth** (`Dart Traps`), **Target: Cadigan's Forge** (Runic Ward scaling from body armour defences), and **Grand Heist** (`Maligaro's Perfection`, `Izaro's Prototype` trap-pulsing totem that triggers nearby Hazards without detonating them, or `Cadigan's Masterwork`). See the complete node table and mechanics under [Infiltrator (Shadow) [Official Reveal]](#infiltrator-shadow-official-reveal).
+  - A class takes 4 to 12 months to develop; Shadow was very fast.
+- Other 1.0 teases: 60+ new active Skills, 110+ new or reworked Uniques (70+ reworked, 40+ new in the core pool, for example Ashcaller / Ashwalker, Siegebreaker, Windripper), 200+ new base types, Support Gems now adapt to the supported Skill (no longer Spell or Attack specific; Living Lightning deals Spell or Attack damage instead of Minion damage), Chain no longer penalizes the first hit, Cold/Fire/Lightning Penetration merged into Elemental Penetration, Brutality adds extra Physical. Crossbow Ammo passively reloads, Summon Infernal Hound spawns three, Acolyte of Chayula is reworked with Darkness as a Passive Tree Keystone, Warrior tree area is buffed (Fissures, Ancestral Boosting, Totems), Withering Disintegration Keystone (PoE2DB US: Withering Collapse; Withered also raises Chaos Hit Damage taken, and you deal no Damage over Time). Trial of Ancestors and the Trial of the Sekhemas rework are not in 1.0. Steam achievements arrive at 1.0. All unscalable fixed attack times on Mace skills are gone. Bleed on monsters lasts 8s, some ailments are harder to apply but hit harder, and a new Necrotic Poison stacks infinitely. `[Official Reveal]`
+
+### Conquerors of Wraeclast and Endgame
+
+- Atlas shrink: the Atlas Passive Tree condenses from roughly 300+ nodes to about 70 more powerful nodes, most with multiple-choice options. Each special map (with a special icon) grants 1 Atlas Passive Point; Reactors, Towers and Fortress Bosses grant more. About 50 points are expected by the Pinnacle Boss when rushing. About 25+ new endgame maps. `[Official Reveal]`
+- League Mechanic Hubs: each league mechanic hub and questline location can be travelled/teleported to directly once unlocked, though locations stay fixed on the Atlas. The rate of new mechanic unlocks was reduced to avoid overwhelm. `[Official Reveal]`
+- Commander Waystone automation: unlock Athela, High Justicar or one of the other two Commanders late in the endgame. Idle reserve troops clear maps for you; loot is collected afterwards from a window. Commanders can queue multiple maps, send troops to clear towers faster to reveal fog of war, and take up to 3 Tablets that affect generated loot. `[Official Reveal]`
+- Factions: choose Karui, Ezomyte or Maraketh at the endgame start; the base visually grows from huts to a city, and more buildings produce troops faster for Gold. Warrick is found east of the starting area. You can switch factions at a cost (what happens to your castles is still balanced). Solo Self-Found players can still join a faction and attack castles. Castles of opposing factions next to each other fight constantly and lose troops. Conquering more castles raises difficulty, preventing a single faction dominating the Atlas. `[Official Reveal]`
+- Castle siege: locate an opposing castle, clear the area, siege it (very difficult). Win rewards: a personal Item Rarity buff while holding it, a smaller buff for your faction, special Maps (one merges monsters slain close together into stronger ones, another has a Vampire Wisp that empowers monsters for loot), mapping unlocked around held castles, and reset of lucrative maps when a castle is lost and retaken (hunting grounds have their own biome). Troops generate passively and from maps; battles supply enough Gold. `[Official Reveal]`
+- Campaign layer: rescue Warrick in Clearfell and free his men in camps; each unit has strengths and weaknesses (some resist arrows); starting a battle zooms the camera in with full character control; defeat soldiers, then the Commander who drops loot and a chest key; Supplies come from guarded large chests; some rescued soldiers can be recruited for Gold. 17 new points of interest are cited (Ogham Village has a Rare that unlocks new troop types); the official PoE2DB notes cite over 70. `[Official Reveal]`
+- Crafting: a new currency Forgemarks chosen modifiers; the Reforging Bench (Master Smith's Bench) turns each Forgemarked modifier into a new Fractured modifier. Fractured items cannot be Forgemarked further. Runeforging currencies steer outcomes (Bloodvial of Rithva forces a Rithva mod group). These currencies are tiered like Abyss currency, so there is no reason to hoard them. Fracturing Orbs reportedly require 4 splittable modifiers and Flux converts a single modifier. `[Official Reveal]` / `[CN Draft Leak]` for the last point.
+- Design: inspired by Total War and Heroes of Might and Magic, resource management was cut. Commanders suit players with limited time. New players are a focus without disappointing hardcore players. The team targets 1 million Steam players.
+
+### Quality of Life
+
+- Death Recap (Death Summary): button next to "Resurrect At Checkpoint"; shows time to kill, damage types taken, active buffs and debuffs, and which monster hits contributed. Killing blow, recent damage breakdown and mitigation stats are listed. `[Official Reveal]`
+- Active Pause: open menus, inspect items, check stats and hover buff and debuff tooltips while paused. `[Official Reveal]`
+- Controller Hotswapping: any controller input instantly swaps the UI to the controller layout; mouse works with all controller interfaces and Mouse and Keyboard shortcuts still work. `[Official Reveal]`
+- Dual-Account Couch Co-op: each player can use their own account, which was previously limited to one account (Jonathan was unsure at ExileCon whether it would make 1.0, and the later release article confirms it). `[Official Reveal]`
+- Partial Stack Trading: choose the quantity from a currency stack when trading with your couch partner. `[Official Reveal]`
+- Performance: roughly 25% CPU uplift and improved memory use, notable on consoles. `[Official Reveal]`
+
+### Native Apple Silicon Mac Client
+
+- New Mac-native client runs on any MacBook with an M1 Pro or better chip. Cross-play between PC, Mac and consoles. `[Official Reveal]`
+
+### Hidden ExileCon 2026 System Shifts
+
+- Generic critical strike chance is stripped from the Passive Skill Tree (mostly Dex, Int, Dex/Int clusters rearranged). Goal: prevent mandatory 100% crit. Crit comes from weapon bases (daggers have high base crit), gear, skills, supports, debuffs and Ascendancies; a reasonably invested character should reach about 60% crit chance. Jewels are not weaker for crit. `[Official Reveal]`
+- Jewel sockets move from about 18 highway sockets to about 60 sockets inside Notable clusters, sometimes connecting two clusters. 5-modifier jewels were a bug and are removed. `[Official Reveal]`
+- Atlas shrink (see above) with consolidated hub progression and commander automation (3 Tablets). Multichoice Atlas nodes remain. `[Official Reveal]`
+- 6-charm cap: up to 6 charm slots now (the CN notes confirm maximum 6, previously 3); charms will be revisited. Headhunter belt gains a new corruption enchantment preventing stealing the Shroud Walker buff (pool under scrutiny). `[Official Reveal]`
+- Fractured mod reforging and Runeforging currencies, with stricter Fracturing Orb split eligibility. `[CN Draft Leak]`
+- Removal of Volatile passive nodes, revised flask/mana cluster distributions and ailment interactions (Blind, Daze, Broken Armour, Impale, Corrupted Blood). Corrupted Blood described at ExileCon as cracks in your life pool where you take double damage, cleared by overhealing. Chaos damage over time applies Decay, and Blight can consume it for extra damage. `[Official Reveal]`
+- Other developer notes: single-player is designed first; life nodes will not be added to the tree; there may be a future recut for Support Gems; old classes (Sorceress Infusions most disliked) and old Uniques will be reworked later; third ascendancies for existing classes may be partly released; hidden ascendancies such as Abyssal Lich are planned; no major endgame difficulty increase for 1.0 (Waystone modifiers and fewer available deaths shape endgame progression).
+- Caveats: the CN notes are a pre-release internal localization snapshot, so numbers may differ in final English notes. New Uniques, Supports and skill gems are listed only by count. Proper nouns are provisional (examples: Weapon Master vs Master-at-Arms; Warrick on PoE2DB US vs Varik on GitHub EN vs Varek on Maxroll). Races: GuyThatDies won the PoE2 race (Tavakai in under 1 hour 52 minutes).
+
+## Full Six-Act Campaign
+
+- The full release adds Acts 5 and 6, bringing the story of Path of Exile 2 to its conclusion. Return to a catastrophe-ravaged Oriath, carve your way through, and put an end to the threat of the Twilight Order and the Beast once and for all.
+- Acts 5 and 6 contain over 24 different areas to explore, each with its own unique discoveries.
+- Face 18 new Unique Bosses and take on over 20 new Elite Rare monster encounters.
+
+## New Content and Features
+
+> **Naming note:** Names follow PoE2DB US (`poe2db.tw/us/Version_1.0.0`). Where the GitHub EN notes (`jackietieu/path-of-exile-2-1.0-patch-notes-en`) use a meaningfully different name, it appears in parentheses as "GH". The GitHub EN names are provisional back-translations of the Tencent CN notes. Skill and support groupings below are organised by name and theme for readability, not by official GGG tags.
+
+### New Classes and Ascendancies
+
+Two new playable classes arrive in 1.0: the **Duelist** and the **Shadow**. Each has two new Ascendancy classes.
+
+| Class | Ascendancies | Attributes | Notes |
+| --- | --- | --- | --- |
+| Duelist | Knight, Master-at-Arms (GH: Weaponmaster) | Strength / Dexterity (ExileCon; omitted in CN text) | Sword-focused, fast-paced |
+| Shadow | Assassin, Infiltrator (GH: Stalker) | Intelligence / Dexterity | Dagger, Trap and Stealth focused |
+
+#### Ascendancy Name Discrepancies
+
+- **Master-at-Arms** (US) vs **Weaponmaster** (GH). CN reads "Weapon Master". US name used.
+- **Infiltrator** (US) vs **Stalker** (GH, CN draft). The Maxroll Infiltrator reveal of December 3 confirms **Infiltrator**. An early Maxroll reveal article listed the Shadow's Ascendancies as Assassin and Saboteur. That is superseded by Assassin and Infiltrator.
+
+#### Duelist Overview
+
+- Uses Swords to apply rapid slashes, Bleeds and more.
+- Combat is fast-paced, so the Lightning element fits his style (developer panel).
+- Inspiration partly came from the Count Geonor boss.
+- A Knight Ascendancy Notable lets you recruit a **Squire**, equip them with regular items, and have them fight alongside you. The Squire may use any melee weapon. The Squire counts as a Minion. The team might add an option to name your Squire.
+- Another Ascendancy Notable has the Duelist hop onto an ethereal **Chariot**, ride into battle, and collide with the first monster hit. A Warbanner of your choice drops at the impact area for a quick combat boost.
+- The team tried to make a shield Skill for the Duelist, but it did not work out.
+
+#### Shadow Overview
+
+- Uses Traps, rapid mobility and various dagger Skills.
+- Blade based Skills impale enemies, and you then rip out the stuck blades for new effects. Blade Vortex draws in all nearby blades and spins them around you.
+- Returning class from Path of Exile 1, a fast paced mage-assassin hybrid. Shares a Passive Skill Tree start with the Monk, so both have similar damage and defence scaling options.
+- Developers note that Shadow development was very fast (classes usually take 4 to 12 months). Directional combat ideas such as a Backstab were scrapped.
+
+#### Shadow Stealth Mechanic
+
+- Brand new mechanic. The Shadow is invisible to monsters outside a certain range.
+- You enter stealth with a rapid dash that briefly turns you into a mist of smoke. The Skill has a cooldown that resets on every kill, so you can enter and exit quickly between packs.
+- You get a variety of out-of-stealth ability bonuses and can set up Trap combos without being swarmed.
+- Detection: the bigger the monster, the larger its detection radius. Stepping into the detection circle shows a red cone, and stepping into the cone takes you out of stealth.
+- Entering Stealth resets your Traps' cooldowns. Your cooldowns are frozen while in Stealth.
+- Shroud is a dagger-only Skill. There are other ways to enter Stealth that do not require a dagger.
+- The shadow-on-screen effect for stealth was still being iterated on before 1.0.
+
+#### Infiltrator and Assassin Ascendancies
+
+- The Shadow launches with **Assassin** and **Infiltrator** (GH: `Stalker`; an early Maxroll teaser listed Saboteur before the December 3 Infiltrator reveal superseded it).
+- The Infiltrator toolkit centers on Traps, Cooldown Uses, Shades, Impale extraction (`Neurotoxin`), Runic Ward scaling, and `Izaro's Prototype` (a pulsing Totem that triggers nearby Hazards without detonating them). For the full 7-node reveal table and mechanics breakdown, see [Infiltrator (Shadow) [Official Reveal]](#infiltrator-shadow-official-reveal) under Ascendancy Changes.
+
+#### Future Class and Ascendancy Roadmap
+
+- The team planned a third Ascendancy for all existing classes. Some are planned for release, but it is unclear how many.
+- Hidden ascendancies such as Abyssal Lich have many designs. Some new ascendancies may be ready for 1.0, with no promises.
+- New classes have more polished mechanics, so older classes are planned to be reworked later. Jonathan Rogers is least happy with the Sorceress and her Infusions mechanic.
+
+### New Weapon Types
+
+| Weapon | New base types | Notes |
+| --- | --- | --- |
+| Swords | Over 40 | Core Duelist weapon. Rapid slashes, Bleeds |
+| Daggers | Over 20 | Core Shadow weapon. High base critical strike chance. Required for Shroud |
+| Traps | Over 20 | New Trap base item type |
+| Other | Over 120 | Other new base types |
+
+- Maxroll counts **over 200 new base types** in total, and the reveal stream showcased them (the list is not included in the notes).
+- Critical strike chance is no longer on the Passive Skill Tree. Some weapon bases such as Daggers have high base critical strike chance. You can still get increased critical strike chance on gear. The goal is that a character who reasonably invests in crit has around 60% chance to crit, and 100% should be very hard to reach.
+- Mace Skills had their effects updated, and all unscalable fixed attack times for Skills are gone.
+- With more weapon types added, some older weapon types are due for reworks in the future.
+
+### New Active and Spirit Skills (51 Listed)
+
+51 new Skills. The patch notes do not mark which are Spirit skills. The groups below are by name and theme.
+
+#### Traps and Detonation (8)
+
+| Skill | GH name | Notes |
+| --- | --- | --- |
+| Cluster Trap | same | |
+| Concussive Trap | Seismic Trap | |
+| Electrocution Trap | Lightning Trap | |
+| Fire Trap | same | |
+| Freezing Trap | Freeze Trap | |
+| Null Trap | Void Trap | |
+| Poison Trap | same | |
+| Detonate | same | Detonates your Traps on demand |
+
+#### Blade and Dagger Skills (8)
+
+| Skill | GH name | Notes |
+| --- | --- | --- |
+| Blade of Thunder | Thundering Blade | |
+| Blade of Night | Nightblade | |
+| Blade Blast | same | |
+| Blade Vortex | Blade Storm | Pulls in nearby blades, which spin around you |
+| Bloodsoaked Blade | same | |
+| Ethereal Knives | Void Dagger | |
+| Whirling Blades | same | |
+| Slicing Winds | Flaying Wind | |
+
+#### Melee Strikes, Slashes, and Thrusts (15)
+
+| Skill | GH name | Notes |
+| --- | --- | --- |
+| Arcane Parry | same | |
+| Charged Slash | same | |
+| Cyclone | same | |
+| Echoing Strike | same | |
+| Engage | Swift Thrust | |
+| Perforate | Flurry Thrust | |
+| Lacerate | Rending Slash | |
+| Rending Dash | same | |
+| Viper Strike | same | |
+| Cobra Lash | Viper Lash | |
+| Exsanguinate | Eviscerate | |
+| Haemorrhage | Hemorrhage | |
+| Sand Scour | Sandstorm Slash | |
+| Earthrend | Cleave the Earth | |
+| Worldcutter | Rift Slash | |
+
+#### Stealth, Shadow, and Soul Skills (8)
+
+| Skill | GH name | Notes |
+| --- | --- | --- |
+| Cloak of Darkness | same | |
+| Smoke Cloak | Cloak of Mist | |
+| Shadow Assault | Shadow Ambush | |
+| Shadow Extraction | same | |
+| Soul Extraction | same | |
+| Eclipse | Dark Eclipse | |
+| Whispers of the Damned | Whispers of the Dead | |
+| Grim Bargain | Dark Bargain | |
+
+#### Buffs, Utility, Metal, Earth, and Ranged (12)
+
+| Skill | GH name | Notes |
+| --- | --- | --- |
+| Blind Fury | Wild Fury | CN draft: "Blood Rage" link on PoE2DB CN |
+| Gladiator's Prowess | Gladiator's Art | |
+| Intimidate | same | |
+| Contingency Plan | same | |
+| Duplicity | Double-Cross | |
+| Molten Forge | same | |
+| Seething Metal | same | |
+| Scavenge | Scrap Salvage | |
+| Sand Surge | Quicksand Surge | |
+| Shock and Awe | Thunderous Shock | |
+| Rain of Steel | same | |
+| Pestilent Volley | Plague Volley | |
+
+Subsection total: 8 + 8 + 15 + 8 + 12 = **51 skills**.
+
+### New Support Gems (80 Listed)
+
+#### New Lineage Support Gems (12)
+
+| Gem (US) | GH name | Notes |
+| --- | --- | --- |
+| Blacktongue's Lesson | Blacktongue's Edict | |
+| Wolfbane | Greatwolf's Bane | |
+| Siri's Lure | Hyrri's Guidance | |
+| Innocence's Ambition | same | |
+| Lanra's Hurricane | Lanla's Hurricane | |
+| Meginord's Hubris | Meginord's Arrogance | |
+| Ngamahu's Flame | same | |
+| Sevira's Devotion | same | |
+| Sevira's Malice | same | |
+| Shiras' Thirst | Silas's Hunger | |
+| Sorei's Wrath | Sori's Wrath | |
+| Verdant Lure | Verdant Guidance | |
+
+#### Standard Support Gems: Elemental, Infusion, and Ailment (17)
+
+| Gem (US) | GH name |
+| --- | --- |
+| Cold Inhibitor | same |
+| Fire Inhibitor | same |
+| Lightning Inhibitor | same |
+| Infusion Inhibitor | same |
+| Elemental Penetration | same |
+| Combust | Combustion |
+| Corrode | Decay |
+| From the Frozen Edge | From the Frozen Brink |
+| Splintering Ice | Shattering Ice |
+| Searing Flame III | same |
+| Infernal Empowerment | same |
+| Prolonged Electrocution | Lingering Electrocution |
+| Lightning Rod | Lightning Rod Pillar |
+| Swelling Storm | same |
+| Quench | same |
+| Ancestral Inferno | same |
+| Overloaded Channelling | same |
+
+#### Standard Support Gems: Physical, Bleed, Impale, and Blade (16)
+
+| Gem (US) | GH name |
+| --- | --- |
+| Blade Burst | same |
+| Dismember I | same |
+| Dismember II | same |
+| Excise | Gouge |
+| Gouge | Bore |
+| Impaling Blades I | Impaling Blade I |
+| Impaling Blades II | Impaling Blade II |
+| Impaling Blades III | Impaling Blade III |
+| Open Wounds | Open Wound |
+| Open Wounds II | Open Wound II |
+| Sharpened Blade | Honed Edge |
+| Windblade | Gale Blade |
+| Galvanic Blades I | Arcing Blade I |
+| Galvanic Blades II | Arcing Blade II |
+| Blood Harvest | same |
+| Bloodvigour | Bloodlust |
+
+#### Standard Support Gems: Traps, Totems, Spectral, and Puppets (8)
+
+| Gem (US) | GH name |
+| --- | --- |
+| Multitrap | Multiple Traps |
+| Preset Fuse | same |
+| Enhanced Totems | Empowered Totem |
+| Ancestral Advantage | same |
+| Puppet Master I | Puppeteer I |
+| Puppet Master II | Puppeteer II |
+| Spectral Fusillade | Spectral Volley |
+| Spectral Twinshot | Spectral Double Shot |
+
+#### Standard Support Gems: Stances, Parry, Shroud, and Defence (11)
+
+| Gem (US) | GH name |
+| --- | --- |
+| Cleaving Stance | same |
+| Defensive Stance | same |
+| Shattering Parry | same |
+| Resilient Shroud I | Resilient Shade I |
+| Resilient Shroud II | Resilient Shade II |
+| Volatile Shroud | Volatile Shade |
+| Concealment | same |
+| Rescue | Cover |
+| Armour Implosion | same |
+| Durability II | same |
+| Explosive Retreat | same |
+
+#### Standard Support Gems: Control, Rage, Sustain, and Utility (16)
+
+| Gem (US) | GH name |
+| --- | --- |
+| Pin | same |
+| Breaking Pin | Pinbreak |
+| Easy Target | Sitting Duck |
+| Staggering Ground | Tremoring Ground |
+| Sandstorm | same |
+| Eroding Sands | same |
+| Font of Rage | same |
+| Paramount Fury | Supreme Fury |
+| Glorious Slaughter | Radiant Slaughter |
+| Impending Doom | same |
+| Lunar Barrage | Lunar Bombardment |
+| Amplify | same |
+| Atmospheric Mana | same |
+| Abundant Remnants I | same |
+| Abundant Remnants II | same |
+| Vampirism | same |
+
+Subsection total: 12 Lineage + (17 + 16 + 8 + 11 + 16 = 68) standard = **80 support gems**.
+
+Support rework context (Q&A): many Support Skills were reworked. Utility Supports are meant to compete with damage multipliers. Most buffs for underperforming archetypes come from updated Supports, many Support penalties were removed, and the recommended Support section was updated.
+
+### New Unique Items and Base Types
+
+#### Base Types and Socketables
+
+- Over 40 Sword, over 20 Dagger, over 20 Trap and over 120 other new base types (over 200 in total per Maxroll).
+- New Socketable: **Soul Core of Vizoma** (GH: Soul Core of Vezoma).
+
+#### New Uniques (67 Listed Entries)
+
+The notes list **Fidelio** twice (GH lists it once). Maxroll counts over 40 completely new Uniques in the core drop pool, plus over 70 existing Uniques with upgraded mods, skills and visuals (over 110 new or reworked in total).
+
+| Unique (US) | GH name | CN draft or note |
+| --- | --- | --- |
+| Call of the Abyss | same | |
+| Aegis Aurora | same | |
+| Agnerod | Agnar | |
+| Ancestral Commander | same | |
+| Ashwalker | same | CN and Maxroll reveal use "Ashcaller" |
+| Belmond's Bandolier | same | |
+| Belmond's Bane | same | |
+| Bluetongue | Azure Tongue | |
+| Bonemelt | Moltenbone | |
+| Conqueror's Edict | same | |
+| Crimson Cradle | same | |
+| Daresso's Hoodie | Daresso's Defiance | |
+| Deathknell | Gravecaller's Bell | |
+| Death's Hand | same | |
+| Domhan's Grudge | same | |
+| Dreadroar | Gutwrenching Howl | |
+| Duskblight | Gloomwither | |
+| Edge of Convergence | Confluence Edge | |
+| Elysium | same | |
+| Ervig's Bane | same | |
+| Feast of Decay | same | |
+| Fell Shadow | Shadowsoar | |
+| Fidelio | same | Listed twice in the notes |
+| Fidelio (second entry) | same | Duplicate listing |
+| Gatebreaker | same | CN draft: "Gatecrasher" |
+| Greenfang | Verdant Fang | |
+| Hand of the Lord | Lord's Hand | |
+| Hand of the Black Wail | Hand of the Pitch-Black Wail | |
+| Harmless | Unstruck | CN draft: "Hiltless" |
+| Hinekora's Will | Hinekora's Decree | |
+| Into Exile | Path of Exile | |
+| Kaom's Steady Stride | Kaom's Roots | |
+| Keeper's Offering | Guardian's Offering | |
+| Loyal Edge | Blade of Truth | |
+| Moonhowl | Moonlit Howl | CN draft: "Nighthowl" |
+| Nightstep | Shadowstep | |
+| Oro's Sacrifice | same | |
+| Penitence | Crossbow of Regret | |
+| Reach of Night | Touch of Night | |
+| Redblade | Crimson Dirk | CN draft: "Redbeak" |
+| Regal Reins | Sovereign's Reins | |
+| Requiem | same | |
+| Riptide Hunter | Torrent Hunter | |
+| Sapping Rod | Wand of Enfeeblement | |
+| Screaming Captive | Staff of the Caged Howl | |
+| Seven-League Step | same | |
+| Shattered Moon | Mooncleaver | |
+| Shiverblade | Frostbrand | |
+| Siegebreaker | Breakthrough | |
+| Sorei's Radiance | Sori's Radiance | |
+| Sorrowveil | Shroud of Sorrow | |
+| Spikehail | Briarhail | |
+| Stalwart Hymn | Anthem of Resolve | |
+| The Celestial Embrace | Celestial Embrace | |
+| The Flame of Hope | Flame of Hope | |
+| The Hallowed Reign | Sanctified Reign | |
+| The Honoured Dead | Glory in Death | |
+| The Leviathan | Kraken | |
+| The Long River | same | |
+| The Sands of Time | Sands of Time | |
+| The Thaumaturge's String | Thaumaturgical Bowstring | |
+| The Wanderer | same | |
+| The Watcher in Darkness | Watcher of the Dark | |
+| Willowflame Greaves | Firewillow Greaves | |
+| Windripper | same | |
+| Winter's Bite | same | |
+| Zaradi's Fury | Zaladi's Tempest | |
+
+Revealed unique effects (Maxroll):
+
+- **Ashwalker** (Ashcaller): Ancestrally boosts your Fire Spells when you pick up a Fire Infusion. This empowers your Spells the same way Slams do.
+- **Siegebreaker**: Order your Minions to charge an enemy, detonating when they reach it.
+- **Windripper**: Grants a new Skill that creates a Tornado which absorbs ground effects before splitting into smaller Tornadoes.
+
+### Platform, Account, and Client Additions
+
+- Early Access realm: with the full release, character creation closes. All characters and items from Early Access stay accessible. You can play in the new Conquerors of Wraeclast league or Standard.
+- **Death Recap** screen added (called Death Summary by developers).
+- Switch between the Keyboard and Mouse UI and the Controller UI in-game.
+- In two-player local co-op, both players can use their own Path of Exile accounts.
+- **macOS** support for both the standalone and Steam clients.
+- **Turkish** language support.
+- **Advanced Shader Delivery (ASD)** support on DirectX 12.
+- You can open menus and hover tooltips while paused.
+- Steam achievements will be available for 1.0.
+- Continued improvements to audio, art, visual effects and environments.
+
+## The Conquerors of Wraeclast League
+
+### Story and Army Play
+
+- In the Conquerors of Wraeclast challenge league, join Warrick and his mercenary army to conquer Wraeclast.
+- Explore a new endgame storyline and stop the ancient Blood Lord from awakening. Free new allies, uncover enemy fortifications, deploy troops on the battlefield and lead your army to victory.
+- Recruit battle-hardened soldiers to grow your ranks and take on enemy forces. Each unit type has its own strengths and weaknesses, so choose deployments carefully. Once battle begins, cut into the enemy's back lines and take out the toughest foes to help your troops win.
+- Small caches of supplies are hidden throughout Campaign areas. Defeat the guarding monsters and bring the supplies back to Warrick.
+- As you progress through the Campaign, you discover over 70 new points of interest where you can recruit troops and take on unique missions.
+- Once you reach the Endgame, work with Warrick to establish strongholds. You can join any one of three factions; each faction's fortresses have a distinct style and unique troops available for recruitment.
+
+### Castles, Crafting, and Commanders
+
+- Capture castles and search their vaults. Alongside piles of gold and useful items, you often find a new crafting material used to reforge equipment. Reforging replaces unwanted modifiers with random Fractured modifiers, which remain locked on the item even if you craft on it further.
+- A new real-time Endgame system lets you delegate Atlas progress to commanders under your command.
+- Assign troops and Waystones to a commander and they send their army to sweep through maps and bring back rewards.
+- All players who have completed the Endgame storyline can take part in a new server-wide activity.
+- Work with other players in your faction. There are over 100 castles to attack over the league. Taking castles from other factions grants benefits such as increased Item Rarity and access to special maps with lucrative reward modifiers. Any castle held by your faction can be a starting point for exploring the Atlas.
+
+### Challenges and League Versions
+
+- The league brings the first challenges to Path of Exile 2. Complete 2, 4, 6 and 8 challenges to earn each piece of the Oathsworn Guard Armour Set. These rewards are only obtainable in this league.
+- Starting from your first challenge, each completed challenge earns a piece of the Conquerors of Wraeclast Totem decoration for your hideout. The totem pole permanently records the number of challenges you completed this league.
+- 1.0.0 launches Standard, Hardcore and Solo Self-Found versions. They share the same core mechanics and items, and Private Leagues can be created based on them.
+- The Hardcore league is linked to its Standard league. When a Hardcore character dies, it can be moved to Conquerors of Wraeclast Standard to continue playing.
+
+## Endgame Changes
+
+### Atlas Progression and League Content
+
+- Defeating a League mechanic's Pinnacle Boss now grants 3 Passive Points for its respective Atlas Passive Tree (was 6). Expedition is not affected.
+- Reduced the chance for League content to appear randomly, to smooth the transition from Campaign into Endgame. This no longer applies once you use Waystones together with Tablets.
+- Ancient Modifiers no longer appear in City Biomes.
+
+### Boss Fragments and Failable Maps
+
+- The drop chance of these Boss fragments is no longer affected by Tablet modifiers that increase the number of Waystones found in the Area. Waystone Drop Chance modifiers on the Waystone itself still increase their drop chance: Ancient Crisis Fragment, Faded Crisis Fragment, Weathered Crisis Fragment, Origin Cradle and Origin Spark.
+- These Maps can now be failed. If you die in them, you cannot attempt them again: The Jade Isles, Sacred Reservoir, Derelict Mansion, Sealed Vault, The Patriarch Halls and The Matriarch Halls.
+
+### Doryani's Atlas Options
+
+- Damming the River now also causes Spirit-Influenced monsters to drop items with 15% increased Rarity.
+- Aged Corruption now also gives a 13% chance to Corrupt an additional time when Corrupting Essences. Descriptions of Essence Corruption sources now clarify that the Essence itself is Corrupted, distinguishing the bonus for Corrupted Monsters from Aged Corruption.
+- Head of the Serpent now reads "Players cannot Revive in Pinnacle Boss encounters" (was "Pinnacle Bosses can Revive once"). Text-only change.
+
+### Spirit-Releasing Atlas Passives
+
+- Reworked the Atlas Passives that release Spirits for clearer descriptions. Each upgrade now grants a corresponding bonus. If the release succeeds, that Spirit spawns. The release chance is still shared between the Spirits possessing the monster.
+- The Sacred Sap Atlas Passive option that causes monsters Possessed by Sacred Spirits to be Possessed by an additional random Spirit now also gives these monsters 20% reduced chance to release Spirits on death.
+
+## League Content Changes
+
+- The increase to Item Rarity granted to Normal monsters by Rune modifiers is now one third of its previous value, and the increase for Magic monsters is now half of its previous value.
+- The Grand Mirror and Maps with permanent Delirium now reduce the number of Delirium Tablets dropped. Previously it was too easy to maintain a supply of these Tablets in those Areas without using Delirium Tablets.
+- Omens in Amanamu's Void now have a chance to drop (was 100%).
+
+## General Changes and Improvements
+
+### Quests, Crafting, and Gems
+
+- After freeing the Hooded One from the Tree of Souls, you can summon Una directly to the Grim Tangle without returning to Clearfell first.
+- Opening the Gemcutting menu for a Skill now defaults to the type of Martial Weapon you currently have equipped. Behaviour is unchanged with a non-Martial Weapon or unarmed.
+- With a Skill tab selected, crafting a higher tier Support Gem now attempts to upgrade the corresponding socketed Gem in place.
+- Reworked the popup shown when hovering a Support Gem for readability. When a Gem grants multiple Skills, it now more clearly explains which of them it can Support.
+- The Reforging Bench has been renamed to the Master Smith's Bench (the GitHub EN text reads Forgemaster's Workbench, a back-translation).
+
+### Login
+
+- If you cannot log into your Hideout, hold Shift while selecting your character to log directly into town.
+
+### Graphics and Audio
+
+- Upscaling: AMD FSR updated to version 4.1 (version 3.1.6 for non-AMD graphics cards); NVIDIA DLSS updated to version 4.5; Intel XeSS updated to version 3.0.
+- Added support for Intel XeLL as an alternative to NVIDIA Reflex.
+- Updated loading screen art for several Areas.
+- Updated visual effects for the Mana Siphoner Rare monster modifier.
+- Improved the sound that plays when your Energy Shield is depleted.
+
+### Wording
+
+- Removed the "Close Range" wording; relevant descriptions now state 2 metres directly. Functionality is unchanged.
+
+## Player Changes
+
+### Defenses and Damage Taken
+
+- Armour Break and Fully Broken Armour on enemies now have a base duration of 15 seconds (was 12).
+- Fully Broken Armour now causes the target to take 25% increased Physical Damage (was 20%).
+- Sundered Armour (GitHub EN: Riven Armour) now causes the target to take 25% more Physical Damage (was 20%).
+- Withered now causes the target to take 5% increased Damage over Time (was 5% increased Chaos Damage taken), stacking up to 10 times.
+
+### Corrupted Blood
+
+- Reworked. The debuff causes the target to lose additional Life when taking damage. By default, Corrupted Blood on players and monsters builds up to a maximum of half of their maximum Life.
+- When Life is lost from damage, an equal amount of Corrupted Blood is removed, doubling that Life loss. If the Life lost exceeds the Corrupted Blood that can be removed, the excess is not doubled.
+- Overflowing Life Recovery harmlessly removes Corrupted Blood. Hits that inflict Corrupted Blood cannot also remove it.
+
+### Critical Strikes
+
+- Critical Weakness now grants +1% to Critical Hit Chance as a total bonus (was +1% to base Critical Hit Chance), so it is no longer affected by the Hit's percentage Critical Hit Chance modifiers.
+- Critical Weakness default duration is now 8 seconds (was 4), and it stacks up to 10 times (was 20).
+
+### Ailments
+
+- Poison base duration is now 3 seconds (was 2).
+- The Passive Skill Tree, Corrupted base type modifiers and Jewels no longer grant chance to Poison.
+- Impale is easier to inflict, and new Impale options were added to the Passive Skill Tree. Default maximum Impale stacks is now 20 (was 60).
+- Removing Impale from a Poisoned target causes an explosion, dealing secondary Physical Damage equal to the Impale's stored damage to that target and all other targets within 1.5 metres. This damage is not affected by any damage modifiers.
+- Hits that can inflict Impale can no longer remove Impale. The Dreadfist Unique Gauntlets (GitHub EN: Fist of Dread) lose the "Critical Hits cannot remove Impale" modifier, as "Critical Hits inflict Impale" now prevents Critical Hits from removing Impale.
+- Freeze or Pin on enemies can be Consumed multiple times before the Immobilised state ends. By default: once on Normal and Magic enemies, twice on Rare enemies, 3 times on Unique monsters. Enemies only gain the corresponding immunity once the Consume limit is reached and the debuff is fully removed. Other sources can increase the Consume count.
+- Jagged Ground now has a base duration of 4 seconds. Active Skill descriptions are updated, and Support Gems and other sources using the 4 second base duration now only state the conditions under which they create Jagged Ground.
+- Jagged Ground now applies 40% reduced Movement Speed to enemies within it by default.
+
+### Charms, Minions, and Combo
+
+- Maximum Charm Slots is now 6 (was 3).
+- The Archon of Undeath buff (GitHub EN: Undying Archon) now grants 25% more Damage to Undead Minions (was all Minions) and 100% increased Cooldown Recovery Rate for Command Skills of Undead Minions (was 200% more). It still grants 100% more maximum number of Minions from Temporary Minion Skills.
+- Companions now have their own Revive timer of 15 seconds. Non-Companion Minions still Revive after 7.5 seconds.
+- Combo now always starts to decay after 6 seconds (previously set per Skill Gem and Support Gem).
+- In the few cases where a player's Power is used, players now have 1 Power (was 5).
+
+### Dual Wielding
+
+- Attacks that hit with both weapons at once now always use the average Attack Speed of both weapons. Skills that alternate weapons each use still use that weapon's Attack Speed.
+- Attacks Triggered by Hits with a weapon now always use that weapon's damage. Other Triggered attacks always alternate between both weapons.
+
+### Movement and Animation-Driven Movement
+
+- Reworked animation-driven movement in player Skills, such as stepping forward to Hit or leaping to slam.
+- If the movement occurs at the start of the Skill and roughly matches your prior movement direction, the movement distance is now increased by your Movement Speed modifiers, preventing abrupt loss of momentum. The effect is greatest at the start of the Skill, then tapers off, varying by Skill.
+- Movement distance now shortens as Skill speed increases, reducing cases where spamming high-movement attacks at high Attack Speed beat running. Many Melee Attacks already used this rule.
+- Movement can now path around obstacles to some extent, reducing snagging on small terrain pieces or enemies.
+- None of the above applies to dashes, teleports, large leaps, or other Skills where movement is a main component (most already path around obstacles).
+
+## Ascendancy Changes
+
+Six Ascendancies were changed in the 1.0 notes: Oracle, Tactician, Witchhunter, Blood Mage, Infernalist and Acolyte of Chayula. Gemling Legionnaire also received a full pass on Advanced Thaumaturgy quality effects. Names follow PoE2DB US where the GitHub EN translation differs.
+
+### Infiltrator (Shadow) [Official Reveal]
+
+> **Note:** Newly revealed 1.0 Ascendancy information (Maxroll, December 3, 2026). Infiltrator is a Shadow Ascendancy (Intelligence / Dexterity) built around Traps, cooldowns, Shades and crowd control. Some nodes are still unknown, and the figures below are as revealed, not final patch notes.
+
+| Node | Effect | Details |
+| --- | --- | --- |
+| Expert Planning | 30% increased Cooldown Recovery Rate. Non-instant Skills have +1 Cooldown Use. | Fits Trap builds, as all Trap Skills have cooldowns |
+| Stolen Sight | Enemies Blinded by you have 30% reduced Critical Hit Chance. You have Stolen Sight while a Blinded enemy is in your Presence. | Grants 20% more Accuracy rating, Evasion rating and Critical Hit chance. Blind magnitude modifiers also apply to Stolen Sight |
+| Perfect Crime | Grants Skill: Scapegoat. 20% of damage from hits is taken from your nearest Shade's Life before you. | Scapegoat is a buff that triggers a Shade whenever you get hit, with a 3 second cooldown |
+| Target: Maligaro's Workshop | Targets you Impale are Spectral. Chaos area damage dealt when extracting Impales inflicts Neurotoxin. | Neurotoxin is a new form of crowd control |
+| Target: The Lord's Labyrinth | Grants Skill: Dart Traps. Triggers Dart Traps when one of your Hazards detonates. | Dart Trap fires Maiming and Poisoning darts in a cross pattern |
+| Target: Cadigan's Forge | +1 maximum Runic Ward per 5 Armour and Evasion on equipped body armour. +2 maximum Runic Ward per 5 Energy Shield on equipped body armour. Choose a Skill that gains 100% increased Runic Ward Cost Efficiency and no Reservation. | Options listed: Leylines, Remnants of Kalguur, Conductive Runes, Fragments Of The Past |
+| Grand Heist | Choose one of three rewards | See below |
+
+Detailed node mechanics:
+
+- **Expert Planning**: 30% increased Cooldown Recovery Rate. Non-instant Skills have +1 Cooldown Use.
+- **Stolen Sight**: Enemies Blinded by you have 30% reduced Critical Hit Chance. You have Stolen Sight while a Blinded enemy is in your Presence.
+  - Stolen Sight grants 20% more Accuracy Rating, Evasion Rating and Critical Hit Chance.
+  - Modifiers to the Magnitude of Blind you inflict also apply to Stolen Sight.
+- **Perfect Crime**: Grants Skill: Scapegoat. Also, 20% of damage from Hits is taken from your nearest Shade's Life before you.
+  - Scapegoat is a buff that triggers a Shade whenever you are hit, with a 3 second cooldown.
+- **Target: Maligaro's Workshop**: Targets you Impale are Spectral. Chaos area damage dealt when extracting Impales inflicts Neurotoxin, a new form of crowd control.
+- **Target: The Lord's Labyrinth**: Grants Skill: Dart Traps. Dart Traps are triggered when one of your Hazards detonates.
+  - When triggered, Dart Trap fires Maiming and Poisoning darts in a cross pattern.
+- **Target: Cadigan's Forge**: Gain +1 to maximum Runic Ward per 5 Armour and Evasion on equipped body armour. Gain +2 to maximum Runic Ward per 5 Energy Shield on equipped body armour. Choose a Skill that gains 100% increased Runic Ward Cost Efficiency and no Reservation. Options:
+  - Leylines
+  - Remnants of Kalguur
+  - Conductive Runes
+  - Fragments Of The Past
+- **Grand Heist**: Choose one:
+  - Gain Item: Maligaro's Perfection (effect unknown)
+  - Gain Skill: Izaro's Prototype, which summons a totem that pulses every few seconds, triggering all Hazards (such as Traps) within its range.
+  - Gain Skill: Cadigan's Masterwork (effect unknown)
+
+Maxroll's read: all Trap skills have cooldowns, so Expert Planning suits Trap builds well. Target: The Lord's Labyrinth provides Dart Traps, and Grand Heist's Izaro's Prototype periodically activates nearby Traps without detonating them.
+
+### Oracle
+
+- [Harmony Within](https://poe2db.tw/us/Harmony_Within) now also grants 50% increased Cost Efficiency to Skills used by Totems. (GitHub EN: Harmonious Interior.)
+- [Inevitable Critical Hits](https://poe2db.tw/us/Inevitable_Critical_Hits) granted by the [Forced Outcome](https://poe2db.tw/us/Forced_Outcome) Keystone now have 50% less Critical Damage Bonus for each time you failed to Critically Hit (was 30%).
+- The keystone revealed by [The Unseen Path](https://poe2db.tw/us/The_Unseen_Path) (Primal Sting on PoE2DB US, First Sting on GitHub EN) now gives a 50% chance to Poison enemies that are not Poisoned (was 30%), and Poisons inflicted on non-Poisoned targets have 30% increased Magnitude (was 80%).
+
+### Tactician
+
+- [Whoever Pays Best](https://poe2db.tw/us/Whoever_Pays_Best) now allows Skills to store up to twice their maximum [Glory](https://poe2db.tw/us/Glory). Its previous effect of removing the limit on the number of Banners you can place is now a default mechanic.
+
+### Witchhunter
+
+- The barrier of the [Sorcery Ward](https://poe2db.tw/us/Sorcery_Ward) Skill granted by [Obsessive Rituals](https://poe2db.tw/us/Obsessive_Rituals) can now take Elemental Damage equal to 30% of the sum of your Armour and Evasion Rating, up to a maximum of 5,000 (was 32,000).
+
+### Blood Mage
+
+- Added a new Ascendancy Passive, Blood Dominion, which grants the Domination Skill (GitHub EN: Dominate). After a short delay it Curses all targets in an area, and Cursed monsters are summoned under your control for a short duration when defeated.
+- [Blood Barbs](https://poe2db.tw/us/Blood_Barbs) has been reworked and now grants the [Exsanguinate](https://poe2db.tw/us/Exsanguinate) Skill (GitHub EN: Crimson Power / Crimson Ray). It turns your blood into chaining tendrils that spray out in a cone in front of you. Enemies hit take Physical Damage and have Corrupted Blood inflicted on them.
+- Tide of Blood has been reworked. It now requires [Vitality Siphon](https://poe2db.tw/us/Vitality_Siphon) to be allocated first, and grants the Blood Vessel Skill. While active, the Skill stores blood equal to a portion of the Life you recover from [Leech](https://poe2db.tw/us/Leech). When used, it violently sprays out the stored blood, damaging nearby enemies over a short duration.
+- Removed the Gore Spike Ascendancy Passive.
+
+### Infernalist
+
+- Pyromantic Pact has been reworked. It now grants the Pyromantic Pact Skill and 5% of Damage as extra Fire Damage. The Skill causes your non-Channelling Spells to cost additional Mana based on your maximum Mana, and deal extra Fire Damage based on your current Mana. Both effects are doubled while on High Mana.
+- Hellhounds summoned by [Loyal Hellhound](https://poe2db.tw/us/Loyal_Hellhound) are no longer considered Companions, and now have a Command Skill that makes them charge at a target and explode, dealing Fire Damage.
+- Added a new Ascendancy Passive, Loyal Pack, which causes you to summon 2 additional Hellhounds. Loyal Hellhound must be allocated first.
+- Added a new Ascendancy Passive, Vassal of Kosis (GitHub EN: Retainer of Kothashi), which grants the [Demon Magus](https://poe2db.tw/us/Demon_Magus) Skill (GitHub EN: Demonologist). It summons a Reviving Demon Magus, which casts the Spells socketed in it.
+- Added a new multiple-choice Ascendancy Passive, Infernal Pact. Pact Skills consume a percentage of a resource to apply a buff to you and Allies in an area. Options:
+  - Grants the Pact of Beidat Skill (GitHub EN: Beidat's Pact). The Pact continuously drains your Mana while active. When cast, it Sacrifices all of your Undead Minions to grant you Beidat's Tithe. You and Allies within the Pact's area deal more Spell Damage and recover Mana on Kill.
+  - Grants the Pact of Ghorr Skill (GitHub EN: Goor's Pact). The Pact continuously drains your Life while active, and spawns a swarm of Withering Flies every few seconds. You and Allies within the Pact's area deal more Damage over Time and recover Life on Kill.
+  - Grants the Pact of Kosis Skill (GitHub EN: Kothashi's Pact). The Pact continuously drains your Energy Shield and interrupts its Recharge while active. You and Allies within the Pact's area have more Minion Damage and recover Energy Shield on Kill. Whenever any Ally within the Pact's area gets a Kill, all Allied Minions within the area gain 1 Soul.
+- [Beidat's Gaze](https://poe2db.tw/us/Beidats_Gaze), [Beidat's Hand](https://poe2db.tw/us/Beidats_Hand) and [Beidat's Will](https://poe2db.tw/us/Beidats_Will) now each Reserve 33% of maximum Life (was 25%).
+- [Altered Flesh](https://poe2db.tw/us/Altered_Flesh) now causes 15% of Physical Damage taken to be taken as Fire Damage (was 20% of Physical Damage taken as Chaos Damage).
+- Removed Bringer of Flame, Grinning Immolation and Seething Body.
+
+### Acolyte of Chayula
+
+- Added a new Ascendancy Passive, Order of the Guardians (GitHub EN: Order of the Keepers), which grants the Flamekeeper Companion. The Flamekeeper attacks using the Quarterstaff socketed in this Skill.
+- Added a new Ascendancy Passive, Shared Teachings, which grants the Way of the Dreamer Skill (GitHub EN: Dreamer's Path). It lets you take the place of the Flamekeeper and detonate the body you leave behind. Melee Hits from you and the Flamekeeper grant each other Flame-Forged (GitHub EN: Tempered by Flame), with each stack causing Attacks to gain Extra Chaos Damage.
+- [Unravelling](https://poe2db.tw/us/Unravelling) now requires [Waking Dream](https://poe2db.tw/us/Waking_Dream) (GitHub EN: Lucid Dreaming) to be allocated first, and is now a multiple-choice Passive with 4 options. One option retains the original effect of Unravelling. The other 3 options are:
+  - Your Chaos Damage also contributes to Freeze buildup.
+  - Your Chaos Damage also contributes to Flammability and Ignite Magnitude.
+  - Your Chaos Damage also contributes to Shock Chance.
+- [Chayula's Gift](https://poe2db.tw/us/Chayulas_Gift) now also causes 20% of Physical Damage taken to be taken as Chaos Damage.
+- Removed the Inner Turmoil Ascendancy Passive.
+
+Maxroll adds context: the Acolyte of Chayula rework turns the Darkness mechanic into a Keystone on the Passive Tree.
+
+### Gemling Legionnaire: Advanced Thaumaturgy Quality Updates
+
+The additional Quality effects granted by Advanced Thaumaturgy have been updated for the 58 skills below. "Was" values are the previous effect.
+
+| Skill | New / Updated Quality Effect |
+| --- | --- |
+| Ancestral Warrior Totem | 6% increased Attack Speed per active Totem (was 50% increased Totem Life) |
+| Arctic Armour | 5% increased Armour per stage (was 20%) |
+| Ball Lightning | +10% chance to fire 8 additional Projectiles in a ring (was 30% less Projectile Speed) |
+| Berserk | +5 to maximum Rage (was +8) |
+| Bone Cage | 20% more Area of Effect (was 40% more Magnitude of Bleeding inflicted) |
+| Boneshatter | 20% more Area of Effect (was +2 metres to radius) |
+| Bonestorm | 60% more Impale Magnitude (was 20% chance to not remove Charges on use) |
+| Briarpatch | 20% more Area of Effect (was +0.6 metres to radius) |
+| Conductive Runes | 20% more Area of Effect (was +0.6 metres to radius) |
+| Contagion | 20% more Area of Effect (was 50%) |
+| Cluster Grenade | Gain 10% of Damage as Extra Cold Damage and 10% of Damage as Extra Lightning Damage (was 40% reduced Detonation Time) |
+| Despair | 20% more Area of Effect (was 50% reduced Mana Cost) |
+| Detonate Living | 20% more Area of Effect (was +0.4 metres to radius) |
+| Ember Fusillade | 40% less Duration and 20% less Damage (was 40% reduced Duration and 20% less Cast Speed) |
+| Enfeeble | 20% more Area of Effect (was 50% reduced Mana Cost) |
+| Explosive Spear | Gain 25% of Damage as Extra Fire Damage (was 20% chance to not remove Charges on use) |
+| Falling Thunder | 20% increased Magnitude of Shock inflicted (was 20% chance to not consume Charges) |
+| Flameblast | 10% more Magnitude of Damaging Ailments per stage (was 40%) |
+| Flicker Strike | 30% more Damage against enemies on Full Life (was 20% chance to not remove Charges on use) |
+| Freezing Mark | The Buff now grants +10% to Damage gained as Extra Cold Damage (was 50% reduced Mana Cost) |
+| Frostbolt | +10% chance to fire 8 additional Projectiles in a circle (was 40% more Projectile Speed) |
+| Frost Wall | 100% increased Life of Ice Crystals (was 400%) |
+| Frostflame Nova | 40% bonus Damage against Frozen enemies (was 20%) |
+| Fury of the Mountain | +3 to maximum number of Fissures (was 20% more Attack Speed) |
+| Glacial Bolt | 20% more Area of Effect (was +1 metre to radius) |
+| Glacial Cascade | 20% more Area of Effect (was 20% more Attack Speed) |
+| Glacial Lance | Gain 25% of Damage as Extra Cold Damage (was 20% chance to not remove Charges on use) |
+| Hailstorm Rounds | 40% more Freeze Duration (was Penetrates 60% Cold Resistance) |
+| Hand of Chayula | Gain 20% of Damage as Extra Chaos Damage (was 50% reduced Mana Cost) |
+| Hammer of the Gods | 25% chance to not consume Glory (was 50%) |
+| Herald of Blood | The Buff now grants 20% increased Physical Damage (was 15%) |
+| Ice Nova | 20% chance to not consume Infusions (was 40%) |
+| Infernal Cry | 20% more Area of Effect (was +3 metres to radius) |
+| Leylines | 20% more Area of Effect (was +1 metre to radius) |
+| Lightning Rod | +2 to maximum number of Lightning Rods (was 20% more Attack Speed) |
+| Lightning Conduit | Releases 2 additional Lightning bolts if there are Shocked enemies in the target area (was 4) |
+| Lightning Warp | 20% more Cast Speed (was 40%) |
+| Lunar Assault | 40% more Freeze Duration (was Penetrates 20% Cold Resistance) |
+| Oil Barrage | Gain 25% of Damage as Extra Lightning Damage (was 20% chance to not remove Charges on use) |
+| Perfect Strike | 30% more Damage against Heavy Stunned enemies (was 40% more Attack Speed) |
+| Rapid Shot | 20% more Attack Speed (was +30 to maximum Heat) |
+| Sunder | Hits against targets with Fully Broken Armour inflict Sundered Armour, causing them to take 10% increased Physical Damage (was 20% more Attack Speed) |
+| Shockchain Arrow | 5% more Projectile Damage for each remaining Chain (was 20% more Attack Speed) |
+| Skyfall | 40% increased Damage against Frozen enemies (was 20%) |
+| Spark | Fires 3 additional Projectiles (was 4) |
+| Spearfield | +20 to maximum number of active Spears (was 20% more Attack Speed) |
+| Spiral Volley | 20% chance for the effects of consuming Charges to be doubled (was 30%) |
+| Storm Wave | 20% more Area of Effect (was +4 metres to radius) |
+| Supercharged Slam | 100% more Stun buildup (was 300%) |
+| Twister | 20% more Duration (was 20% more Projectile Speed) |
+| Thunderous Leap | 20% chance to cause Aftershocks (was 40%) |
+| Unearth | Minions have 30% more Attack Speed (was 50%) |
+| Voltaic Mark | The Buff now grants +10% to Damage gained as Extra Lightning Damage (was 50% reduced Mana Cost) |
+| Vulnerability | 20% more Area of Effect (was 50% reduced Mana Cost) |
+| Walking Calamity | 25% chance to not consume Glory (was 50%) |
+| Whirlwind Lance | Elemental Whirlwinds grant +15% to Damage gained as Extra Damage of the corresponding Element (was 50%) |
+| Whirling Slash | Elemental Whirlwinds grant +15% to Damage gained as Extra Damage of the corresponding Element (was 20% more Attack Speed) |
+| Wind Dancer | 40% more Damage per stage (was 50%) |
+
+Name notes: GitHub EN uses Blood Hunt / Cage, Barbed Storm / Bone Storm, Conductivity, Detonate Dead, Frostfire Nova, Permafrost Bolts, Leyline, Tempest Bell / Shifting Gale, Calamity Walker, Oil Grenade, Lightning Arrow, Shattering Palm, Twister / Whirling Spear and Whirling Dragon for entries listed above under PoE2DB US names. GitHub EN also says "nova" for Ball Lightning and Frostbolt where PoE2DB US says ring or circle, and "Whirling Slash" Attack Speed was 10% in GitHub EN and CN but 20% in PoE2DB US (US value shown).
+
+## Passive Skill Tree Changes
+
+### Headline Structural Shifts
+
+> **Note:** The tree was rebuilt for 1.0. Existing characters received a free Passive Skill Tree reset.
+
+- **Generic critical chance stripped from the tree [Removed]**: with a few exceptions, increases to Critical Hit Chance were removed or replaced. GGG's stated goal (ExileCon, via community summary) is to stop generic tree crit from making high crit mandatory on every build, shifting crit investment to weapon bases, local gear modifiers, specific skills and supports, debuffs and Ascendancies.
+- **Jewel sockets relocated [Rework]**: the roughly 18 sockets on Attribute highways moved behind Notable clusters (some link two previously disconnected clusters), giving about 60 Jewel Sockets in total.
+- **Atlas Passive Tree shrunk [Rework]**: from roughly 300+ nodes down to about 70 high-impact nodes, unlocked through special maps and endgame progression.
+- **Warrior area [Buff]**: new nodes around Fissures, Ancestral boosting and Totems. Pin, Flasks, Fragments, Recoup, Bleeding, Elemental Ailments and Chaos Damage were also revisited (Maxroll).
+- **Wither [Rework]**: the new keystone makes Withered also increase Chaos Hit Damage taken (Maxroll quotes it as "Withering Disintegration"; PoE2DB US names it Withering Collapse).
+
+The 59 explicit Passive Skill Tree bullets from the 1.0 notes follow, grouped by theme.
+
+### Tree Reset and New Keystones
+
+- [Rework] Because of the large number of additions, removals and modifications, a free Passive Skill Tree reset was provided to existing characters.
+- [Added] New Keystone, Emergency Aid, southeast of the Duelist and Mercenary starting area. When your Companions are on Low Life, they use your Life Flasks.
+- [Added] New Keystone, Withering Collapse (GitHub EN: Withered Collapse), northeast of the Witch and Sorceress starting area. Withered you inflict also causes targets to take increased Chaos Damage from Hits. You cannot deal Damage over Time.
+- [Added] New Keystone, Indomitable Will (GitHub EN: Unyielding Will), northwest of the Witch and Sorceress starting area. Modifiers that increase Stun Threshold or Ailment Threshold by a percentage of maximum Energy Shield instead increase them by the same percentage of maximum Mana.
+- [Added] New Keystone, Embrace the Night, northeast of the Shadow and Monk starting area. You have no Spirit, a base maximum Nightguard of 100, and +10 to maximum Nightguard per level. When you take damage, a corresponding amount is first Reserved from your Nightguard, and only the remaining damage is taken from your Life or Energy Shield. Nightguard Reservation lasts 5 seconds.
+- [Rework] [Unwavering Stance](https://poe2db.tw/us/Unwavering_Stance) Keystone: you cannot be Light Stunned. Hits taken while Sprinting build up 35% of a Heavy Stun, rather than Heavy Stunning you outright. Sprinting bonuses are halved.
+
+### New Passive Clusters by Class Area
+
+- [Added] 140 new Duelist-themed Passive Skills in the Duelist and Mercenary area.
+- [Added] 166 new Shadow-themed Passive Skills in the Shadow and Monk area.
+- [Added] 31 new Huntress-themed Passive Skills in the Huntress and Ranger area.
+- [Added] 22 new Breach-themed Passive Skills in the Warrior area (GitHub EN: Fissure-themed).
+- [Added] 20 new Passive Skills that synergise with Shard skills.
+- [Added] 37 new Totem Passive Skills in the Warrior and Druid area.
+- [Added] 23 new Passive Skills related to Physical Spells and Pin in the Witch and Sorceress area.
+- [Added] 23 new Mana Flask Passive Skills in the Witch and Sorceress area.
+- [Added] 35 new Flask Passive Skills in the Huntress and Ranger area.
+- [Added] 12 new Decay Passive Skills in the Witch and Sorceress area.
+- [Added] 5 new Recoup Speed Passive Skills in the Druid area. Small Passives that grant Recoup now provide 4% (was 3%) [Buff].
+- [Added] 8 new Passive Skills related to Ignite speed and Fire Damage in the Mercenary area.
+
+### Flask Passives
+
+- [Rework] Passive Skills that previously granted bonuses during Flask Effect now grant bonuses for a fixed duration. Previously the Flask Effect ended once the resource was full, so empowering Flasks could shorten the bonus duration. Now the bonuses last a fixed time, so Flask investment always gives their full benefit.
+- [Buff] Small Passives that grant Mana Flask Recovery rate are about 2.5 times their previous values, mostly 25% (was 10%).
+- [Buff] Passive Skills that increase Life Recovery from Flasks are about 2 times their previous values, mostly 20% (was 10%).
+- [Buff] Passive Skills that grant Flask Charges per second are about 2.5 times their previous values, mostly 0.25 Charges per second (was 0.1).
+- [Buff] Arcane Alchemy Notable now grants 0.25 Mana Flask Charges per second (was 0.1).
+- [Rework] Arcane Mixtures Notable (GitHub EN: Arcane Elixir) now grants 10% increased Cast Speed if you've used a Mana Flask in the past 8 seconds (was if you've used a Mana Flask Recently).
+- [Buff] Hardy Traveller Notable now grants 0.25 Life Flask Charges per second (was 0.1), and 25% increased Life Flask Charges gained (was 20%).
+- [Rework] Deep Gulps Notable (GitHub EN: Gulp Down) now causes Life Flasks used on you to grant Guard equal to 8% of the Flask's Life Recovery for 4 seconds (was 8% of Life Recovery per second). It also grants 30% increased Life Recovery from Flasks (was 20%).
+- [Buff] Bottled Notable (GitHub EN: Refill) now grants 0.33 Life Flask Charges per second (was 0.15).
+- [Buff] Invigorating Vitality Notable now also grants 5% increased Skill Speed and 20% increased Flask Effect Duration.
+- [Buff] Staunching Notable now grants 0.25 Life Flask Charges per second (was 0.1).
+- [Rework] Wellspring Notable now grants 40% increased Mana Recovery from Flasks, and 30% of Mana Recovery from Flasks also applies to Life.
+
+### Critical Strike, Accuracy, and Ailment Overhaul
+
+- [Removed] Chance to Blind and chance to Daze were removed from the Passive Skill Tree, and replaced with damage or other modifiers related to Blind, Daze and Stun.
+- [Removed] Chance to Impale was removed from the Passive Skill Tree.
+- [Removed] Sources of Armour Break were removed from the Passive Skill Tree.
+- [Removed] With a few exceptions, increases to Critical Hit Chance were removed or replaced on the Passive Skill Tree.
+
+### Charges and "Recently" Conditions
+
+- [Removed] Sources of increased maximum Endurance, Frenzy and Power Charges were removed from the Passive Skill Tree, retaining only the Notables that previously granted +2 to maximum of a type of Charge. Those Notables now grant +1 to maximum of the corresponding Charge type.
+- [Buff] Notables that previously granted +1 to maximum of a type of Charge now have increased values for the other stats they are paired with.
+- [Rework] Passive Skills that previously increased Critical Damage Bonus if you've consumed a Power Charge Recently now apply if you've consumed a Power Charge in the past 8 seconds.
+- [Rework] Passive Skills that previously increased Armour if you've consumed an Endurance Charge Recently now apply if you've consumed an Endurance Charge in the past 8 seconds.
+- [Rework] Flashfire Notable now grants 15% of Damage as Extra Fire Damage if you've consumed an Endurance Charge in the past 8 seconds (was 3% per Endurance Charge consumed Recently). The surrounding Small Passives now grant 18% increased Fire Damage if you've consumed an Endurance Charge in the past 8 seconds (was 3% increased Fire Damage per Endurance Charge consumed Recently).
+- [Nerf] Ursine Fury Notable (GitHub EN: Furious Bear) now grants 25% increased Damage if you've consumed a Frenzy Charge in the past 8 seconds (was 30% if you've consumed a Frenzy Charge Recently), and 5% increased Skill Speed (was 10% if you've consumed a Frenzy Charge Recently).
+
+### Speed and Offense Notables
+
+- [Nerf] Quickening Notable (GitHub EN: Acceleration) now grants 6% increased Skill Speed (was 10%).
+- [Nerf] Battle Fervour Notable (GitHub EN: Battle Fever) now grants 4% increased Skill Speed (was 5%).
+- [Rework] Honed Instincts Notable now grants 6% increased Skill Speed (was 8%) and 10% increased Projectile Speed (was 8%).
+- [Nerf] Lightning Quick Notable now grants 6% increased Attack and Cast Speed with Lightning Skills (was 8%).
+- [Rework] Electrotherapy Notable now grants 20% increased Electrocution duration, and no longer grants 5% increased Skill Speed.
+- [Nerf] Spirit Of The Wolf Notable (GitHub EN: Alpha Wolf) now grants 6% increased Skill Speed while Shapeshifted (was 8%).
+- [Nerf] Swift Claw Notable now grants 8% increased Skill Speed while Shapeshifted (was 10%).
+- [Rework] Overwhelm Notable now grants 25% increased Damage with Two-Handed Weapons (was 40%), and no longer has 5% reduced Attack Speed.
+- [Rework] Rending Earth Notable (GitHub EN: Split the Earth) now grants Mace Slam Skills you use yourself a 20% chance to cause an additional Aftershock (was 10%), and no longer grants Mace Strike Skills a 10% chance to deal Splash Damage.
+- [Rework] Return to Nature Notable now grants 25% increased Damage if you've killed Recently, and 20% increased Skill Effect Duration for Plant Skills (was 50% increased Armour Break inflicted by Overgrown Plant Skills).
+
+### Defenses, Companions, and Banners
+
+- [Nerf] Viper's Pact Notable now grants Companions a 10% chance to Poison on Hit (was 40%), and grants 16% increased Magnitude of Poison you inflict.
+- [Buff] Dominion Notable (GitHub EN: Domination) now causes Archon Buffs on you to have 65% less effect (was 50% reduced effect).
+- [Rework] Rallying Stand Notable (GitHub EN: Resilient Rally) now removes all Damaging Ailments from you when you place a Banner, and grants 15% increased Aura Magnitude for Banner Skills.
+- [Rework] Symbol of Defiance Notable: when you place a Banner, recover 8% of maximum Life and 8% of maximum Mana.
+
+### Small Passives
+
+- [Buff] The first two Small Passives at the Monk start now grant 10% increased Attack Damage (was 4% increased Skill Speed).
+- [Nerf] Small Passives that grant both Attack Speed and Companion Attack Speed now grant 3% increased Attack Speed to Companions (was 6%).
+- [Nerf] Small Passives that grant Companion Attack Speed now grant 5% increased Attack Speed to Companions (was 10%).
+- [Buff] Small Passives that grant Spear Damage now grant 12% increased Spear Damage (was 10%).
+- [Buff] Small Passives that increase Chaos Damage now grant 13% (was 7%).
+
+> **Warning:** These figures come from the leaked Tencent client notes and community translations, and may differ from GGG's final English notes. Notable names differ between sources (GitHub EN back-translations vs PoE2DB US).
+
+## Active Skill Changes
+
+Names follow PoE2DB US. Where the GitHub EN notes translate literally, the alternate name appears in parens.
+
+### Crossbow, Grenade & Gunpowder Skills
+
+- **Rework**: Crossbow skills reworked so skill combos feel better, Grenades and Bolts synergise more, and using Bolts is more rewarding.
+- **Mechanic**: Inactive Crossbow Ammunition skills now also reload according to their own reload times.
+- **Mechanic**: Firing a Grenade now consumes 1 Cooldown Use per Grenade fired. Additional Grenades fire in rapid succession instead of simultaneously.
+- **Mechanic**: Gas (Poison) clouds no longer detonate when touching Ignited enemies.
+- **Buff** Cluster Grenade: Heat consumed 15 → 5.
+- **Buff** Explosive Grenade: Heat consumed 15 → 5.
+- **Buff** Incendiary Shot: Heat consumed 15 → 5.
+- **Buff** Gas Grenade:
+  - Base radius: 1.4-2 metres (by level) → 1.8 metres at all levels.
+  - Cooldown Uses now scale with gem level, up to 6 at level 20 (was 3 at all levels).
+  - Poison cloud expands faster and its Area of Effect scales with gem level.
+  - Levels 5-20 explosion: 218-612% → 261-735% Attack Damage.
+  - Levels 5-20 Poison cloud: 218-612% → 232-779% Attack Damage.
+- **Rework** Mortar Cannon:
+  - Cooldown now equals the cooldown of the socketed Grenade skill.
+  - Duration 8 → 12 seconds.
+  - Mortar Cannon has 35% less Life.
+  - Placement cost and the supported Grenade's Mana cost are both 50% less.
+  - Fixed the tooltip stating a limit of 1 when the real default limit was 2.
+- **Rework** Explosive Shot: Hitting an Ignited enemy now causes an explosion around it, dealing a percentage of its Ignite damage per second. The skill can no longer inflict Ignite itself.
+- **Nerf** Fragmentation Rounds: Explosions originating from Unique enemies no longer deal 50% more Hit damage.
+- **Buff** High Velocity Rounds: Sundered Armour (GH: Riven Armour) duration now matches Armour Break (15 seconds) and refreshes when reapplied.
+- **Mechanic** Plasma Blast: Cannot be cancelled once it reaches 90% charge. It finishes charging to 100% and fires the bolt, preventing accidental cancels.
+- **Buff** Rapid Shot: Can keep firing after reaching maximum Heat instead of stopping from overheating.
+- **Rework** Shockburst Shards (was Galvanic Shards):
+  - Renamed from Galvanic Shards.
+  - Hitting a Shocked enemy now causes a damaging pulse; its more damage multiplier and Area of Effect increase with the number of shards that hit.
+  - Can no longer inflict Shock, build up Electrocution, or Chain.
+  - Skill level 5 → 9.
+- **Rework** Galvanic Rounds (was Shockburst Rounds; GitHub EN lists the new name as Voltaic Rounds):
+  - Renamed from Shockburst Rounds.
+  - Removed the restriction preventing it from inflicting Shock.
+  - Now releases a Chaining lightning beam on hit. The beam deals the same damage as the Projectile and Chains twice.
+  - Levels 1-20 damage: 10-36% → 30-190% Attack Damage, with 400% more chance to Shock.
+  - Skill level 11 → 5.
+- **Buff** Stormblast Bolts:
+  - Can now be hit and detonated by arcing shots, such as Galvanic Rounds Chaining to the bolts.
+  - Levels 9-20 explosion: 222-470% → 267-632% Attack Damage.
+  - Deals 30% more damage when detonated by a Detonator skill.
+  - Skill level 9 → 11.
+- **Buff** Artillery Ballista: Levels 7-20 bolts: 24-40% → 29-52% of base Attack Damage. Ballistas now have 35% less Life.
+- **Buff** Siege Ballista:
+  - Levels 9-20 bombardment: 44-66% → 54-87% Attack Damage.
+  - Levels 9-20 explosion: 88-132% → 108-174% Attack Damage.
+  - Duration 8 → 12 seconds.
+  - Ballistas now have 35% less Life.
+
+### Bow & Projectile Skills
+
+- **Buff** Detonating Arrow (GitHub EN pairs it with Explosive Shot): 20% reduced base Mana cost.
+- **Buff** Gas Arrow (levels 7-20):
+  - Explosion: 147-281% → 307-876% Attack Damage.
+  - Poison cloud: 115-218% → 273-779% Attack Damage.
+- **Nerf** Ice-Tipped Arrows: Ice Fragments can now only be triggered once per enemy per use of the skill.
+- **Mixed** Snipe:
+  - No longer breaks Stealth before release.
+  - Base Mana cost reduced by 50%.
+  - Levels 3-20 Ice Burst explosion: 764-3067% → 484-2337% Attack Damage.
+  - Explosions originating from Unique enemies no longer deal 33-70% more Hit damage.
+- **Mechanic** Projected Mirage (was Mirage Archer): Renamed from Mirage Archer.
+
+### Melee, Mace & Slam Skills
+
+- **Buff**: Many Mace skills lose their Attack Speed penalties and instead use Added Attack Time that scales with Attack Speed. Generally faster with Two Hand Maces, similar or slightly faster with One Hand Maces.
+- **Buff** Armour Breaker:
+  - Base Attack Speed 80% → 100%, with 0.15 seconds Added Attack Time.
+  - Dual Wielding Attack Speed bonus 40% → 30% more.
+  - No longer grants +0.2 metres Melee Strike Range.
+  - Quality: 0-20% increased → 0-20% more Armour Break inflicted.
+- **Buff** Boneshatter (Attack Speed): Base Attack Speed 60% → 100%, with 0.45 seconds Added Attack Time. No longer grants +0.2 metres Melee Strike Range.
+- **Buff** Boneshatter (Endurance Charges): Now grants Endurance Charges when Stunning enemies: 1 for Normal or Magic, 2 for Rare, 3 for Unique.
+- **Buff** Forge Hammer (GitHub EN: Hammer of the Forge): Base Attack Speed 70% → 100%, with 0.3 seconds Added Attack Time.
+- **Buff** Sunder: Now carries your momentum when used while moving.
+- **Buff** Earthquake:
+  - Removed the 100% increased effect on the Jagged Ground it creates.
+  - Jagged Ground eruption delay is now a Detonation Time instead of scaling with Skill Effect Duration.
+  - Can now create Jagged Ground on top of existing Jagged Ground.
+  - Base Attack Speed 75% → 100%, with 0.2 seconds Added Attack Time.
+- **Buff** Earthshatter (GitHub EN: Spiked Slam): Base Attack Speed 80% → 100%, with 0.1 seconds Added Attack Time. Now steps forward when attacking, like Volcanic Fissure.
+- **Buff** Molten Blast:
+  - Base Attack Speed 75% → 100%, with 0.2 seconds Added Attack Time.
+  - When it inflicts Ignite, it also inflicts Armour Break equal to 50% of the Ignite damage.
+- **Buff** Volcanic Fissure: Base Attack Speed 80% → 100%, with 0.15 seconds Added Attack Time.
+- **Mechanic** Hammer of the Gods: Hammer fall time is no longer affected by Duration modifiers.
+- **Buff** Whirling Assault: Quality 20% increased Attack Speed → 30% more Stun buildup.
+- **Nerf** Killing Palm: Levels 1-20 can dash to and strike 2-4 additional valid targets. Previously the additional dashes had no limit and could chain across many enemies.
+- **Buff** Cull The Weak: Now strikes an additional target when successfully Culling an enemy.
+
+### Spear & Wind Skills
+
+- **Nerf** Twister (GitHub EN: Whirling Dragon): Levels 1-20 damage: 80-232% → 65-171% Attack Damage.
+- **Buff** Tornado: Now deals 50% more Physical Damage at all gem levels.
+- **Mechanic** Righteous Descent (granted by The Ordained Unique Spear; GitHub EN: The Chosen): Can now be correctly supported by Support Gems that benefit Leap skills.
+
+### Banners, Warcries, Totems & Ancestral Spirits
+
+- **Rework**: Banner skills no longer share a global limit; you can have 1 of each type of Banner.
+  - Glory required to use: 200 → 100.
+  - Glory generated per Hit is halved.
+  - Duration: 6-9.8 seconds (levels 4-20) → 10 seconds at all levels.
+  - Aura radius: 6 metres at all levels → 4.5-6.1 metres at levels 4-20.
+  - Banners generate 50% less Glory from attacking Unique Monsters.
+- **Buff**: Ancestrally Boosted Strikes now summon 2 Ancestors. Ancestors have improved behaviour and generally hit the same target as you. Their damage counts as dealt by you personally, but they deal 50% less damage.
+- **Buff**: Channelling Strike skills can now be Ancestrally Boosted. Ancestral Spirits channel for the same duration as the player. For Sustained Skills, channel duration cannot exceed the duration the skill can be sustained.
+- **Nerf**: The player must now pay the skill cost each time a Totem uses a skill.
+- **Mechanic**: Totems and other objects that use skills on your behalf now use your skill cooldowns instead of their own, and can consume your Charges or Infusions for the relevant skills.
+- **Buff** Ancestral Warrior Totem: No longer costs Mana to place.
+- **Buff** Shockwave Totem: 70% reduced Mana cost.
+- **Nerf** Ferocious Roar: Inflicts approximately 30% less Armour Break per Empowered Hit.
+- **Rework** Infernal Cry: Combust now deals Attack Damage based on weapon damage: 61-181% Attack Damage at levels 3-20 (was base Fire Attack Damage).
+- **Rework** Corrupting Cry: Reworked for the new Corrupted Blood mechanic. Inflicts 21-1033 Corrupted Blood, scaling with the main gem's level, and 50% more Corrupted Blood against Unique enemies.
+
+### Minion, Chaos & Poison Skills
+
+- **Buff**: Quality on Persistent Minion Skill Gems now also applies to skills the Minions use when commanded (previously only the Persistent Skill used to summon).
+- **Mechanic**: Levelling Minion Skills now states in the description that the corresponding Minions' base stats improve.
+- **Mechanic** Archon of Chayula (granted by the Ascendancy Passive of the same name): Now has the Sustained tag (GitHub EN: Persistent).
+- **Buff** Bone Offering (GitHub EN: Armoured Offering): The explosion is now correctly affected by Area of Effect modifiers.
+- **Buff** Dark Effigy: Mana cost reduced by 70%.
+- **Mixed** Essence Drain: Levels 1-20 Chaos damage per second: 9.2-443.5 → 7.8-454.8.
+- **Rework** Plague Bearer:
+  - Continuously stores Poison damage based on the Magnitude of your Poisons still affecting targets.
+  - Its damage is no longer affected by damage modifiers, since it uses already-modified Poison damage.
+  - Stored Poison: 4% → 6% of expected Poison damage.
+  - Levels 4-20 storage limit: 197-15257 → 296-22886.
+- **Buff** Grave Command (granted by The Unborn Lich Unique Staff): Created Soul Crystals now grant tethered Undead Minions more damage based on the number of Undead Minions you control. Monsters bound to Soul Crystals now correctly count as Undead Minions.
+- **Buff** Remnants of Kalguur (GitHub EN: Kalguuran Remnants): 50% chance to create a Remnant when Immobilising an enemy (was Stun only). Quality bonuses from Gemling Legionnaire's Advanced Thaumaturgy now apply correctly.
+- **Buff** Mist Raven (granted by The Auspex Unique Body Armour; GitHub EN: The Astrologer): More consistently prioritises enemies that can be Culled.
+- **Buff** Overwhelming Presence (levels 8-20): Enemies in your Presence now have 18-24% less Elemental Ailment Threshold and 19-25% less Stun Threshold (was reduced for both).
+- **Mixed** Toxic Domain:
+  - Levels 13-20 Pustule explosions: 84-119% → 82-110% Attack Damage.
+  - Pustule explosion scaling on level-up adjusted, so higher gem levels no longer need as much Poison damage to detonate Pustules quickly. Still possible, but greatly improved.
+- **Mixed** Toxic Growth:
+  - Levels 5-20 Pustule explosions: 46-100% → 45-93% Attack Damage.
+  - Same level-up scaling improvement as Toxic Domain.
+
+### Elemental, Spell & Utility Skills
+
+- **Buff**: Parry and Raise Shield now have inherent gem level progression across levels 1-20 (was only level 1). Existing items are unaffected.
+- **Mixed** Charge Regulation (levels 14-20): Power Charge Critical Hit Chance 24-26% more → 27-30% increased. Frenzy Charge Attack Speed 24-25% → 18-19% increased.
+- **Nerf** Elemental Sundering: Ice Pulses originating from Unique enemies no longer deal 50% more damage.
+- **Buff** Fury of the Mountain: 25% reduced base Mana cost.
+- **Nerf** Glacial Cascade: Consuming Freeze now deals 250% more damage (was 250% more against non-Unique and 425% more against Unique enemies).
+- **Rework** Herald of Ash (levels 4-20): Now treats 30-49% of Overkill damage as Fire Damage for inflicting Ignite (previously Ignite dealt Fire Damage per second equal to 17.67-23% of Overkill damage). Core function unchanged; fixes several issues that stopped Ignite working correctly.
+- **Rework** Herald of Blood (levels 4-20): Bleeding you inflict has 10-29% increased Magnitude, and the 43-59% chance to Aggravate Bleeding is removed.
+- **Buff** Leylines (GitHub EN: Leyline): Levels 1-20 standing on Leylines grants 10-29% more damage (was only Spell damage).
+- **Buff** Magma Barrier: Description notes Cooldown Recovery Rate modifiers also apply to Infusion time (text only). Charge time is now a recurring interval affected by cooldown modifiers; full Infusion takes 4 seconds (was 8).
+- **Mechanic** Mantra of Destruction (GitHub EN: Omen of Ruin): Now counts as a Spell.
+- **Nerf** Mirror of Refraction (granted by Atziri's Rule Unique Staff; GitHub EN: Refracting Mirror): Can no longer trigger additional Projectiles when the mirror shatters.
+- **Nerf** Pinnacle of Power (granted by Adonia's Ego Unique Wand): Removed the 5 seconds of buff duration per Power Charge consumed. Base buff duration is now 12 seconds.
+- **Nerf** Refutation (GitHub EN: Riposte / Counter): Can no longer be obtained.
+- **Nerf** Snap (GitHub EN: Cataclysm): Explosions originating from Unique enemies no longer deal 50% more Hit damage.
+- **Buff** Soaring Midnight (granted by Darkness Enthroned Unique Shield; GitHub EN: Midnight Soar): Base cost is now 0, so other base cost modifiers can affect it. Embrace of the Fallen Sky is unaffected.
+- **Mixed** The Stars Answer (granted by Runeseeker's Call Unique Wand; GitHub EN: Call of the Stars):
+  - Base Critical Hit Chance: small stars 8% → 11%, large stars 12% → 14%.
+  - Level 20 small stars: 240-361 → 245-368 Physical and 245-368 Cold Damage, with lower per-level scaling.
+  - Level 20 large stars: 361-451 → 394-592 Physical and 394-592 Cold Damage, with lower per-level scaling.
+  - Base Area of Effect radius: small stars 0.8 → 1 metre, large stars 1.4 → 1.7 metres.
+
+## Support Gem Changes
+
+### General Support Mechanics
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Triggered effect supports | Mechanic | Triggered-effect supports now work with both Attacks and Spells, dealing damage matching the supported skill's type. Affects Accelerated Growth, Accelerated Growth II, Catalysing Elements, Electromagnetism, Fan The Flames I and II, Mana Flare, Living Lightning I and II, Static Shocks. |
+| Attack Hit assumption | Mechanic | Support gems no longer assume Attacks Hit enemies. Attacks that cannot Hit (Hollow Form, thrown Traps) are no longer supported by many gems, though they can still support skills socketed in Hollow Form or triggered by Traps. Fixes cases like Merciless Criticals socketing into Hollow Form with no effect. Many attack-support descriptions updated. |
+
+### Triggered Skills & Explosions
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Accelerated Growth I | Buff | Triggered explosion deals 3–5 Physical at level 1 up to 150–225 at level 20 (was 4–6 and 111–167). |
+| Accelerated Growth II (Malignant Growth) | Rework | Renamed Malignant Growth. No longer Blinds. Radius 2.5 m (was 1.8 m), detonates after 3 s (was 1.2 s). Damage 5–7 at level 1 up to 225–338 at level 20 (was 4–6 and 111–167). |
+| Armour Explosion | Buff | Now scales with Active Gem level: 75–365% Attack Damage at levels 1–20 (was 30% of Default Attack Damage). Radius 1.6 m (was 1.4 m). |
+| Brambleslam | Rework | Triggered skill no longer deals 35% of Default Attack Damage. Now scales with supported skill level: 50–109% Weapon Damage at level 20. |
+| Caltrops | Rework | No longer 75% of Default Attack Damage. Now scales with supported skill level: 75–234% Weapon Damage at level 20. |
+| Crater | Rework | No longer 35% of Default Attack Damage. Now scales with level: 50–109% Weapon Damage at level 20. Fissure lasts 10 s (was 6 s). |
+| Deadly Resolve | Buff | Deals 90–438% Attack Damage at levels 1–20 (was 90–367%). |
+| Dreamer's Knell | Rework | No longer 40% of Default Attack damage. Now scales with supported skill level: 40–125% Weapon Damage at level 20. |
+| Eonyr's Thunder | Rework | Electrical Outburst has no Cooldown and no longer scales with main Gem level. Description now states it cannot apply Electrocute buildup. Deals Lightning Damage equal to 15% of Corpse max Life (was 5–14%). Radius 2 m (was 1.5–2.1 m). |
+| Volcanic Eruption | Rework | No longer 20% of normal Attack damage. Now scales with supported skill level: 20–62% Weapon damage at level 20. |
+| Xibaqua's Rending | Buff | Explosion deals base Fire damage equal to 10% of Corpse max Life (was 6%). Radius 2 m (was 1.5 m). |
+| Poison Spores | Nerf | Pustule explosions deal 38–110% Attack Damage at levels 1–20 (was 38–119%). Cooldown 1 s (was 0.1 s). Level scaling reworked: previously higher gem levels raised the Poison needed to detonate Pustules faster, discouraging leveling. Greatly improved. |
+| Haemocrystals | Rework | No longer Consumes Bleeding. Hitting a Bleeding enemy Triggers the crystal-creating skill. Now a Shard Skill and Triggered Haemocrystals follow Shard rules. Base radius 1.5 m (was 1.0 m). |
+| Impending Doom | Rework | Triggers Doom Blast when a target Cursed by the supported skill is killed (was when the Curse expired). |
+| Fan The Flames | Buff | 10 Cooldown uses (was 5), gaining 1 use every 0.2 s (was 0.5 s). |
+| Mana Flare | Nerf | Now only supports skills you use yourself. |
+| Empowered Spark I (Charged Spark) | Rework | Renamed Charged Spark. Generating a Power Charge grants a Buff making your next 3 Spells Trigger Charged Spark (was Empowered next 3 Attacks). No longer consumes Cold Infusions to infuse it. |
+| Empowered Spark II (Arctic Spark) | Rework | Renamed Arctic Spark. Generating a Power Charge grants a Buff making your next 3 Spells Trigger Arctic Spark. |
+
+### Damage & Multipliers
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Behead I | Buff | On killing Rare Monsters with supported Strike skills, you gain one of its Modifiers for 30 s (was 20 s). |
+| Biting Frost I | Nerf | Removed 20% more Damage against Frozen Unique enemies. |
+| Biting Frost II | Nerf | Removed 20% more Damage against Frozen Unique enemies. |
+| Brutality I | Rework | Gain 25% of Damage as Extra Physical and deals 50% less Elemental Damage (was 25% more Physical, no Elemental or Chaos Damage). |
+| Brutality II | Rework | Gain 30% of Damage as Extra Physical and deals 50% less Elemental Damage (was 30% more Physical, no Elemental or Chaos Damage). |
+| Brutality III (Brute Force) | Nerf | Renamed Brute Force. Removed 20% chance for Hits to ignore enemy Physical Damage Reduction. |
+| Combo Finisher I | Rework | Combo lost after 6 s without gaining Combo (was 4 s). 40% more Damage (was 25%). Requires 5 Combo (was 3). |
+| Combo Finisher II | Rework | Combo lost after 8 s (was 6 s). 50% more Damage (was 40%). |
+| Controlled Destruction | Buff | Supported Spells deal 30% more Hit Damage (was 25%). |
+| Exploit Weakness | Buff | Cost Multiplier 120% (was 130%). |
+| Gambleshot | Rework | Removed 15% less Projectile Damage. Cost Multiplier 120% (was 100%). |
+| Garukhan's Resolve | Rework | Now in the Combo Finisher group. Supported skill requires 12 Combo to use. |
+| Inhibitor (Charge Inhibitor) | Rework | Renamed Charge Inhibitor. Supports any skill you use or Trigger. While you have Charges the skill deals more Damage but cannot Consume Charges. |
+| Morgana's Tempest | Buff | Removed 35% less Damage. |
+| Perfection | Rework | Buff stacks up to 3 times (was 4), each stack 8% more Damage (was 5%). |
+| Practiced Combo | Buff | 50% chance to gain an additional Combo on Hit (was 40%). |
+| Spectral Volley | Rework | Removed 60% less damage when not fired from Spectral Projectiles. Now 20% less damage when fired from Spectral Projectiles (was 20% more). |
+| Stoicism I | Buff | 4% more damage per second (was 1%). |
+| Stoicism II | Buff | 5% more damage per second (was 2%). |
+| Streamlined Rounds | Buff | 50% less damage (was 60%) and 30% less Reload Speed (was 50%). |
+| Supercritical | Nerf | 75% increased Critical Damage Bonus (was 100%). |
+| Tasalio's Rhythm | Rework | Each Rhythm stack gives 15% more damage (was 10%) and reduces Perfect Timing window by 50% per stack (was 30%). Stacks up to 3 times (was 5). |
+| Uhtred's Constellation | Nerf | Can no longer support Triggered Gems. Cost Multiplier 150% (was 100%). |
+| Uhtred's Rite | Rework | 20% more damage if you used a Life Flask in the past 8 s. 20% increased Mana Cost Efficiency if you used a Mana Flask in the past 8 s. Previously granted while the Flask was active. |
+| Vorana's Siege | Buff | 25% more Hit damage against Isolated targets (was 20%). |
+| Window of Opportunity II | Rework | 45% more damage when released with Perfect Timing (was 35%). Removed Deflection Rating equal to 15% of Evasion Rating for 8 s. |
+| Withering Touch | Buff | Removed 25% less damage. |
+
+### Elemental, Exposure & Conversion
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Electrocution | Buff | Removed restriction that supported skills cannot inflict Shock. |
+| Frozen Spite | Buff | Can support any skill that can Hit enemies (was only Attacks). |
+| Frostfire | Rework | Consumes all consumable Freezes on enemies for 25% more Ignite Damage, plus 25% more per Freeze Consumed. |
+| Ice Bite I | Rework | Supports skills you use or Trigger (was only yourself). On Freeze, 25% of Damage as extra Cold for 6 s (was 5 s). Freezing a Unique enemy grants 50% more Buff Duration. |
+| Ice Bite II | Buff | Supports skills you use or Trigger (was only yourself). Freezing a Unique enemy grants 50% more Buff Duration. |
+| Innervate | Rework | On Shock or Electrocute, gain 25% of Damage as extra Lightning for 5 s (was effect on killing Shocked enemies). |
+| Potent Exposure | Buff | 30% increased Exposure Effect (was 20%). |
+| Rising Tempest | Mechanic | Description-only: 12% more Elemental damage per Elemental skill type used in the past 8 s (was Recently). Time window doubled, mechanic otherwise unchanged. |
+| Stormfire | Buff | Ignites on Shocked targets deal 25% of Fire damage as extra Lightning (was 20%). |
+| Thrill of the Kill I | Buff | Renamed from Thrill of the Kill. Grants 25% of damage as Lightning (was only applied to Attacks). |
+| Thrill of the Kill II | Buff | Grants 25% of damage as Lightning (was only applied to Attacks). |
+
+### Ailments & Damage over Time
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Acrimony | Rework | Cost Multiplier 120% (was 100%). Enemies hit by non-Ailment DoT have 100% reduced Life Regeneration Rate (was 50%). Supported skills deal 20% more non-Ailment DoT. |
+| Blind I (Ambush) | Rework | Renamed Ambush. Inflicts Blind when Hitting enemies on Full Life (was any enemy). |
+| Blind II (Blind Efficacy) | Rework | Renamed Blind Efficacy. No longer Blinds on Hit. Blind has 40% increased Effect (was 20%). |
+| Decaying Hex | Rework | Desecrated Decay applies a non-damaging Debuff that continuously inflicts Decay (was Chaos Damage over Time). |
+| Derange | Rework | Removed extra Energy Shield Cost equal to Intelligence and 8% more non-Ailment DoT per 100 Intelligence. Now also costs Energy Shield equal to 100% of Mana Cost and deals 30% more non-Ailment DoT. Can now support Channelling Skills. |
+| Eternal Flame I | Rework | Removed 25% less Flammability Magnitude. 75% increased Ignite Duration on enemies (was 100%). |
+| Eternal Flame III (Conflagration) | Rework | Renamed Conflagration. No longer in the Eternal Flame lineage. |
+| Ignite I | Rework | 30% more Flammability Magnitude (was 100%). Ignites deal Damage 20% faster. |
+| Ignite II | Rework | 40% more Flammability Magnitude (was 150%). Ignites deal Damage 25% faster. |
+| Ignite III | Rework | 50% more Flammability Magnitude (was 200%). Ignites deal Damage 30% faster (was 15%). |
+| Searing Flame I | Rework | 10% less Hit damage (was 25% less). Ignites have 50% more Magnitude (was 75%). |
+| Searing Flame II | Rework | 20% less Hit damage (was 30% less). Ignites have 75% more Magnitude (was 100%). |
+| Swift Affliction I and II | Buff | Additionally grant 30% more Magnitude of Damaging Ailments. |
+| Swift Affliction III (Sudden Torment) | Rework | Renamed Sudden Torment. |
+
+### Armour Break, Stun & Endurance
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Armour Demolisher I and II | Mechanic | Now support skills that can Hit. |
+| Brittle Armour | Buff | Fully Broken Armour from supported skills also causes the target to take increased Cold Hit Damage. |
+| Corrosion | Nerf | Inflicts Armour Break equal to 30% of Poison Damage (was 80%). |
+| Enduring Impact I | Rework | On Heavy Stun, +10% chance per Power of the enemy to gain an Endurance Charge. Can Surpass 100%. |
+| Enduring Impact II | Rework | On Heavy Stun, +15% chance per Power of the enemy to gain an Endurance Charge. Can Surpass 100%. |
+| Mark for Death | Rework | Marked enemies take 30% increased Armour Break (was Hits Broke Armour equal to 10% of Physical Damage). |
+| Mark for Death II | Rework | Marked enemies take 40% increased Armour Break (was Hits Broke Armour equal to 15% of Physical Damage). |
+| Practical Magic I | Rework | On Heavy Stun, gain 15% more Spell Damage for 8 s (was increased Spell Damage). |
+| Stun III (Relentless Stun) | Rework | Renamed Relentless Stun. |
+| Styrn's Mountain | Nerf | 25% more Stun Threshold against Heavy Stuns while using supported skills (was 50%). |
+| Uul-Netol's Embrace | Nerf | Armour Break equal to 5% of Chaos damage dealt (was 20%). |
+
+### Removed, Restored & Converted Support Gems
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Admixture | Removed | Can no longer be obtained. |
+| Armour Break I, II and III | Removed | Can no longer be obtained. Existing gems provide the Break Endurance effect and join its lineage. |
+| Bleed I, II, III and IV | Removed | Can no longer be obtained. |
+| Blindside | Removed | Can no longer be obtained. |
+| Bounty II | Removed | Can no longer be obtained. |
+| Forked Fissures | Removed | Can no longer be obtained. |
+| Break Endurance | Restored | Re-enabled. When supported skills Fully Break Armour, 10% chance per point of Energy the enemy has to gain an Endurance Charge. Can Surpass 100%. |
+| Break Posture | Restored | Can be obtained again. |
+| Brutus' Brain | Removed | Can no longer be obtained. |
+| Catha's Brilliance | Removed | Can no longer be obtained. |
+| Catharsis | Removed | Can no longer be obtained. Existing copies removed on login. |
+| Cold Penetration | Removed | Can no longer be obtained. Existing gems converted to the new Elemental Penetration Support Gem. |
+| Commiserate | Removed | Can no longer be obtained. |
+| Excise | Removed | Can no longer be obtained. |
+| Fire Penetration | Removed | Can no longer be obtained. Existing gems converted to Elemental Penetration. |
+| Incision | Removed | Can no longer be obtained. |
+| Pitiless Critical I | Removed | Can no longer be obtained. |
+| Pitiless Critical II | Removed | Can no longer be obtained. |
+| Infernal Legion III | Restored | Can be obtained again. Minions take Fire Damage per second equal to 20% of max Life and Ignite enemies within 2 m as though dealing Base Fire Damage equal to 15% of max Life. |
+| Lightning Penetration | Removed | Can no longer be obtained. Existing gems converted to Elemental Penetration. |
+| Overreach | Removed | Can no longer be obtained. |
+| Persistent Ground III | Removed | Can no longer be obtained. |
+| Pin II | Removed | Can no longer be obtained. |
+| Pin III | Removed | Can no longer be obtained. |
+| Pinpoint Critical | Removed | Can no longer be obtained. |
+| Poison I, II and III | Removed | Can no longer be obtained. |
+| Practical Magic II | Removed | Can no longer be obtained. |
+| Projectile Acceleration III | Removed | Can no longer be obtained. |
+| Rapid Attacks III | Removed | Can no longer be obtained. |
+| Remnant Potency III | Removed | Can no longer be obtained. |
+| Rending Apex | Removed | Can no longer be obtained. |
+| Upwelling I and II | Removed | Can no longer be obtained. |
+| Urgent Totems III | Removed | Can no longer be obtained. |
+| Volatility | Removed | Can no longer be obtained. Existing items deleted on login. |
+
+### Attacks, Melee & Crossbow Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Crescendo II | Rework | Non-Final Strikes have 25% increased Attack Speed (was 15% more). |
+| Crescendo III (Ancestral Crescendo) | Rework | Renamed Ancestral Crescendo. |
+| Culmination I and II | Mechanic | Now support skills you use yourself. |
+| Double Barrel I and III | Buff | Cost Multiplier 100% (was 110%). |
+| Double Barrel II | Rework | Cost Multiplier 100% (was 110%). Removed auto-reload on Heavy Stun and 20% less Reload Speed. |
+| Fist of War III | Buff | Ancestrally Boosted at most once every 10 s (was 14 s). |
+| Fresh Clip I (Fresh Clip) | Rework | Renamed Fresh Clip. 1% more Damage per bolt Reloaded in the past 8 s (was 6 s). |
+| Fresh Clip II (Rapid Clip) | Rework | Renamed Rapid Clip. 2% more Damage per bolt Reloaded in the past 4 s (was 1% in the past 8 s). |
+| Pursuit III | Rework | 35% more Melee Damage if you Hit and Damaged an enemy with a Projectile Attack Recently. Removed 30% more Melee Damage within the past 2 s. |
+| Retaliate I | Rework | 35% more Attack damage while you have Stun buildup (was up to 40% scaling with Stun bar). |
+| Retaliate II | Rework | 40% more Attack damage while you have Stun buildup (was up to 40% scaling with Stun bar). |
+| Retreat III | Rework | 35% more Projectile damage if you dealt a Melee Hit Recently (was 30% within the past 2 s). |
+| Ratha's Assault | Buff | Removed from the Rapid Attacks category, can be used with Rapid Attacks gems. Removed 10% increased Attack Speed. |
+| Rapid Attacks II | Nerf | 20% increased Attack Speed (was 25%). |
+| Rakiata's Flow | Nerf | Now only supports Empowered Spells or Attacks (was any skill that can Hit). |
+
+### Projectiles & Chaining Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Nova Projectiles II (Projectile Burst) | Rework | Renamed Projectile Burst. Cooldown 4 s (was 8 s). |
+| Pin I | Rework | Renamed Pin. |
+| Projectile Acceleration I | Nerf | 40% increased Projectile Speed (was 40% more). |
+| Projectile Acceleration II (Phasing) | Rework | Renamed Phasing. Removed 40% more Projectile Speed and 40% Pierce chance. Now 40% increased Projectile Speed, and Projectiles do not collide with enemies within 6 m. |
+| Projectile Deceleration I (Heavy Projectiles I) | Buff | Renamed Heavy Projectiles I. Projectiles also deal 10% more Damage. |
+| Projectile Deceleration II (Heavy Projectiles II) | Buff | Renamed Heavy Projectiles II. Projectiles also deal 15% more Damage. |
+| Punch Through | Rework | Inflicts Easy Target with 15% Magnitude (was 3% per metre of expected Knockback distance). |
+| Ricochet I | Rework | 75% chance to Chain an additional time from terrain (was 40%). Cost Multiplier 120% (was 100%). |
+| Ricochet II | Rework | 100% chance to Chain an additional time from terrain (was 50%). Cost Multiplier 120% (was 100%). |
+| Long Fuse I and II | Buff | Removed restriction that Grenades cannot explode until Detonation Time elapses. Grenades can be detonated early for a Damage bonus. |
+| Volt | Buff | Gains 4 Voltaic Charge per metre, max 40 (was 2 per metre, max 30). Chains an additional time per 40 Voltaic Charge. |
+
+### Area, Ground & Hazard Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Delayed Reaction | Buff | Hazards that previously had no Duration now have a Base Duration of 2 s. |
+| Encroaching Ground | Nerf | 10% more Radius per second, max 50% more (was 20% increased Area of Effect per second, max 100%). |
+| Fortress II | Buff | Removed 20% less Area of Effect. |
+| Holy Descent | Buff | Creates Consecrated Ground lasting 8 s on landing (was 4 s). |
+| Jagged Ground I | Buff | Base Duration 8 s (was 4 s). |
+| Jagged Ground II (Fractured Ground) | Rework | Renamed Fractured Ground. |
+| Persistent Ground I | Mechanic | Now a Tier 3 Support Gem (was Tier 2). |
+| Persistent Ground II | Mechanic | Now a Tier 5 Support Gem (was Tier 3). |
+| Rearm I | Buff | Now a Tier 1 Support Gem (was Tier 3). Triggered Hazards have 25% chance to re-arm (was 20%), can Surpass 100%. |
+| Rearm II | Buff | Hazards have 35% chance to Rearm after triggering (was 30%). Can Surpass 100%. |
+
+### Cooldowns, Costs & Speed Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Cooldown Recovery I | Buff | 30% increased Cooldown Recovery Rate (was 25%). |
+| Cooldown Recovery II | Buff | 40% increased Cooldown Recovery Rate (was 30%). |
+| Embitter | Buff | Cost Multiplier 100% (was 120%). |
+| Olroth's Conviction | Rework | +500 Runic Ward Cost (was extra Runic Ward Cost equal to 100% of Life and Mana Costs). |
+| Rapid Casting III (Fluctuating Rapid Casting) | Rework | Renamed Fluctuating Rapid Casting. |
+| Second Wind I, II and III | Mechanic | Description-only: can support non-Instant skills used by you. Previously listed as unable to support Unleash, Instant, Triggered or Minion skills. |
+
+### Minions, Totems, Banners & Remnant Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Crazed Minions | Buff | Minions deal 40% more Damage if Revived Recently (was 30%). Cost Multiplier 100% (was 115%). |
+| Feeding Frenzy II | Rework | Minions deal 35% more Damage (was 30%) and take 30% more Damage (was 15%). |
+| Muster | Rework | Removed 7% more Damage for Minions per type of Reviving Minion. Supported Undead Minions get 7% more Damage per type of Reviving Undead Minion summoned. |
+| Skittering Stone I | Buff | Minions last 20 s (was 10 s). Each Stone Construct triggers Skittering Stones when it shatters (was after killing 5 enemies). Better enemy targeting. |
+| Skittering Stone II | Rework | Each Stone Construct triggers Skittering Stones on shatter (was after killing 5 enemies). Creates 1 Skittering Stone (was 2). Better enemy targeting. |
+| Wardbound Minions | Mechanic | Removed Repeating tag, added Cold tag. |
+| Splinter Totem I | Buff | Removed 10% less Skill Speed and 20% less max Life per split for Totems. |
+| Splinter Totem II | Buff | Removed 7% less Skill Speed and 15% less max Life per split for Totems. |
+| Refraction III (Subjugation) | Rework | Renamed Subjugation. Enemies in Banner radius suffer 2% Elemental Exposure per 1,000 Armour you have, max 50%. Removed Refraction Breakdown (same rate, max 80%). Cap lowered, mechanic otherwise unchanged. |
+| Harmonic Remnants I | Buff | Remnants have 40% increased pickup range (was 35%). |
+| Harmonic Remnants II | Rework | Remnants have 60% increased pickup range (was 35%) and no longer grant 20% chance for an additional Remnant. |
+| Remnant Potency I | Buff | 25% increased Remnant effect (was 20%). Now a Level 3 gem (was Level 2). |
+| Remnant Potency II (Remnant Resonance) | Rework | Renamed Remnant Resonance. Remnants have 40% increased effect after 5 s (was 30% after 4 s). Now Level 5 (was Level 3). |
+| Rip | Buff | Picking up Remnants grants 10% increased Life Regeneration rate for 8 s (was 5 s), max 100%. |
+| Selfless Remnants | Mechanic | Now a Level 5 Support Gem (was Level 2). |
+
+### Defense, Resources & Utility Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Atziri's Allure | Buff | Removed 20% less Curse Effect on supported skills. |
+| Bhatair's Vengeance | Buff | Supports skills you use or Trigger (was only yourself). |
+| Bounty | Rework | Killing with a supported skill grants 5 Charges each to Life Flasks, Mana Flasks and Charms. 4 s after the kill, a further 10 Charges to each. |
+| Frenzied Riposte | Mechanic | Supported skill can no longer inflict the Parried Debuff. |
+| Heightened Charges | Buff | 25% chance to double benefits from Charge consumption (was 20%). |
+| Medved's Felling | Rework | Costs 1% max Life per 5 Rage. While payable, Melee Hits grant Rage equal to 20% of max Rage and you have 5% increased Attack Speed per 5 Rage. |
+| Mysticism I | Rework | While active, you gain Mysticism if Energy Shield is full: 15% more Spell Damage and Mana Costs converted to Energy Shield Costs. |
+| Mysticism II | Rework | While active, you gain Mysticism if Energy Shield is full, with 35% increased effect. |
+| Vanguard I | Rework | Scales with main Gem level. 5–100 Guard on Stun (was 2 per 10 Strength), 15–300 Guard on Heavy Stun (was 4 per 10 Strength). |
+| Vanguard II | Rework | Scales with main Gem level. 5–100 Guard on Stun (was 2 per 10 Strength), 15–400 Guard on Heavy Stun (was 6 per 10 Strength). |
+
+### Warcries, Lineage & Renamed Supports
+
+| Support Gem | Impact | Change Details |
+|---|---|---|
+| Raging Cry | Mechanic | Now in the Wrathful Cry group. |
+| Tireless | Buff | Can support skills that Empower a specific number of uses of other skills (was only Warcries). |
+| Overcharge (Overamplify) | Rework | Renamed Overamplify. |
+| Profanity II (Pervasive Profanity) | Rework | Renamed Pervasive Profanity. |
+| Upheaval II (Seismic Upheaval) | Rework | Renamed Seismic Upheaval. |
+
+## Unique Item Changes
+
+Names follow PoE2DB US. The GitHub EN name is given as "GH:" where it differs. Impact labels: Buff, Nerf, Rework, Mixed, Change, Tooltip. Unless stated, changes to existing items need a Divine Orb for numeric values only; structural changes do not affect existing items. This section covers 40 uniques plus 1 general base type note (41 top-level entries, 47 lines counting the 6 sub-bullets).
+
+- **Runemaster base types (general)**: Buff. The Runemaster base types for Ab Aeterno, All Alone (GH: Lone Wolf / Solitary) and Sine Aequo (GH: No Axiom) have all been buffed.
+
+### Weapons and Offhands
+
+- **The Ordained** (GH: The Chosen), Unique Spear: Nerf. Now +3–7% to base Critical Hit Chance (was +5–8%).
+- **Tangletongue**, Unique Spear: Nerf. Now +4–6% to Critical Hit Chance (was +5–8%).
+- **Tidebreaker**, Unique Mace: Buff. Now 140–180% increased Physical Damage (was 120–150%); existing items can be Divined. Also grants the Plummeting Anchor skill (GH: Anchor Drop). After you Heavy Stun a Rare or Unique enemy, the Sea King (GH: Brine King) helps you call down a giant anchor. After a short delay it falls on the target and Slams the ground, dealing massive damage and Crushing enemies.
+- **Redemption**, Unique Crossbow: Buff. Now grants 1 stack of Explosive Rhythm (GH: Explosive Cadence) every 1–2 Grenade Skills used (was every 2–3). Existing items can be Divined.
+- **Runeseeker's Call** (GH: Runehunter's Call), Unique Wand: Nerf. Now 100% increased effect of Socketed Runes (was 200%).
+- **The Sentry** (GH: Sentry / Watchtower), Unique Quarterstaff: Rework. No longer grants Accuracy. Ignites you inflict now deal Damage 10% faster per Ignite inflicted Recently, up to 200% faster (does not affect existing items). Fire Resistance is now +20–30% (was 20%); Divine Orbs update this on existing items.
+- **The Raven's Flock** (GH: Murder of Crows / Flock of Ravens), Unique Staff: Tooltip. The description now states how many Ravens can join the flock.
+- **The Unborn Lich**, Unique Staff: Change. The Desecrated prefix no longer grants 20–30% chance to inflict Bleeding on Hit; it now grants 40–50% increased Pin buildup.
+
+### Armour, Belts, and Accessories
+
+#### Helmets
+
+- **Polar Eye** (GH: Eye of Winter), Unique Helmet: Mixed. Now also grants the Werewolf Pack skill, which summons Werewolf companions that explode on death for Cold damage and can be empowered by Lunar Blessing. Also gains the unique modifier Pack Leader. Spirit is now +60 (was +100). Divine Orbs update existing items to the lower Spirit value; the other changes do not apply to existing items.
+- **Blood Price** (GH: Blood Debt), Unique Helmet: Rework. Now 80–100% increased Armour and +180–220 to maximum Life. Enemies in your Presence have at least 10% of their Life Reserved. Attacks gain Added Physical damage equal to 25–33% of their Life Cost, and you have Blood Magic. Existing versions are unaffected.
+- **Corona of the Red Sun** (GH: Crown of the Pale King / Crown of the Crimson Sun), Unique Helmet: Rework. No longer grants Accuracy. Now 40–60% increased Armour and 5–15% of Physical Attack damage against Ignited enemies Leeched as Life. Life Leech now recovers based on both Fire and Physical damage. Does not affect existing items.
+- **Ezomyr's Glory** (GH: Ezomyte Peak), Unique Helmet: Buff. Now +100–160 to Stun Threshold and 15–25% increased Area of Effect (was 10–20%). Divine Orbs update the Area of Effect on existing items.
+- **Keeper of the Arc** (GH: Arc Guardian), Unique Helmet: Rework. Removed the effect that alternated every 5 seconds between 40% less Damage taken from Hits and 40% less Damage taken. Now grants Runic Surge: 40% less Damage from Hits, gradually decreasing to 10% over a duration before returning to 40%. It also gives 10% less Damage over Time taken, gradually increasing to 40% over 10 seconds before decreasing again.
+- **Myris Uxor** (GH: Myris Uxorius), Unique Helmet: Rework. Now grants the Executioner Buff: 100% increased Culling Strike Threshold and increased Damage against enemies on Low Life. The helmet no longer directly grants 100% increased Culling Strike Threshold. Does not affect existing items.
+
+#### Body Armour
+
+- **Edyrn's Tusks**, Unique Body Armour: Nerf. No longer grants 50% chance to inflict Bleeding on Hit. Existing items are unaffected.
+- **Foxshade**, Unique Body Armour: Buff. Now 20% increased Movement Speed on Full Life (was 10%) and +80–120 to Evasion Rating (was +50–70). Divine Orbs update existing items.
+- **Gloomform**, Unique Body Armour: Buff. Now 100–150% increased Evasion and Energy Shield (was 100–150% increased Evasion Rating); this change affects existing versions. Also doubles Evasion Rating while Sprinting and grants the Shadow Illusion skill (GH: Shadow Mirage). While active, each Dodge Roll creates a short-lived Shade with 1 Life that explodes if destroyed by an enemy Hit. Being Hit while Sprinting triggers the same explosion.
+- **Kingsguard** (GH: Royal Guard), Unique Body Armour: Rework. Renamed **Biting Gale**. Now 70–100% increased Armour, +60–80 to maximum Life and +10–15% to all Elemental Resistances. While you have an Endurance Charge, all Hits against you are Deflected. Damage prevented by Deflection is reduced by 10%. Lose 1 Endurance Charge when you take Damage from a Deflected Hit.
+- **Quatl's Molt** (GH: Coatl's Belt / Plumed Serpent's Sash), Unique Body Armour: Buff. Now grants the Venomous Serpent skill (GH: Venom Lord). While active, venom is stored during Sprinting; when the Sprint ends the skill triggers, releasing the venom to damage surrounding enemies and inflict Corrupting Poison. Chaos Resistance remains +17–31%; Divine Orbs on existing items can roll higher Chaos Resistance but cannot grant the new skill.
+
+#### Gloves
+
+- **Atziri's Acuity**, Unique Gloves: Change. Can no longer roll the Mutated modifier "chance to inflict Bleeding on Hit". The replacement modifier grants 30–50% increased Magnitude of Bleeding you inflict.
+- **Candlemaker**, Unique Gloves: Buff. Now 30–50% increased Fire damage (was 20–40%) and grants the Chandler's Flame skill (GH: Candlemaker's Flame). It sprays a torrent of flames that Ignites enemies in front of you and grows stronger the longer you Channel. If a Fire Infusion is available it is consumed to greatly increase area and inflict Exposure. Divine Orbs update the Fire damage on existing items.
+- **Doedre's Tenure**, Unique Gloves: Change. Now +0.1 to total Spell Cast Time (was 15–25% reduced Cast Speed). Existing versions are unaffected.
+- **Empire's Grasp**, Unique Gloves: Rework. No longer grants 10–20% increased Global Physical damage. Knocking Back enemies with Fully Broken Armour now inflicts Sundered Armour (GH: Riven Armour). Does not affect existing items.
+- **Wasted Hours** (GH: Idle Hands), Unique Gloves: Rework. Now 12% increased Skill Speed on Full Mana; no longer 25% increased Attack Speed on Full Mana. Grants the Idle Hands skill: your hands act of their own accord, periodically creating a Puppet of you that casts one of your Spells from your first active weapon set. Each different Spell the Puppet casts gives a stack of a Skill Speed Buff. The Puppet can only cast damaging Spells you can cast that are non-Channelling, non-Buff and have no Cooldown.
+- **Killjoy**, Unique Gloves: Rework and Buff. Base type is now Buckled Wraps (GH: Strapped Wraps), level requirement 45 (was 16), and grants 25–35 Life per enemy killed; these do not affect existing items. Now 70–100% increased Evasion Rating and Energy Shield (was 30–60%) and +60–90 to maximum Life (was +30–50). Divine Orbs update these values on existing items.
+- **Nightscale**, Unique Gloves: Nerf. Now 30–40% increased Critical Hit Chance (was 30–50%). Divine Orbs can update existing items if you really want to.
+
+#### Boots
+
+- **Ab Aeterno**, Unique Boots: Buff. Now 30% increased Movement Speed (was 15–30%). Divine Orbs update existing versions.
+- **Birth of Fury**, Unique Boots: Rework. No longer leaves Ignited Ground while moving; grants the Firewalker skill (GH: Flamewalker) instead. When activated you stride in the glory of Ngamahu, leaving Ignited Ground with every step, and Ignites from the skill can spread. Also +40–60 Armour, 25% of Armour also applies to Fire damage, and you cannot be inflicted with Flammability. Does not affect existing versions.
+- **The Infinite Pursuit** (GH: Endless Distance / Boundless Stride), Unique Boots: Rework. Now 10–20% increased Critical Hit Chance for Hazards and 50% increased Critical Damage Bonus for Hazards, and grants the Bone Spear Thicket skill (GH: Bone Spear Array). Stomping bursts a field of Bone Spears from the ground ahead; they last a duration and explode when touched by enemies, dealing damage and inflicting Maim and Impale. No longer increases chance to be inflicted with Ailments when Hit, and no longer gives 25% increased Movement Speed while affected by an Ailment. Movement Speed is now 15% (was 10%). Divine Orbs update Movement Speed on existing items.
+- **The Knight-errant** (GH: Cavalier / Knight-Errant), Unique Boots: Rework. No longer grants Iron Reflexes. You now gain 1 Valour (GH: Grit) per metre moved, replacing Rage. Each point grants 1% more Armour and Evasion, up to 40% more. Also grants these effects, alternating every 5 seconds:
+  - 100% increased Armour.
+  - 100% increased Evasion Rating.
+  - +30–50 to Stun Threshold and Ailment Threshold.
+- **Obern's Bastion**, Unique Boots: Buff. Now also grants the Bastion of Light skill. It charges while you are stationary; when full it creates Consecrated Ground beneath you and grants the Bastion of Light Buff (Life Regeneration, Movement Speed, immunity to Elemental Ailments and to Light Stun).
+- **Thunderstep** (GH: Wake of Destruction / Thunderstep), Unique Boots: Rework. Can be obtained again. Now 80–100% increased Evasion Rating, 15–25% increased Movement Speed, +10–15 to Dexterity, +30–50% to Lightning Resistance, and grants the Thunderous Impact skill. It triggers when you land after a Leap Skill, slamming the ground with thunder for Attack Damage not based on your equipped weapon and leaving Shocked Ground. Does not affect existing items.
+
+#### Belts
+
+- **Coward's Legacy**, Unique Belt: Rework. Now 5% increased Movement Speed, you are Cursed with Despair, and you are always considered to be on Low Life (was only while at or below 75% of maximum Life). Does not affect existing items.
+- **Headhunter**, Unique Heavy Belt: Nerf. Now +10–20 to Strength (was +20–40) and +10–20 to Dexterity (was +20–40). Divine Orbs on existing items may make values worse. Corrupting Headhunter now has a chance to grant a special Corrupted Enchantment that replaces one specific stolen modifier with another (PoE2DB US says a specific Leech modifier).
+
+#### Rings
+
+- **Blackflame**, Unique Ring: Nerf. Withered you inflict now also increases Fire Hit damage taken by enemies (was all Fire damage taken).
+- **Icefang Orbit**, Unique Ring: Change. No longer 10–20% chance to Poison on Hit; now 25–35% increased Magnitude of Poison you inflict. Divine Orbs update existing items.
+- **Seed of Cataclysm**, Unique Ring: Nerf. Now 25–40% increased Critical Hit Chance for Spells (was 30–50%). Divine Orbs update existing items.
+- **The Taming** (GH: Tome of Elements), Unique Ring: Rework. Removed the effect that made Wind Skills that can be Empowered by Elemental Ground Surfaces count as Empowered by Ignited, Shocked and Chilled Ground at the same time. These Wind Skills now each have:
+  - 25–50% chance to count as Empowered by Ignited Ground.
+  - 25–50% chance to count as Empowered by Shocked Ground.
+  - 25–50% chance to count as Empowered by Chilled Ground.
+- **Venopuncture**, Unique Ring: Change. No longer 10–20% chance to inflict Bleeding on Hit; Bleeding enemies you kill with Hits now Shatter. Existing items are unaffected.
+
+### Jewels, Charms, and Flasks
+
+- **Melting Maelstrom**, Unique Flask: Nerf. Only one instance of its Flask Effect can now be active at a time (was unlimited).
+- No unique jewel or charm entries appear in this list. The unique jewel change (Against the Darkness) is under Item modifier and jewel changes below.
+
+## Item, Weapon, and Base Type Changes
+
+### General Item Notes
+
+- **Celestial Alloy** on Martial Weapons: now 5–8% increased Critical Hit Chance (was 5–8% increased Attack Speed).
+- **Swift Alloy** on Belts: no longer grants 0.75–1 Flask Charges gained per second.
+- **Chilling Flux, Blazing Flux, Crackling Flux, Void Flux** (GH: Frigid, Blazing, Voltaic and Void Solvent): each now converts 1 random modifier to the corresponding type and can no longer create multiple modifiers of the same type.
+- **Fracturing Orb**: can only be used on Rare items with at least 4 modifiers that can be Split (GH: fracturable); previously only 4 modifiers were required.
+- **Desecrated Modifiers**: the description now states they cannot be Split (GH: Fractured).
+- Runes created through **Aldur's Legacies** (GH: Odur's Legacy) can no longer be socketed into the same-named Unique item that provided the Rune.
+- Added 7 new Runes to Aldur's Legacies.
+- **Omen of Sinistral Crystallisation** and **Omen of Dextral Crystallisation**: descriptions now state they also apply to Alloys (description-only change).
+- **Fox Idol** socketed in Body Armour no longer grants the effect of its own Bonded Modifier.
+- **Illusion Rune** (GH: Vision / Illusion Rune) can no longer be obtained.
+- **Shields** are now divided into three item classes: Tower Shields, Crest Shields and Round Shields (GH: Targes / Round Shields). These three classes and Bucklers all still count as Shields. Existing items were updated to their new classes.
+- **Round Shields** now grant Parry (was Raise Shield).
+- Martial Weapon Attack Speed, Critical Hit Chance and base damage were adjusted on many weapons. Attack Speed and Critical Hit Chance changes are in the tables below. Base damage changes are too numerous to list; every weapon with adjusted Attack Speed also had its base damage adjusted.
+- Two-Handed Martial Weapons now deal about 1.3 times the damage of One-Handed Martial Weapons (was about 1.4 times). This affects Quarterstaves, Two-Handed Maces and Crossbows.
+- Explicit modifiers adding Physical and Elemental Damage on Two-Handed weapons were also reduced by about 9%.
+- Added 18 new suffixes that can roll on weapons.
+
+### Rune Changes
+
+| Rune | New | Previous | Notes |
+| --- | --- | --- | --- |
+| Legacy of Bristleboar (GH: Bristleback) | No 10 Rage on taking a Critical Hit; each Rage point grants 1 Life Regeneration per second | Granted 10 Rage when you took a Critical Hit | None |
+| Legacy of Rulebreaker (GH: Oathbreaker) | 20% of Hit Damage taken bypasses Energy Shield below half Energy Shield | 25% | None |
+| Legacy of Ascetic's Tread | 66% reduced Slow Potency of Debuffs on you | Speed unaffected by Slows (GH: cannot be modified below base) | None |
+| Legacy of Hoghunt (GH: Boar Club) | +3% to Critical Hit Chance | +5% | None |
+| Legacy of Runeseeker's Call | 65% increased effect of Socketed Runes on Wands | 75% | None |
+| Legacy of Kingsguard (GH: Royal Guard) | Retired | Active | Existing items unaffected |
+| Legacy of the Smiling Knight (GH: Laughing Knight) | Critical Hits have 50% chance to Aggravate Bleeding; Bonded Modifier 15% increased Critical Hit Chance | 100%; Bonded Modifier 20% | None |
+| Legacy of Edyrn's Tusks | +120–160 Physical Thorns Damage | 50% chance to inflict Bleeding on Hit and 50% reduced Slow Potency on you (both removed) | None |
+| Legacy of the Blood Thorn (GH: Bloodthorn) | Adds 10–17 Physical Damage; no Bleeding on Hit; Bonded Modifier +5% Thorns Critical Hit Chance | Adds 4–8; Bonded Modifier 10% increased Magnitude of Bleeding you inflict | None |
+| Legacy of the Powerful Foe (GH: Formidable Foe) | Renamed Legacy of the Runefather's Eye | Legacy of the Powerful Foe | Rename only |
+| Legacy of the Bloom of Malice (GH: Spiteful Blossom) | Bonded Modifier +10 to Strength | Attacks had 20% chance to inflict Bleeding | None |
+| Acrobatics Rune (GH: Acrobat's Rune) | Renamed Liberation Rune; +1 Charm Slot when socketed in a weapon | Acrobatics Rune | Rename plus new effect |
+| Body Rune, Martial Weapons | Leeches 5/6/7/8% of Physical Damage as Life | 3/4/5/6% | None |
+| Body Rune, Wands or Staves | +30/45/60/75 maximum Energy Shield | +30/40/50/60 | None |
+| Body Rune, Armour | +30/60/75/90 maximum Life | +30/45/60/75 | None |
+| Desert Rune, Wands or Staves | 12/14/16/18% of Damage as Extra Fire Damage | 6/8/10/12% | None |
+| Glacial Rune, Wands or Staves | 12/14/16/18% of Damage as Extra Cold Damage | 6/8/10/12% | None |
+| Tempest Rune (GH: Storm Rune), Wands or Staves | 12/14/16/18% of Damage as Extra Lightning Damage | 6/8/10/12% | None |
+| Iron Rune, Wands or Staves | 25/40/50/60% increased Spell Damage | 20/25/30/35% | None |
+| Iron Rune Bonded Modifier, Wands or Staves | 15% increased Immobilisation buildup | Break Armour equal to 12% of Physical Damage dealt on Critical Hit with Spells | None |
+| Mind Rune, Martial Weapons | Leeches 5/6/7/8% of Physical Damage as Mana | 2/3/4/5% | None |
+| Stone Rune, Armour | +50/80/110/140 to Stun and Ailment Threshold | +50/75/100/125 to Stun Threshold only | None |
+| Saqawal's Rune of the Sky, Wands or Staves | 7% of Damage as Extra Damage of each Element | 5% | None |
+
+### Spears
+
+| Base types | Attacks per second | Previous | Other |
+| --- | --- | --- | --- |
+| Winged Spear, Advanced Winged Spear, Soaring Spear | 1.6 | 1.7 | None |
+| War Spear, Advanced War Spear, Swift Spear, Flying Spear, Cross Spear (GH: Crossblade) | 1.55 | 1.6 | None |
+| Helix Spear, Akoyan Spear | 1.55 | 1.6 | Base Critical Hit Chance 7.5% (was 7%) |
+
+### One-Handed Maces
+
+| Base types | Attacks per second | Previous | Other |
+| --- | --- | --- | --- |
+| Construct Hammer, Structured Hammer, Fortified Hammer | 1.3 | 1.4 | PoE2DB US lists Smithing Hammer here instead of Structured Hammer |
+| Plated Mace, Marching Mace, Expert Marching Mace, Crown Mace | 1.35 | 1.4 | None |
+| Meteor Hammer (GH: Morningstar / Flanged Mace), Advanced Meteor Hammer | 1.35 | 1.45 | None |
+| Warpick, Advanced Warpick, Strife Pick | 1.4 | 1.45 | None |
+| Smithing Hammer, Spiked Club, Brigand Mace, Jade Club, Calescent Hammer (GH: Heating Hammer), Molten Hammer, Marauding Mace, Akoyan Club | 1.4 | 1.45 | None |
+| Advanced Spiked Club | 1.4 | 1.5 | None |
+| Slim Mace, Advanced Slim Mace, Flared Mace, Studded Mace (US lists Flanged Mace) | 1.45 | 1.55 | None |
+
+### Two-Handed Maces
+
+| Base types | Attacks per second | Previous | Other |
+| --- | --- | --- | --- |
+| Felled Greatclub, Advanced Felled Greatclub, Expert Felled Greatclub | 1.2 | 1.1 | None |
+| Studded Greatclub, Advanced Studded Greatclub, Expert Studded Greatclub | 1.15 | 1.1 | None |
+| Forge Maul, Advanced Forge Maul, Forged Maul, Anvil Maul | 1.1 | 1.05 | None |
+| Oak Greathammer, Advanced Oak Greathammer, Expert Oak Greathammer, Ironwood Greathammer | 1.05 | 1.0 | None |
+| Massive Greathammer (GH: Colossal Greathammer) | 1.0 | 1.1 | None |
+
+### Quarterstaves
+
+| Base types | Attacks per second | Previous | Other |
+| --- | --- | --- | --- |
+| Hefty Quarterstaff (GH: Heavy), Skullcrusher Quarterstaff | 1.25 | 1.3 | None |
+| Barrier Quarterstaff (GH: Protective), Guardian Quarterstaff, Aegis Quarterstaff | 1.3 | 1.4 | None |
+| Barbarous Quarterstaff | 1.3 | 1.4 | Base Critical Hit Chance 13% (was 12%) |
+| Long Quarterstaff, Advanced Long Quarterstaff, Steelpoint, Slicing, Bladed, Striking, Razor, Arc (GH: Arcing) and Bolting (GH: Crackling) Quarterstaves | 1.35 | 1.4 | PoE2DB US lists Bolting twice |
+| Crescent Quarterstaff, Advanced Crescent Quarterstaff, Graceful, Waxed, Lunar, Dreaming Quarterstaves | 1.4 | 1.5 | None |
+| Sinister Quarterstaff (GH: Wicked) | 1.3 | 1.4 | Base Critical Hit Chance 13% (was 12%) |
+| Gothic Quarterstaff | 1.3 | 1.4 | Base Critical Hit Chance 13% (was 12%) |
+| Advanced Gothic Quarterstaff | Unchanged | Unchanged | Base Critical Hit Chance 13% (was 12%) |
+| Expert Gothic Quarterstaff | 1.5 | 1.4 | Base Critical Hit Chance 13% (was 12%) |
+
+### Crossbows
+
+Per-base stat changes (new value, previous value in brackets):
+
+| Crossbow | Attacks per second | Reload time | Critical Hit Chance |
+| --- | --- | --- | --- |
+| Alloy | 1.65 (1.7) | No change | No change |
+| Blackfire (GH: Dimflame) | 1.5 (1.6) | No change | No change |
+| Bleak (GH: Biting) | 1.55 (1.6) | 1.00s (0.8s) | No change |
+| Bombard | 1.55 (1.65) | No change | No change |
+| Thundering (GH: Booming) | 1.55 (1.65) | No change | No change |
+| Construct | 1.55 (1.6) | No change | No change |
+| Dyad | 1.55 (1.6) | 0.8s (1.1s) | No change |
+| Desolate | 1.55 (1.6) | 1.00s (0.8s) | No change |
+| Elegant | 1.55 (1.65) | No change | 8.5% (5%) |
+| Engraved (GH: Carved) | No change | 0.6s (0.8s) | No change |
+| Twin (US text: Twin Spirit) | 1.55 (1.6) | 0.8s (1.1s) | No change |
+| Gemini | 1.55 (1.6) | 1.1s (0.8s) | No change |
+| Painted | No change | 0.6s (0.8s) | No change |
+| Piercing | 1.55 (1.65) | No change | 8.5% (5%) |
+| Fortified | 1.45 (1.55) | No change | No change |
+| Advanced Bombard | 1.6 (1.65) | 0.65s (0.6s) | No change |
+| Advanced Dyad | 1.55 (1.6) | 0.8s (1.1s) | No change |
+| Advanced Sturdy | No change | No change | 5% (7%) |
+| Expert Dyad | 1.55 (1.6) | 0.5s (0.75s) | 10% (7%) |
+| Siege | 1.55 (1.65) | No change | No change |
+| Stout | 1.45 (1.55) | No change | No change |
+| Sturdy | 1.45 (1.55) | No change | No change |
+| Varnished | No change | 0.6s (0.8s) | No change |
+
+The Twin and Gemini reload times follow GitHub EN and the Chinese text; PoE2DB US has them swapped (see translation notes). Implicit modifier changes (none affect existing items):
+
+| Crossbow | New implicit | Previous | Notes |
+| --- | --- | --- | --- |
+| Dyad, Twin (US text: Twin Spirit), Gemini | Rain skills fire 1 additional Projectile | Loaded 1 additional bolt | Existing items unaffected |
+| Construct, Bleak (GH: Biting), Desolate | Loads 1 additional bolt | None | Existing items unaffected |
+| Piercing, Elegant | Bolts Pierce 1 additional target | 20–30% chance to Pierce an Enemy | Existing items unaffected |
+| Blackfire (GH: Blackflame / Dimflame) | 30–40% increased Magnitude of Ignite; weapon deals 6–36 Fire Damage | Previous Ignite implicit and damage not stated | Existing items unaffected |
+| Trarthan Cannon | Also 15–25% increased Cooldown Recovery Rate for Grenade Skills | None | Existing items unaffected |
+
+### Base Type Level Requirements & Implicits
+
+| Base type | New level requirement | Previous | Notes |
+| --- | --- | --- | --- |
+| Tense Crossbow | 5 | 4 | None |
+| Warlord Plate, Raven Mantle, Arcane Garb (GH: Conqueror Plate, Raven Cloak, Arcane Robe) | 67 | 68 | None |
+| Blacksteel Tower Shield, Reaper's Visage (GH: Death Mask), Dueling Wand, Engraved Bracers (GH: Ornate Bracers), Garish Vest (GH: Gaudy Vest), Massive Greathammer, Doom Garb (GH: Calamity Garb), Heavy Bow, Spiral Spear, Valiant Armour, Warlock Crown, Opulent Gauntlets (GH: Ornate Gauntlets), Ceremonial Robe, Calamity Club, Utility Wraps, Wyrm Quarterstaff (GH: Dragon Quarterstaff) | 61 | 65 | 16 bases |
+| Sacred Staff | 58 | 56 | None |
+| Execrator Hammer (GH: Cursed Mace) | 57 | 55 | None |
+| Paralysing Staff (GH: Numbing Staff) | 54 | 52 | None |
+| Layered Buckler (GH: Layered Targe), Voltaic Talisman (GH: Volt-Fang Talisman) | 45 | 46 | None |
+
+Implicit modifier changes (none affect existing items):
+
+| Base type | New implicit | Previous | Notes |
+| --- | --- | --- | --- |
+| Spiked Club, Advanced Spiked Club | 25% increased Melee Strike Range with this weapon | None | New |
+| Plated Mace, Marching Mace, Expert Marching Mace, Crown Mace | 20–25% chance for Empowered Slams to cause an Aftershock | None | New |
+| Brigand Mace | Hits Break 15–25 Armour | None | New |
+| Marauding Mace | Hits Break 150–250 Armour | None | New |
+| Morning Star (GH: Morningstar) | 15–20% chance to inflict Sundered Armour (GH: Riven Armour) when Hitting Enemies with Fully Broken Armour | None | New |
+| Construct Hammer, Fortified Hammer | 25% chance for Slam Skills to create Jagged Ground | 40% chance to Daze on Hit | Changed |
+| Jade Club, Akoyan Club | Generate 1 Glory on kill | Always Hits (GH: Hits can't be Evaded) | Changed |
+
+### Item Modifier & Jewel Changes
+
+Tier 1 value changes (lower tiers adjusted accordingly):
+
+| Modifier | New Tier 1 | Previous | Notes |
+| --- | --- | --- | --- |
+| Critical Hit Chance on Martial Weapons | 57–66% increased local Critical Hit Chance | +4.41–5% to Critical Hit Chance | Existing items unaffected |
+| "of Unmaking" (GH: of Deconstruction) | 35–40% increased Critical Hit Chance | 35–38% | Divine Orbs can improve existing items |
+| Maximum Life on Body Armour | +225–250 | +200–214 | None |
+| Belt implicit Charm Slots | +1–2 | +1–3 | None |
+| Increased Spell Damage on Amulets | 39–45% | 27–30% | None |
+| Increased Fire, Cold, Lightning and Chaos Damage on Rings (each) | 35–40% | 27–30% | None |
+| Increased Cast Speed on Jewellery | 21–24% | 25–28% | None |
+| Increased Cast Speed on Wands and Foci | 28–30% | 33–35% | None |
+| Increased Cast Speed on Staves | 43–48% | 50–52% | None |
+| Increased Projectile Speed on Quivers | 36–40% | 42–46% | None |
+| Increased Damage with Bow Skills on Quivers | 41–45% | 51–58% | None |
+
+Other modifier and crafting changes:
+
+- Critical Damage Bonus modifiers can no longer roll on Gloves, and Critical Hit Chance modifiers can now roll on Gloves.
+- The "of Amanamu" modifier on Gloves that grants a chance to Daze on Hit can no longer appear.
+- Added 16 new Jewel modifiers related to the Duelist, Shadow and Warrior.
+- Added 14 new Time-Lost Jewel modifiers related to the Duelist, Shadow and Warrior.
+- All Jewels that affect Passive Skills in a radius now have 30% reduced radius. Unique and existing items are also affected.
+- **Against the Darkness** (Unique Jewel): the relevant modifier now grants +6–8 Spirit (was +8–12) to Keystones in radius (GH EN says Notables).
+- **Concentrated Liquid Despair** and **Ancient Concentrated Liquid Despair**: on Emeralds now grant increased Magnitude of Ailments (was Critical Hit Chance for Attacks); on Sapphires now grant increased Skill Effect Duration (was Critical Hit Chance for Spells).
+- **Concentrated Liquid Fear** and **Ancient Concentrated Liquid Fear**: now grant Critical Damage Bonus on all Jewels (was Warcry Speed, Critical Damage Bonus for Attacks or for Spells).
+- **Ancient Potent Liquid Sorrow** on any Time-Lost Jewel: now upgrades radius to Large, but Small Passives in radius have 25% reduced effect (was no reduction).
+- The +1 Prefix and +1 Suffix allowed on Jewels from **Potent Liquid Contempt** and **Ancient Liquid Contempt** now count as Fractured Modifiers.
+- Time-Lost Jewel "Loosed" now grants 1–2% increased Damage with Crossbow Attacks (was 2–3%).
+- Time-Lost Jewel "Gouging" (GH: Piercing / Gouging) now grants 1–2% increased Damage with Bow Attacks (was 2–3%).
+- The Time-Lost Jewel modifier giving Keystones (GH: Notables) in radius a percentage of maximum Life Regenerated per second now rolls 0.1–0.15% (was 0.03–0.07%).
+- Modifiers granting a chance to inflict Bleeding on Hit can no longer appear on Jewels, Radius Jewels, Corruption outcomes on Maces, or Desecration outcomes.
+- Modifiers granting a chance to Blind, Daze or inflict Incision on Hit can no longer appear on Jewels.
+- Attack Speed modifiers on Jewels now apply to all weapon types; weapon-specific Attack Speed modifiers no longer appear.
+- Critical Hit Chance modifiers no longer appear on Jewels.
+- The Wand Desecrated prefix "27–38% increased Magnitude of Bleeding you inflict" is replaced with "74–89% increased Damage over Time".
+- **Serrated Quiver** no longer has the implicit "20–30% chance for Attacks to inflict Bleeding"; it now has "15–20% chance to Maim Enemies on Attack Hit". Existing items unaffected.
+- **Toxic Quiver** implicit now grants 15–25% increased Magnitude of Poison you inflict (was 20–30% chance to Poison on Hit with Attacks).
+- Desecrated modifiers granting Attack Hits a chance to inflict Incision can no longer appear.
+- The Cremating (Fire), Entombing (Cold) and Electrocuting (Lightning) modifiers adding damage to Attacks can no longer appear on Quivers.
+- Mourning, Portent (GH: Omen), Vacant (GH: Trance) and Corona Amulets generated through the Genesis Tree (GH: Tree of Origin) are no longer always Normal rarity.
+- Item modifiers that are both crafted and Fractured are now visually easier to distinguish.
+
+## Monster Changes
+
+- The base duration of Bleeding on monsters is now 8 seconds (was 5). Players and Minions are not affected.
+- Rattlecage, the Earthbreaker in the Trial of the Sekhemas now drops an Uncut Spirit Gem the first time it is defeated.
+- **Mighty Silverfist**, when tamed as a Beast: 15% base Critical Hit Chance (was 25%) and no additional Critical Damage Bonus.
+- **Zekoa, the Headcrusher** (GH: Zekor the Crusher), when tamed as a Beast: 15% base Critical Hit Chance (was 25%) and no additional Critical Damage Bonus.
+- **Quadrilla Sergeants** (GH: Four-Armed Sergeant), when tamed as a Beast: 15% base Critical Hit Chance (was 25%) and no additional Critical Damage Bonus.
+- The Spark skill used by some monsters, such as Powered Zealots (GH: Empowered Zealots), when summoned as Spectres can now hit flying enemies.
+
+GitHub EN merges the three tamed Beast entries into one bullet (4 bullets total); PoE2DB US lists them separately (6 bullets total).
+
+## Quest Changes
+
+- Because the Interludes were removed, these quests are retired: Recruit the Ezomytes, Recruit the Maraketh, Recruit the Vaal, Clearing the Way, Howling Winds and The Siege of Oriath.
+- The Act 1 quest Finding the Forge is now started by Renly after the Hooded One is healed in Clearfell. Previously it required freeing the Hooded One from the Tree of Souls.
+
+## User Interface Changes
+
+1. In the Skills menu, hovering a usable skill's icon now shows the same tooltip as on the skill bar. Hovering gems works as before.
+2. Skills granted by Support Gems can now be selected in the skill information panel to view their damage and other stats.
+3. You must now hold the Advanced Description key (GH: Detailed Descriptions; Alt by default) to interact with keywords on Strongbox name labels in the world.
+4. You can now right-click the Atlas Passive notification on the HUD to dismiss it.
+5. When using currency repeatedly, stacks are now consumed one at a time in the reverse order they entered your inventory, finishing each stack before the next. Previously it took from each stack in turn.
+6. Improved Trade Market quick search by disabling rarely needed filters.
+7. Opening the in-game Trade Market panel now focuses the item search box automatically, and pressing Enter performs a search.
+8. Search filters in the Trade Market interface can now be enabled or disabled.
+9. Camera Rotation Effects, Skill Panel Effect Notifications, Show Flask Buffs and Runic Ward Screen Space Effects are now enabled by default, and their toggles are removed.
+10. To reduce clutter, Essence monsters with more than 5 Essences summarise the extras on their label as "...and X other Essences" (GH: "...and X more Essences").
+11. Added a mouse and keyboard UI option to split the Life globe, showing Life and Energy Shield separately.
+12. Added an input setting to rebind Pin Tooltip.
+13. With a controller, mouse and keyboard-only settings are hidden in Options, and the reverse.
+14. Waystone tooltips now show the monster level of the destination area.
+15. Player Phantasms (GH: mirages) and other ghostly copies no longer show minimap icons.
+16. Controller interfaces for Passives, Inventory, Character, Skills, Trade Market and Currency Exchange now support mouse input.
+17. Support Gem tooltips now indicate whether they can support the support-granted skill effects you currently have equipped.
+18. The controller "Cast on Self" (GH: Target Self) targeting mode now uses the direction your character faces, not the movement direction.
+19. Further adjusted skill targeting options when using a controller.
+20. Updated the Challenges panel in controller mode.
+21. Added a controller-mode option to disable the character preview in full-screen menus.
+22. Added Swarm Mode to the Minion interface in controller mode.
+23. Added Compact Mode to the Party interface in controller mode.
+24. Added a split-screen Trade Market interface for local co-op players.
+25. Updated the visual effects of Desecrated Breach modifiers (GH: Breach/Fissure).
+26. Adjusted the font and colour saturation of chat box text.
+
+## Microtransaction Changes
+
+1. All remaining Footprint Effect microtransactions can now be used in Path of Exile 2.
+2. The ExileCon 2023 Hideout microtransaction can now be used in Path of Exile 2.
+3. The Shockburst Rounds microtransaction is renamed Galvanic Rounds (GH: Voltaic Rounds) and now applies to the Galvanic Rounds Skill Gem, to match the skill gem changes.
+4. The Galvanic Rounds (GH: Voltaic Rounds) microtransaction is renamed Shockburst Shards and now applies to the Shockburst Shards Skill Gem.
+
+## Bug Fixes
+
+1. Fixed the Skipping Stone Support Gem (GH: Skimming Stone) not inheriting its main gem's level correctly.
+2. Fixed Shockburst Shards (formerly Galvanic Shards) saying in its description that shards merge on enemies when they do not.
+3. Fixed some skills that are neither Attacks nor Spells not being affected by Skill Speed modifiers.
+4. Fixed the costs of these Channelling Attacks not being affected by Attack Speed modifiers: Gathering Storm, Perfect Strike, Shield Charge and Oil Barrage.
+5. Fixed a skill's base Attack Speed wrongly applying to the Mana cost per second of Channelling skills.
+6. Fixed the Acolyte of Chayula Ascendancy skill Void Illusion not being affected by Area Damage modifiers.
+7. Fixed the minimum empowerment value of Azmeri Spirit giving released Spirits (GH: Wisps) extra empowerment. It is now only used to ensure they reach the minimum empowerment level.
+8. Fixed Hits from Voltaic Barrier (GH: Voltaic Barrier / Lightning Barrier) being unable to be Evaded.
+9. Fixed Magma Barrier and Fortifying Cry not counting as Shield skills.
+10. Fixed Sorcery Ward, granted by the Witchhunter's Obsessive Rituals Ascendancy Passive, rarely failing to update its maximum Barrier capacity.
+
+## Draft Caveats and Translation Notes
+
+### Tencent Chinese Client Draft Caveats
+
+- **Early draft**: The English 1.0.0 notes (PoE2DB US and the GitHub EN repo) are back-translations of text uploaded early to the Tencent (China) client backend and mirrored at `poe2db.tw/cn/Version_1.0.0`. They come from an internal localization snapshot taken before the official English notes. As of about 07:05 AM PST on Dec 7, 2026, the official English thread was not yet live. Last-minute tuning up to Dec 7 to Dec 11 may differ from the final English post. Full 1.0.0 launch is listed as Dec 11, 2026 at 11:00 AM PST.
+- **Missing stats on brand-new content**: The notes give counts for new additions (new Support Gems, new Unique Items, new Duelist and Shadow gems) but explicit stat diffs only for changed or reworked existing uniques, skills and supports. Exact stats for newly added 1.0 uniques and supports stay unknown until official teasers or launch datamining.
+- **Provisional names**: Brand-new 1.0 names are provisional literal back-translations and may differ from GGG's final English. Example from the source summary: Chinese `武器大师` rendered as Weapon Master versus ExileCon's Master-at-Arms. Passive notables, Runes and Idols may also have small phrasing differences.
+- **Regional client differences**: Names already in Early Access use official English names. The Tencent client uses its own localization, so text may differ from the global client.
+
+### Naming Resolutions (PoE2DB US Preferred, GitHub EN Alias Noted)
+
+| PoE2DB US name | GitHub EN name | Note |
+| --- | --- | --- |
+| All Alone / Sine Aequo | Lone Wolf / Solitary / No Axiom | Runemaster bases |
+| Polar Eye | Eye of Winter | Helmet |
+| Corona of the Red Sun | Crown of the Pale King / Crown of the Crimson Sun | Helmet |
+| Ezomyr's Glory | Ezomyte Peak | Helmet |
+| Keeper of the Arc | Arc Guardian | Helmet |
+| Kingsguard, now Biting Gale | Royal Guard, now Biting Gale | Same new name |
+| The Knight-errant, Valour | Cavalier / Knight-Errant, Grit | Boots and mechanic |
+| The Ordained | The Chosen | Spear |
+| Quatl's Molt | Coatl's Belt / Plumed Serpent's Sash | Body armour |
+| The Taming | Tome of Elements | Ring |
+| Wasted Hours | Idle Hands | Gloves, skill keeps Idle Hands |
+| The Infinite Pursuit | Endless Distance / Boundless Stride | Boots |
+| Killjoy base Buckled Wraps | Strapped Wraps | Base conflict; US kept |
+| Sundered Armour | Riven Armour | Status |
+| Firewalker, Chandler's Flame, Shadow Illusion, Bone Spear Thicket, Venomous Serpent, Plummeting Anchor, Explosive Rhythm | Flamewalker, Candlemaker's Flame, Shadow Mirage, Bone Spear Array, Venom Lord, Anchor Drop, Explosive Cadence | Unique-granted skills |
+| Galvanic Rounds / Shockburst Shards | Voltaic Rounds / Shockburst Shards | Microtransactions |
+| Skipping Stone | Skimming Stone | Support Gem |
+| Flux | Solvent | Currency |
+| Aldur's Legacies | Odur's Legacy | Rune system |
+| Genesis Tree | Tree of Origin | Amulet generation |
+| Liberation Rune (from Acrobatics Rune) | Rune of Liberation (from Acrobat's Rune) | Rename |
+
+Conflicts and how they were resolved:
+
+- Twin and Gemini Crossbow reload times are swapped in PoE2DB US (Twin Spirit 1.1s from 0.8s, Gemini 0.8s from 1.1s). GitHub EN and the Chinese text agree: Twin 0.8s (was 1.1s), Gemini 1.1s (was 0.8s). The tables use that reading.
+- Against the Darkness: US says Keystones in radius, GH says Notables.
+- Headhunter corruption: US says a Leech modifier is replaced, GH says a specific stolen modifier is swapped.
+- The US Quarterstaff list repeats Bolting and the Maces list repeats Brigand Mace and Warpick; resolved from the GH names (Crackling, Arcing, Heating Hammer).
+
+## Source Directory and Official Tracking Channels
+
+### Leaked and Translated 1.0 Patch Notes
+
+- **PoE2DB English 1.0.0 Patch Notes Mirror**: [https://poe2db.tw/us/Version_1.0.0](https://poe2db.tw/us/Version_1.0.0)
+- **PoE2DB Chinese (Tencent Backend) 1.0.0 Patch Notes Mirror**: [https://poe2db.tw/cn/Version_1.0.0](https://poe2db.tw/cn/Version_1.0.0)
+- **GitHub EN Terminology Translation (jackietieu/path-of-exile-2-1.0-patch-notes-en)**: [https://github.com/jackietieu/path-of-exile-2-1.0-patch-notes-en](https://github.com/jackietieu/path-of-exile-2-1.0-patch-notes-en)
+- **Reddit r/PathOfExile2: Patch Notes 1.0 in English from Chinese Client (1yeyk18)**: [https://www.reddit.com/r/PathOfExile2/comments/1yeyk18/patch_notes_10_in_english_incl_doc_from_chinese/](https://www.reddit.com/r/PathOfExile2/comments/1yeyk18/patch_notes_10_in_english_incl_doc_from_chinese/)
+- **Reddit r/PathOfExile2: Translated Patch Notes from PoE2DB (1yf04yr)**: [https://www.reddit.com/r/PathOfExile2/comments/1yf04yr/translated_patch_notes_from_poe2db/](https://www.reddit.com/r/PathOfExile2/comments/1yf04yr/translated_patch_notes_from_poe2db/)
+- **Reddit r/PathOfExile2: 1.0 Patch Notes Discussion Thread (1yey47c)**: [https://www.reddit.com/r/PathOfExile2/comments/1yey47c/patch_notes/](https://www.reddit.com/r/PathOfExile2/comments/1yey47c/patch_notes/)
+- **Reddit r/PathOfExile2: Friendly Reminder on Pre-Release Chinese Draft Notes (1yf2s1u)**: [https://www.reddit.com/r/PathOfExile2/comments/1yf2s1u/friendly_reminder_the_current_10_patch_notes_are/](https://www.reddit.com/r/PathOfExile2/comments/1yf2s1u/friendly_reminder_the_current_10_patch_notes_are/)
+
+### Known and Confirmed 1.0 Changes and Teasers
+
+- **Maxroll: Everything New in Path of Exile 2 1.0**: [https://maxroll.gg/poe2/news/everything-new-in-path-of-exile-2-1-0](https://maxroll.gg/poe2/news/everything-new-in-path-of-exile-2-1-0)
+- **Maxroll: Path of Exile 2 News Hub**: [https://maxroll.gg/poe2/news](https://maxroll.gg/poe2/news)
+- **Mobalytics (Lolcohol): 1.0 Livestream & ExileCon 2026 Content Summary**: [https://mobalytics.gg/poe-2/guides/1-0-livestream-exilecon-content-summary](https://mobalytics.gg/poe-2/guides/1-0-livestream-exilecon-content-summary)
+- **Reddit r/PathOfExile2: Hidden PoE2 1.0 Changes You Missed at ExileCon (Phalanx, 1xqo9zk)**: [https://www.reddit.com/r/PathOfExile2/comments/1xqo9zk/hidden_poe2_10_changes_you_missed_at_exilecon/](https://www.reddit.com/r/PathOfExile2/comments/1xqo9zk/hidden_poe2_10_changes_you_missed_at_exilecon/)
+
+### Official Patch Notes Channels (Dec 7 PST)
+
+- **Official Path of Exile 2 Patch Notes Forum (view-forum/2212)**: [https://www.pathofexile.com/forum/view-forum/2212](https://www.pathofexile.com/forum/view-forum/2212)
+- **Official Path of Exile 2 Forum Category**: [https://www.pathofexile.com/forum/view-category/poe2](https://www.pathofexile.com/forum/view-category/poe2)
+- **Reddit r/PathOfExile2: Official Patch Notes Arriving December 7 PST (1yc3hh1)**: [https://www.reddit.com/r/PathOfExile2/comments/1yc3hh1/patch_notes_arriving_soon_7_december_pst/](https://www.reddit.com/r/PathOfExile2/comments/1yc3hh1/patch_notes_arriving_soon_7_december_pst/)
+
+### Additional Maxroll 1.0 Reveal Pages Consulted
+
+- **Maxroll: ExileCon 2026 Recap**: [https://maxroll.gg/poe2/news/exilecon-2026-recap](https://maxroll.gg/poe2/news/exilecon-2026-recap)
+- **Maxroll: The Infiltrator Ascendancy Reveal**: [https://maxroll.gg/poe2/news/the-infiltrator-ascendancy-reveal](https://maxroll.gg/poe2/news/the-infiltrator-ascendancy-reveal)
+- **Maxroll: QoL Updates (Death Recap, Controller Hotswapping, Active Pause)**: [https://maxroll.gg/poe2/news/qol-updates-death-recap-controller-hotswapping-active-pause](https://maxroll.gg/poe2/news/qol-updates-death-recap-controller-hotswapping-active-pause)
+- **Maxroll: Couch Co-op Improvements**: [https://maxroll.gg/poe2/news/couch-co-op-improvements](https://maxroll.gg/poe2/news/couch-co-op-improvements)
+- **Maxroll: Path of Exile 2 Native Mac Client**: [https://maxroll.gg/poe2/news/path-of-exile-2-mac-client](https://maxroll.gg/poe2/news/path-of-exile-2-mac-client)
+- **Maxroll: Patch Notes Release Date Announcement**: [https://maxroll.gg/poe2/news/patch-notes-when-release-date-announced](https://maxroll.gg/poe2/news/patch-notes-when-release-date-announced)
+- **Maxroll: Shadow Class Teased for Path of Exile 2 Release**: [https://maxroll.gg/poe2/news/shadow-class-teased-for-path-of-exile-2-release](https://maxroll.gg/poe2/news/shadow-class-teased-for-path-of-exile-2-release)
